@@ -1,5 +1,5 @@
--- A host has several allowed target accounts; a grant is (Cochall user, host, account).
--- A host may name a management account (with sudo) that Cochall uses to install authorized keys.
+-- A host has several allowed target accounts; a grant is (Shellogue user, host, account).
+-- A host may name a management account (with sudo) that Shellogue uses to install authorized keys.
 alter table host add column management_account text;
 
 create table host_account (
