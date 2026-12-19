@@ -56,8 +56,17 @@ function addBlock(conv, block) {
   return block;
 }
 
-function note(conv, title, body, tone) {
-  return addBlock(conv, { type: 'note', title, body, tone });
+/** Every note has a close box: a message has done its job once it has been read. */
+function note(conv, title, body, tone, closable = true) {
+  return addBlock(conv, { type: 'note', title, body, tone, closable });
+}
+
+/** Take a note away. Unlike an output panel there is nothing running or pinned to look after. */
+function closeNote(b) {
+  const owner = state.conversations.find((c) => c.blocks.includes(b));
+  if (owner) owner.blocks.splice(owner.blocks.indexOf(b), 1);
+  mounted.get(b.id)?.remove();
+  mounted.delete(b.id);
 }
 
 // ---------- shell execution ----------
@@ -863,7 +872,10 @@ function blockBody(b) {
     case 'cmd': return h('div', { class: 'msg msg-user' }, h('div', { class: 'bubble ' + (b.ai ? 'bubble-ai' : ''), }, h('code', { text: b.text }), b.fromAi ? h('span', { class: 'tag-ai', title: 'Suggested by the AI assistant and run by you', text: 'from AI' }) : null));
     case 'note': {
       const body = typeof b.body === 'function' ? b.body() : b.body ? h('p', { text: b.body }) : null;
-      return h('div', { class: 'msg' }, h('div', { class: 'card ' + (b.tone === 'error' ? 'card-error' : '') }, h('h3', { text: b.title }), body));
+      const head = b.closable
+        ? h('div', { class: 'card-head' }, h('h3', { text: b.title }), iconButton('Close', ['M6 6l12 12', 'M18 6L6 18'], { className: 'close-btn', onclick: () => closeNote(b) }))
+        : h('h3', { text: b.title });
+      return h('div', { class: 'msg' }, h('div', { class: 'card ' + (b.tone === 'error' ? 'card-error' : '') }, head, body));
     }
     case 'out': return outputCard(b);
     case 'watch': return watchCard(b);
@@ -954,11 +966,23 @@ function closeOutput(b) {
   if (!owner) return;
   const pi = state.pins.findIndex((x) => x.block === b);
   if (pi >= 0) { state.pins.splice(pi, 1); pinMounted.delete(b.id); if (state.view === 'dashboard') renderDashboard(); }
+  // The command that made this output goes with it: the nearest command above that has the same text, looking back no further than the previous output.
+  let cmd = null;
+  for (let i = owner.blocks.indexOf(b) - 1; i >= 0; i--) {
+    const x = owner.blocks[i];
+    if (x.type === 'out') break;
+    if (x.type === 'cmd' && x.text === b.cmd) { cmd = x; break; }
+  }
   owner.blocks.splice(owner.blocks.indexOf(b), 1);
   if (state.selected === b) state.selected = null;
   const el = mounted.get(b.id);
   if (el) el.remove();
   mounted.delete(b.id);
+  if (cmd) {
+    owner.blocks.splice(owner.blocks.indexOf(cmd), 1);
+    mounted.get(cmd.id)?.remove();
+    mounted.delete(cmd.id);
+  }
 }
 
 function exportButton(b) {
@@ -1751,21 +1775,22 @@ function armQuiet(conv, block) {
 
 /** This program needs a terminal (or has before). Offer it instead of running it here. */
 function offerTerminal(conv, program, command, learned) {
-  note(conv, `${program} needs a terminal`, () => h('div', {},
+  // Whichever is chosen, the offer has done its job and goes; the close box is for dismissing it without choosing.
+  const panel = note(conv, `${program} needs a terminal`, () => h('div', {},
     h('p', { text: learned
       ? `${program} has failed here before for want of a terminal, so it was not run. Open it in a terminal, or run it here anyway.`
       : `${program} is an interactive or full-screen program. The conversation has no terminal, so it would fail or wait for keys that never come.` }),
     h('div', { class: 'toolbar' },
-      h('button', { class: 'chip primary', text: 'Open in terminal', onclick: () => openTerminal(conv, command, true) }),
-      h('button', { class: 'chip', text: 'Run here anyway', onclick: () => runLive(conv, command, true) }))));
+      h('button', { class: 'chip primary', text: 'Open in terminal', onclick: () => { closeNote(panel); openTerminal(conv, command, true); } }),
+      h('button', { class: 'chip', text: 'Run here anyway', onclick: () => { closeNote(panel); runLive(conv, command, true); } }))), undefined, true);
 }
 
 /** It ran and failed in a way that says it needed a terminal. */
 function offerTerminalAfterFailure(conv, info, command) {
-  note(conv, `${info.program} needed a terminal`, () => h('div', {},
+  const panel = note(conv, `${info.program} needed a terminal`, () => h('div', {},
     h('p', {}, 'It failed with: ', h('code', { text: info.evidence })),
     h('p', { text: info.learned ? 'Cochall will offer the terminal first next time on this host.' : 'This kind of program does not always need one, so Cochall will not assume it next time.' }),
-    h('div', { class: 'toolbar' }, h('button', { class: 'chip primary', text: 'Run in terminal', onclick: () => openTerminal(conv, command, true) }))), 'error');
+    h('div', { class: 'toolbar' }, h('button', { class: 'chip primary', text: 'Run in terminal', onclick: () => { closeNote(panel); openTerminal(conv, command, true); } }))), 'error', true);
 }
 
 function interrupt(conv) {

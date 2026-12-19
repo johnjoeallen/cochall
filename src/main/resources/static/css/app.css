@@ -59,6 +59,8 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .icon-btn.on, .pin-btn.on { color: var(--accent); }
 .icon-btn.done { color: var(--teal); }
 .card h3 { margin: 4px 0 10px; font-size: 16px; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.card-head h3 { margin-right: auto; }
 .card h4 { margin: 18px 0 6px; font-size: 13px; }
 .card p { margin: 6px 0; }
 .card-error { border-color: #6b3a39; }

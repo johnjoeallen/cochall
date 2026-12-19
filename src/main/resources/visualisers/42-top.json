@@ -10,5 +10,5 @@
     { "table": { "findHeader": true, "expectHeader": "^\\s*PID\\s.*\\sCOMMAND\\s*$" } },
     { "convert": { "PID": "int", "PPID?": "int", "UID?": "int", "VIRT?": "kibibytes", "RES?": "kibibytes", "SHR?": "kibibytes", "SWAP?": "kibibytes", "CODE?": "kibibytes", "DATA?": "kibibytes", "%CPU?": "number", "%MEM?": "number" } }
   ],
-  "view": { "type": "table", "label": "COMMAND", "value": "RES", "sortable": true }
+  "view": { "type": "table", "label": "COMMAND", "value": "RES", "measures": ["RES", "%CPU", "VIRT"], "sortable": true }
 }
