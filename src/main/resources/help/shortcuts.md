@@ -7,12 +7,13 @@
 | Up, Down, Tab | the command list | choose a command, and Tab completes it |
 | Enter | command box | run it (Enter on a half-typed command completes it first) |
 | Shift+Enter | command box | a new line |
+| Up, Down | the box at the bottom of the AI panel ([`/ai`](help:ai)) | recall the questions you asked earlier in this tab, from here or with `?` in the command box (not stored on the server). Up only recalls when the cursor is on the first line. |
 | Enter, Shift+Enter | the box at the bottom of the AI panel ([`/ai`](help:ai)) | send the question, or a new line. `/clear` there starts the conversation again. |
 | Esc | command box, help panel | close the command list, or this panel |
 | Esc | an assistant's suggested command, while it asks you to confirm | cancel, without running it. Clicking anywhere else cancels too. |
 | Ctrl+click (Cmd+click on a Mac) | anywhere in an output panel | fold the panel to its heading, or open it again. Buttons and links still do their own thing. |
 | Ctrl+Shift+click | anywhere in an output panel | the same for every output panel in the chat, set to what this one is going to |
-| Ctrl+Up | anywhere (also in the command box), on the conversation or the Dashboard | go to the top of the output panel above: the top of the panel you are in, if it starts above the screen, and on the next press the one before it. The panel is selected, so [`/pin`](help:pin) and the like act on it. |
+| Ctrl+Up | anywhere (also in the command box and the AI panel's box), on the conversation or the Dashboard | go to the top of the output panel above: the top of the panel you are in, if it starts above the screen, and on the next press the one before it. The panel is selected, so [`/pin`](help:pin) and the like act on it. |
 | Ctrl+Down | the same | go to the bottom of the output panel that runs below the screen, and on the next press the top of the one after it |
 | Ctrl+click (Cmd+click on a Mac) | **Run** under a command the assistant suggested ([`/ai`](help:ai)) | run it straight away, without the confirmation |
 | click, Enter or Space | a heading in a table, a branch in a tree | sort the table by that column (again to reverse it), or open or close the branch. The heading and the branch arrows can be reached with Tab. |

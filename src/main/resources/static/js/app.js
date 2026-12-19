@@ -162,6 +162,7 @@ const AI_PANEL_CHAT = 20;
  * panel's own box ({panel: true}) the same, but it carries more of the conversation, and a refusal is shown in the panel, not the chat.
  */
 async function runAi(conv, question, { panel = false } = {}) {
+  rememberQuestion(question);
   if (panel) {
     const refuse = (message) => { aiThread(conv).push({ question, status: 'error', message }); renderAiPanel(); };
     if (!state.ai?.available) return refuse((state.ai?.reason || 'This server has no AI provider key.') + ' There is nothing to ask until it is set up.');
@@ -431,18 +432,36 @@ function aiComposer(conv) {
     if (busy) return say('Wait for the answer before asking the next question.');
     say('');
     input.value = '';
+    draft = '';
     runAi(conv, text, { panel: true });
+    cursor = known = questionHistory().length;
   };
+  // Up/Down walk the questions asked in this browser tab, like the command box does for commands; the unsent text is kept as the draft.
+  let cursor = questionHistory().length; // "one past the newest" means the draft you are typing
+  let draft = '';
+  let known = cursor;
+  const recall = (delta) => {
+    const history = questionHistory();
+    if (history.length !== known) { if (cursor === known) cursor = history.length; known = history.length; } // asked from the command box meanwhile
+    if (cursor === history.length) draft = input.value;
+    cursor = Math.min(Math.max(cursor + delta, 0), history.length);
+    input.value = cursor === history.length ? draft : history[cursor];
+    input.setSelectionRange(input.value.length, input.value.length);
+  };
+  const plain = (e) => !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey;
   input.addEventListener('keydown', (e) => {
     e.stopPropagation(); // the command box's and the page's keys are not for this box
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+    else if (e.key === 'ArrowUp' && cursor > 0 && plain(e) && !input.value.slice(0, input.selectionStart).includes('\n')) { e.preventDefault(); recall(-1); }
+    else if (e.key === 'ArrowDown' && cursor < questionHistory().length && plain(e) && !input.value.slice(input.selectionEnd).includes('\n')) { e.preventDefault(); recall(1); }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) { if (hopPanel(e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault(); }
   });
   input.addEventListener('input', () => { if (hint.textContent) say(''); });
   c = {
     el: h('div', { class: 'ai-compose' }, input, h('div', { class: 'ai-compose-row' }, hint, send)),
     input,
     sync: (waiting) => { busy = waiting; send.disabled = waiting; send.title = waiting ? 'Waiting for the answer' : 'Send (Enter)'; },
-    reset: () => { input.value = ''; say(''); },
+    reset: () => { input.value = ''; draft = ''; cursor = known = questionHistory().length; say(''); },
   };
   composers.set(conv, c);
   return c;
@@ -1659,6 +1678,17 @@ function rememberCommand(text) {
   const list = commandHistory();
   if (list[list.length - 1] !== text) list.push(text);
   try { sessionStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(-HISTORY_MAX))); } catch { /* storage unavailable: history is just not kept */ }
+}
+
+// ---------- questions asked of the AI (this tab only; never stored on the server) ----------
+const QUESTIONS_KEY = 'shellogue.questions';
+function questionHistory() {
+  try { const v = JSON.parse(sessionStorage.getItem(QUESTIONS_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+}
+function rememberQuestion(text) {
+  const list = questionHistory();
+  if (text && list[list.length - 1] !== text) list.push(text);
+  try { sessionStorage.setItem(QUESTIONS_KEY, JSON.stringify(list.slice(-HISTORY_MAX))); } catch { /* storage unavailable: history is just not kept */ }
 }
 
 // ---------- live hosts: real shells over a WebSocket ----------
