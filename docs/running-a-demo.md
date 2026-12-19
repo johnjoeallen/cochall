@@ -34,7 +34,7 @@ demo-vm/vm.sh load-images    # builds shellogue-demo:debian13, :ubuntu24 and :ro
 demo-vm/vm.sh update         # after changing demo-vm/shellogue-sandbox: installs this checkout's wrapper in the running VM
 ```
 
-Everything lives in `~/.local/share/shellogue-demo-vm` (override with `COCHALL_VM_DIR`). `vm.sh status`, `stop`, `ssh`
+Everything lives in `~/.local/share/cochall-demo-vm` (override with `COCHALL_VM_DIR`). `vm.sh status`, `stop`, `ssh`
 and `destroy` do what they say.
 
 **Changing the wrapper without a rebuild.** The wrapper (`/usr/local/bin/shellogue-sandbox`) is owned by root, and the

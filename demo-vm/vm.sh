@@ -27,7 +27,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-STATE="${COCHALL_VM_DIR:-$HOME/.local/share/shellogue-demo-vm}"
+STATE="${COCHALL_VM_DIR:-$HOME/.local/share/cochall-demo-vm}"
 IMAGE_URL="${COCHALL_VM_IMAGE_URL:-https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2}"
 MEMORY="${COCHALL_VM_MEMORY:-8G}"
 CPUS="${COCHALL_VM_CPUS:-4}"
