@@ -252,6 +252,21 @@ class SharedMachineTests {
     }
 
     @Test
+    void theActivatePageForASharedAccountDoesNotPromiseADay() throws Exception {
+        String token = link(name(), 5);
+        String page = mvc.perform(get("/demo/activate").param("token", token)).andReturn().getResponse().getContentAsString();
+        assertThat(page).contains("your own account on the shared demo machine", "for as long as this link is good");
+        assertThat(page).doesNotContain("24</strong> hours").doesNotContain("Each demo lasts");
+
+        mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("days", "5")).andExpect(status().is3xxRedirection());
+        String plain = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
+        Matcher m = LINK.matcher(plain);
+        String other = null;
+        while (m.find()) if (!m.group(1).equals(token)) { other = m.group(1); break; }
+        assertThat(mvc.perform(get("/demo/activate").param("token", other)).andReturn().getResponse().getContentAsString()).as("a link without a name is still a timed demo").contains("Each demo lasts");
+    }
+
+    @Test
     void theDemoLinkFormAsksForTheUsername() throws Exception {
         mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Username on the shared demo machine")))

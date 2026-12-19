@@ -16,9 +16,10 @@
     <h1>Start your demo</h1>
     <div th:if="${valid}">
       <div class="alert warn" th:if="${refused}">Demos are full right now, so yours could not start. This link is still good: please try again in a little while.</div>
-      <p th:unless="${returning}">Each demo lasts <strong th:text="${hours}">24</strong> hours from when it starts. Start yours?</p>
+      <p th:if="${!returning && sharedMachine}">You have your own account on the shared demo machine, with a home folder that is kept for as long as this link is good<span th:if="${linkEnds}">: until <strong th:text="${linkEnds}">1 January 2027</strong> (UTC)</span>. Start yours?</p>
+      <p th:if="${!returning && !sharedMachine}">Each demo lasts <strong th:text="${hours}">24</strong> hours from when it starts. Start yours?</p>
       <p th:if="${returning}">Your demo is still running. Go back to it?</p>
-      <p class="muted" th:if="${linkEnds}">This link works until <strong th:text="${linkEnds}">1 January 2027</strong> (UTC). After your demo ends, opening it again starts a new one.</p>
+      <p class="muted" th:if="${linkEnds != null && !sharedMachine}">This link works until <strong th:text="${linkEnds}">1 January 2027</strong> (UTC). After your demo ends, opening it again starts a new one.</p>
       <form method="post" th:action="@{/demo/activate}">
         <input type="hidden" name="token" th:value="${token}">
         <button type="submit" th:text="${returning} ? 'Back to my demo' : 'Start my demo'">Start my demo</button>
