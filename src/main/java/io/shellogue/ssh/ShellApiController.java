@@ -193,6 +193,16 @@ public class ShellApiController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Forgets the questions and answers kept for this chat (the AI panel's /clear), and leaves its commands and their output. */
+    @org.springframework.web.bind.annotation.DeleteMapping("/api/conversations/{conversation}/transcript/ai")
+    ResponseEntity<Void> clearAiTranscript(Principal p, @org.springframework.web.bind.annotation.PathVariable String conversation) {
+        Conversation c = mine(p, conversation);
+        if (c == null) return ResponseEntity.notFound().build();
+        int n = transcript.clearAi(c.id());
+        audit.record(p.getName(), "chat.ai.clear", c.id().toString(), n + " kept exchanges with the assistant");
+        return ResponseEntity.noContent().build();
+    }
+
     public record Title(String title) { }
 
     /** The user's own chat, or null. */

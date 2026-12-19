@@ -53,7 +53,7 @@ class AiController {
 
     record Earlier(String question, String answer) { }
 
-    record Request(String question, Boolean shell, String host, List<Item> history, List<Earlier> chat, String conversation) { }
+    record Request(String question, Boolean shell, String host, List<Item> history, List<Earlier> chat, String conversation, Boolean panel) { }
 
     private record Sending(AiService.Sent sent, String endpoint, String model) { }
 
@@ -103,6 +103,7 @@ class AiController {
         String user = p.getName();
         String ip = ClientIp.of(http);
         int questionChars = body.question() == null ? 0 : body.question().strip().length();
+        boolean inPanel = Boolean.TRUE.equals(body.panel());
 
         // The question is answered on its own thread and its events come back through a queue, so this one can keep the
         // connection alive while the service is quiet and notice when the page has gone away.
@@ -115,7 +116,7 @@ class AiController {
                         audit.recordQuietly(user, "ai.ask", host.isBlank() ? "-" : host,
                                 "chat " + sent.exchanges() + " earlier; shell " + (sent.shell() ? sent.commands() + " commands, " + sent.bytes() + " bytes" : "none")
                                         + (sent.help().isEmpty() ? "" : "; Shellogue help " + sent.help())
-                                        + "; question " + questionChars + " chars", ip);
+                                        + "; question " + questionChars + " chars" + (inPanel ? "; asked in the AI panel" : ""), ip);
                         events.add(new Sending(sent, endpoint, model));
                     }
 
@@ -123,7 +124,7 @@ class AiController {
                         if (gone.get()) throw new CancellationException("the page went away");
                         events.add(new Piece(text));
                     }
-                }));
+                }, inPanel));
             } catch (AiFailure f) {
                 events.add(f);
             } catch (CancellationException c) {

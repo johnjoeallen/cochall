@@ -202,6 +202,20 @@ class AiApiTests {
     }
 
     @Test
+    void aQuestionFromThePanelCarriesMoreEarlierExchangesAndSaysSoInTheAudit() throws Exception {
+        MockHttpSession me = signedIn(false);
+        List<Map<String, String>> chat = new java.util.ArrayList<>();
+        for (int i = 1; i <= 15; i++) chat.add(Map.of("question", "question " + i, "answer", "answer " + i));
+        var plain = done(me, body("and now?", false, List.of(), chat));
+        assertThat(plain.at("/sent/exchanges").asInt()).as("a ? in the command box").isEqualTo(6);
+        var panel = done(me, JSON.writeValueAsString(Map.of("question", "and now?", "shell", false, "host", "web-1", "history", List.of(), "chat", chat, "panel", true)));
+        assertThat(panel.at("/sent/exchanges").asInt()).as("the panel's own box").isEqualTo(15);
+        List<String> rows = jdbc.queryForList("select detail from audit_event where action = 'ai.ask' order by seq", String.class);
+        assertThat(rows.get(rows.size() - 1)).contains("asked in the AI panel");
+        assertThat(rows.get(rows.size() - 2)).doesNotContain("asked in the AI panel");
+    }
+
+    @Test
     void aBlankOrOversizedQuestionIsRefusedBeforeTheProviderIsCalled() throws Exception {
         MockHttpSession me = signedIn(false);
         mvc.perform(post("/api/ai").session(me).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body("   ", false, List.of()))).andExpect(status().isBadRequest());

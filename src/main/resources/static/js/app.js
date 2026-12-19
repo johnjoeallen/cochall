@@ -136,8 +136,8 @@ function setAiOn(on) { state.aiOn = on; remember('shellogue.ai.on', on ? 'on' : 
 function setAiShell(on) { state.aiShell = on; state.aiShellChosen = true; remember('shellogue.ai.shell', on ? 'on' : 'off'); savePreferences({ aiShell: on }); }
 
 /** Earlier ? questions of this conversation and the replies, oldest first. Only these go with a question in "chat only". */
-function aiChat(conv) {
-  return aiThread(conv).filter((e) => e.status === 'done' && e.answer?.text).slice(-6).map((e) => ({ question: e.question, answer: e.answer.text }));
+function aiChat(conv, limit = 6) {
+  return aiThread(conv).filter((e) => e.status === 'done' && e.answer?.text).slice(-limit).map((e) => ({ question: e.question, answer: e.answer.text }));
 }
 
 /** The recent finished commands of this conversation with what they printed, newest last. */
@@ -154,7 +154,19 @@ function aiWhere() {
 /** This conversation's exchanges with the assistant, oldest first. They live in the AI panel, not in the chat. */
 function aiThread(conv) { return (conv.aiThread ||= []); }
 
-async function runAi(conv, question) {
+/** The most earlier exchanges that go with a question typed in the AI panel's own box (the server still caps them by size). */
+const AI_PANEL_CHAT = 20;
+
+/**
+ * Ask the assistant. From the command box (a ? line) the question and answer go in the AI panel and nothing else in the chat; from the
+ * panel's own box ({panel: true}) the same, but it carries more of the conversation, and a refusal is shown in the panel, not the chat.
+ */
+async function runAi(conv, question, { panel = false } = {}) {
+  if (panel) {
+    const refuse = (message) => { aiThread(conv).push({ question, status: 'error', message }); renderAiPanel(); };
+    if (!state.ai?.available) return refuse((state.ai?.reason || 'This server has no AI provider key.') + ' There is nothing to ask until it is set up.');
+    if (!state.aiOn) return refuse('AI is off, so nothing was sent. Turn it on with the AI button under the command box or /ai on, then ask again.');
+  }
   if (!state.ai?.available) {
     addBlock(conv, { type: 'cmd', text: '? ' + question, ai: true });
     return note(conv, 'The AI assistant is not set up', (state.ai?.reason || 'This server has no AI provider key.') + ' There is nothing to ask until it is set up. Everything else works as usual.', 'error');
@@ -166,12 +178,12 @@ async function runAi(conv, question) {
   }
   // The question and its answer go in the AI panel beside the chat, so the chat keeps only commands and their output.
   const entry = { question, status: 'thinking' };
-  const earlier = aiChat(conv); // taken before this question is added to the thread
+  const earlier = aiChat(conv, panel ? AI_PANEL_CHAT : 6); // taken before this question is added to the thread
   aiThread(conv).push(entry);
   state.aiPanel = true;
   renderAiPanel();
   try {
-    const r = await fetch('/api/ai', { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ question, shell: state.aiShell, host: conv.host, chat: earlier, history: state.aiShell ? aiHistory(conv) : [], conversation: conv.live ? conv.serverId : undefined }) });
+    const r = await fetch('/api/ai', { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ question, panel, shell: state.aiShell, host: conv.host, chat: earlier, history: state.aiShell ? aiHistory(conv) : [], conversation: conv.live ? conv.serverId : undefined }) });
     if (!r.ok) { // refused before anything was asked: a plain JSON error
       const body = await r.json().catch(() => ({}));
       entry.status = 'error';
@@ -376,19 +388,75 @@ function renderAiPanel() {
   const before = panel.querySelector('.ai-body');
   const stick = !before || before.scrollHeight - before.scrollTop - before.clientHeight < 60; // follow the answer unless the person scrolled up
   const keep = before ? before.scrollTop : 0;
+  const composer = aiComposer(conv);
+  const hadFocus = document.activeElement === composer.input;
+  const selection = [composer.input.selectionStart, composer.input.selectionEnd];
   const body = h('div', { class: 'ai-body', tabindex: '0' });
   if (!thread.length) {
-    body.append(h('p', { class: 'muted', text: 'Ask with a ? in the command box, for example ? why is the disk almost full. The answers appear here, beside the chat, so the chat keeps only your commands and their output.' }));
+    body.append(h('p', { class: 'muted', text: 'Type a question in the box below, or put a ? in the command box, for example ? why is the disk almost full. The conversation stays here, beside the chat, so the chat keeps only your commands and their output. /clear starts again.' }));
   } else {
     thread.forEach((e) => body.append(aiEntry(conv, e)));
   }
   panel.replaceChildren(
     h('div', { class: 'ai-head' },
       h('div', { class: 'help-title' }, h('strong', { text: 'AI assistant' }), h('span', { class: 'help-sub', text: `${aiWhere()} · context: ${level}` })),
-      h('button', { class: 'help-nav', text: 'Clear', title: 'Forget this conversation with the assistant', disabled: !thread.length, onclick: () => { conv.aiThread = []; renderAiPanel(); } }),
+      h('button', { class: 'help-nav', text: 'Clear', title: 'Forget this conversation with the assistant (the same as typing /clear in the box below)', disabled: !thread.length && !aiComposer(conv).input.value, onclick: () => clearAiPanel(conv) }),
       h('button', { class: 'help-nav help-close', text: '×', title: 'Close the panel (/ai panel opens it again)', 'aria-label': 'Close the AI panel', onclick: () => { state.aiPanel = false; renderAiPanel(); } })),
-    body);
+    body, composer.el);
   body.scrollTop = stick ? body.scrollHeight : keep;
+  composer.sync(thread.some((e) => e.status === 'thinking' || e.status === 'writing'));
+  if (hadFocus) { composer.input.focus(); try { composer.input.setSelectionRange(selection[0], selection[1]); } catch (e) { /* not selectable */ } }
+}
+
+// ---------- the AI panel's own box ----------
+const composers = new WeakMap(); // conversation -> its box, kept across redraws so what you are typing is not lost
+
+function aiComposer(conv) {
+  let c = composers.get(conv);
+  if (c) return c;
+  const input = h('textarea', { class: 'ai-input', rows: 2, maxlength: 2000, 'aria-label': 'Message to the assistant',
+    placeholder: 'Ask a follow-up. Enter sends, Shift+Enter is a new line, /clear starts again.' });
+  const hint = h('div', { class: 'ai-hint muted', role: 'status' });
+  const send = h('button', { class: 'chip primary', type: 'button', text: 'Send', onclick: () => submit() });
+  let busy = false;
+  const say = (text) => { hint.textContent = text; };
+  const submit = () => {
+    const text = input.value.trim();
+    if (!text) return;
+    const command = /^\/(\S*)/.exec(text);
+    if (command) {
+      if (command[1].toLowerCase() === 'clear' && text.length === command[0].length) return clearAiPanel(conv);
+      return say('Only /clear works in this box. Anything else is sent to the assistant as a question: leave out the leading / to ask it.');
+    }
+    if (busy) return say('Wait for the answer before asking the next question.');
+    say('');
+    input.value = '';
+    runAi(conv, text, { panel: true });
+  };
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // the command box's and the page's keys are not for this box
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+  });
+  input.addEventListener('input', () => { if (hint.textContent) say(''); });
+  c = {
+    el: h('div', { class: 'ai-compose' }, input, h('div', { class: 'ai-compose-row' }, hint, send)),
+    input,
+    sync: (waiting) => { busy = waiting; send.disabled = waiting; send.title = waiting ? 'Waiting for the answer' : 'Send (Enter)'; },
+    reset: () => { input.value = ''; say(''); },
+  };
+  composers.set(conv, c);
+  return c;
+}
+
+/** /clear in the panel, and its Clear button: forget the exchanges here and on the server, and put the panel back as it opened. */
+function clearAiPanel(conv) {
+  conv.aiThread = [];
+  aiComposer(conv).reset();
+  const body = document.querySelector('#ai .ai-body');
+  if (body) body.scrollTop = 0;
+  if (conv.live && conv.serverId) fetch(`/api/conversations/${conv.serverId}/transcript/ai`, { method: 'DELETE', headers: csrfHeaders() }).catch(() => { /* kept history is tidied up by its own retention */ });
+  renderAiPanel();
+  aiComposer(conv).input.focus();
 }
 
 // ---------- slash commands ----------
@@ -475,7 +543,7 @@ const handlers = {
       const r = await fetch(`/api/conversations/${encodeURIComponent(c.serverId)}/transcript`, { method: 'DELETE', headers: csrfHeaders() }).catch(() => null);
       if (!r || !r.ok) return note(c, 'Not forgotten', 'The saved history could not be deleted. Try again.', 'error');
     }
-    c.blocks = []; c.aiThread = []; c.watches.forEach(stopWatch); state.selected = null; render(); renderAiPanel();
+    c.blocks = []; c.aiThread = []; composers.get(c)?.reset(); c.watches.forEach(stopWatch); state.selected = null; render(); renderAiPanel();
     note(c, 'History deleted', 'This chat was cleared and its saved history deleted. The audit log is not affected.');
   },
   clear: (c) => { c.blocks = []; c.watches.forEach(stopWatch); state.selected = null; render(); },

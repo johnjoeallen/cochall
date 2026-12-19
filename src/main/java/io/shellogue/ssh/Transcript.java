@@ -89,6 +89,11 @@ public class Transcript {
                 conversation, id).stream().findFirst().orElse(null);
     }
 
+    /** Forgets only the questions and answers kept for a chat: its commands and their output stay. */
+    public int clearAi(UUID conversation) {
+        return jdbc.update("delete from chat_entry where conversation_id = ? and kind = 'ai'", conversation);
+    }
+
     public void clear(UUID conversation) {
         jdbc.update("delete from chat_entry where conversation_id = ?", conversation);
     }

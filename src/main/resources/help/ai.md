@@ -4,7 +4,8 @@ The AI assistant answers a question that starts with `?`, for example `? why is 
 
 - `/ai on` and `/ai off` turn the assistant on or off. With `/ai` alone it switches. While it is off, `?` sends nothing. This is the **AI on / AI off** button.
 - `/ai chat` and `/ai shell` choose what goes with a question. This is the **Context** button, which shows while AI is on.
-- `/ai panel` shows or hides the AI panel (the **×** in its corner closes it too, and the next `?` opens it again). **Clear** in the panel forgets the conversation with the assistant, which also stops earlier questions being sent with the next one. Each conversation has its own.
+- `/ai panel` shows or hides the AI panel (the **×** in its corner closes it too, and the next `?` opens it again). **Clear** in the panel, or `/clear` typed in its box, forgets the conversation with the assistant: the answers, what you were typing, and the exchanges kept for this chat on the server, so a reload does not bring them back (your commands and their output are kept). It also stops earlier questions being sent with the next one. Each conversation has its own.
+- **The box at the bottom of the panel** continues the conversation without adding anything to the chat: type a question (no `?` needed), Enter sends and Shift+Enter is a new line. It uses the same **Context** setting as a `?` line. Because it is a conversation of its own, it sends more of what was said before than a `?` line does: up to the last 20 exchanges (about 32 KB), against 6 (about 6 KB). Only `/clear` works as a command in that box. Each question counts like any other, including toward a demo account's limit.
 
 ## Context
 
