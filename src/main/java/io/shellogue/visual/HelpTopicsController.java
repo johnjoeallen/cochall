@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Shellogue's own help, written as markdown in {@code src/main/resources/help/} (one file per topic) and drawn by the page
+ * Cochall's own help, written as markdown in {@code src/main/resources/help/} (one file per topic) and drawn by the page
  * like any other markdown document. The server turns it into the same data a {@code cat README.md} gives, so the help
  * looks like the rest of the application and links between pages are {@code help:topic} links. Nothing here touches a host,
  * so it works for every signed-in user and every conversation.

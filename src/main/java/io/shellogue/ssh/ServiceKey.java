@@ -7,7 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A key pair Shellogue holds for itself, such as the one that reaches the sandbox VM. Private half encrypted at rest. */
+/** A key pair Cochall holds for itself, such as the one that reaches the sandbox VM. Private half encrypted at rest. */
 @Entity
 @Table(name = "service_key")
 public class ServiceKey {

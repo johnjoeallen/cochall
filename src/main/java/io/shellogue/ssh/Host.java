@@ -59,7 +59,7 @@ public class Host {
     public String name() { return name; }
     public String hostname() { return hostname; }
     public int port() { return port; }
-    /** The account with sudo that Shellogue uses to manage authorized_keys; null if keys are installed by hand. */
+    /** The account with sudo that Cochall uses to manage authorized_keys; null if keys are installed by hand. */
     public String managementAccount() { return managementAccount; }
     public void manageWith(String account) { this.managementAccount = account; }
     public String hostKey() { return hostKey; }

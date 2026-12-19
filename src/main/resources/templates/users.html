@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shellogue · users</title>
+  <title>Cochall · users</title>
   <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
   <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
   <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
@@ -14,7 +14,7 @@
 <body>
   <main class="wide">
     <h1>Users</h1>
-    <p><a th:href="@{/}">Back to Shellogue</a> · <a th:href="@{/admin/hosts}">Hosts</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
+    <p><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/hosts}">Hosts</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
     <div class="alert warn" th:if="${admins < 2}">Only one administrator account exists. Create a second administrator so access can be recovered if this one is lost.</div>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
     <div class="alert ok" th:if="${createdPassword != null}">

@@ -1,6 +1,6 @@
 # Visualisation recipes
 
-A **recipe** tells Shellogue how to turn one command's output into something it can draw: a table, capacity bars, a
+A **recipe** tells Cochall how to turn one command's output into something it can draw: a table, capacity bars, a
 ring, or a tree. Recipes are small JSON files, not code. Adding a command means adding a file; nothing is compiled.
 
 The built-in recipes live in `src/main/resources/visualisers/` (`df`, `df -i`, `free`, `uptime`, `swapon`, `du`, `lsblk`, `findmnt`, `ps` (two recipes: `ps aux` and `ps -eo pid,user,rss,comm`), `top`, `ss`, `pstree`, `ls`, `ip`, `vmstat`, `lsof`, `who`, `w`, `crontab`, `git log`, `iostat`, `git diff`, `systemctl`, `journalctl`, `docker` and `ping`, and `markdown`, `json-file`, `csv-file` and `tsv-file` for files read with `cat`, `bat` or `head`). Read those first:
@@ -130,7 +130,7 @@ This is what the page receives, and what any future consumer (such as the AI ass
 
 `defaultView` is only there when the recipe sets `default`. A tree has `"kind": "tree"` and `roots`, each `{label, detail, children}` and, from `pathtree`, a `share` between 0 and 1.
 
-A document has `"kind": "document"`, `"format": "markdown"` and `blocks`: headings `{t:"h", level, c}`, paragraphs `{t:"p", c}`, code `{t:"code", lang, text}`, quotes, lists (`ul`/`ol` with `items`, each with an optional `task` and its blocks), tables, rules, and raw HTML kept as literal text `{t:"html", text}`. Inline content `c` is a list of `text`, `code`, `em`, `strong`, `del`, `br`, `link` (an `http`/`https` `url`, or `help:<topic>`, which opens one of Shellogue's own help pages) and `img` (named, never fetched; an image embedded in the file as a `data:` PNG, JPEG, GIF or WebP that passes the server's checks carries it as `data` and is drawn, see the README). A remote `https` image keeps its `url`; the page offers to load it through the image proxy when that is on (README, "Remote images"). Nothing in it is markup.
+A document has `"kind": "document"`, `"format": "markdown"` and `blocks`: headings `{t:"h", level, c}`, paragraphs `{t:"p", c}`, code `{t:"code", lang, text}`, quotes, lists (`ul`/`ol` with `items`, each with an optional `task` and its blocks), tables, rules, and raw HTML kept as literal text `{t:"html", text}`. Inline content `c` is a list of `text`, `code`, `em`, `strong`, `del`, `br`, `link` (an `http`/`https` `url`, or `help:<topic>`, which opens one of Cochall's own help pages) and `img` (named, never fetched; an image embedded in the file as a `data:` PNG, JPEG, GIF or WebP that passes the server's checks carries it as `data` and is drawn, see the README). A remote `https` image keeps its `url`; the page offers to load it through the image proxy when that is on (README, "Remote images"). Nothing in it is markup.
 
 ## Writing your own
 
@@ -161,9 +161,9 @@ ESTAB   0       0           10.0.0.138:22         10.0.0.1:51234
 ```
 
 The header has spaces in its names, so the columns are named explicitly. `ragged` lets the second row, which has no
-process, through. Save the file in a directory and set `SHELLOGUE_VISUAL_RECIPES_DIR` to it; restart Shellogue. Recipes there
+process, through. Save the file in a directory and set `SHELLOGUE_VISUAL_RECIPES_DIR` to it; restart Cochall. Recipes there
 are tried before the built-in ones, and a file whose `id` matches a built-in one replaces it. A recipe that does not load
-stops Shellogue starting, with the file name and the reason, rather than failing later.
+stops Cochall starting, with the file name and the reason, rather than failing later.
 
 To check a recipe, run the command, copy the output, and add a test like the ones in
 `src/test/java/io/shellogue/visual/RecipeTests.java`: the real output in, the dataset out, and at least one output
@@ -171,7 +171,7 @@ that must be left as text.
 
 ## Limits and safety
 
-Output comes from a machine Shellogue does not control, so a recipe treats it as hostile:
+Output comes from a machine Cochall does not control, so a recipe treats it as hostile:
 
 - Recipes are data. They cannot run code, read files, open connections or call anything. The steps are the whole language.
 - Every recipe ends: there are no loops, and a run has a time limit (1.5 seconds, enforced inside every regular expression
@@ -179,7 +179,7 @@ Output comes from a machine Shellogue does not control, so a recipe treats it as
   levels deep). Hitting a limit means the raw text is shown.
 - A view can only name columns and rows that exist. Datasets are plain data; the page draws them with fixed components
   and inserts every value as text, never as HTML.
-- Recipes are added by whoever runs Shellogue (a file on the server), not by users of it, and not by command output.
+- Recipes are added by whoever runs Cochall (a file on the server), not by users of it, and not by command output.
 - A recipe failing never affects the command: its output is shown as text.
 
 ## Not (yet) supported

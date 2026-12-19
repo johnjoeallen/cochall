@@ -1,6 +1,6 @@
-# Shellogue help
+# Cochall help
 
-Shellogue is a conversational shell for your own hosts. You type a command, it runs on the host over SSH, and the output comes back in the conversation. When Shellogue recognises the output it can draw it as a chart, table, tree or document instead of a wall of text. The raw output is always kept.
+Cochall is a conversational shell for your own hosts. You type a command, it runs on the host over SSH, and the output comes back in the conversation. When Cochall recognises the output it can draw it as a chart, table, tree or document instead of a wall of text. The raw output is always kept.
 
 Type `/help <topic>` for a page on one thing, for example `/help visual`, `/help render` or `/help terminal`. Every link below opens its page here.
 
@@ -8,7 +8,7 @@ Type `/help <topic>` for a page on one thing, for example `/help visual`, `/help
 
 | Start with | What happens |
 | --- | --- |
-| `/` | a Shellogue command such as `/visual` or `/man ls`. Typing `/` on its own lists them. |
+| `/` | a Cochall command such as `/visual` or `/man ls`. Typing `/` on its own lists them. |
 | `?` | a question for the AI assistant, if this server has one: `? why is /var full`. It advises; you run anything it suggests. |
 | `\` | the rest runs in the host's shell exactly as written, with no drawing: `\cat README.md` |
 | anything else | runs in the host's shell: `df -h`, `cd /var/log`, `/usr/bin/java -version` |

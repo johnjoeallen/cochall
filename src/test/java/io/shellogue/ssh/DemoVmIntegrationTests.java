@@ -25,7 +25,7 @@ import io.shellogue.auth.AppUser;
 /**
  * Opt-in: provisions a real sandbox on the sandbox VM, connects with the generated key and reads the OS release.
  * Needs the VM running with the demo images loaded (demo-vm/vm.sh start, load-images); run with SHELLOGUE_DEMO_VM=1.
- * It authorises Shellogue's control key on the VM itself, through the operator key.
+ * It authorises Cochall's control key on the VM itself, through the operator key.
  */
 @SpringBootTest
 @EnabledIfEnvironmentVariable(named = "SHELLOGUE_DEMO_VM", matches = "1")

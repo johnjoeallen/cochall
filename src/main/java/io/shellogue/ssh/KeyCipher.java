@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 /**
  * Encrypts stored private keys with AES-256-GCM. TEMPORARY (ADR 0005): the key comes from
  * {@code SHELLOGUE_SECRET}. If that is unset a random key is made at startup and stored keys stop being
- * readable after a restart, which makes Shellogue generate new ones.
+ * readable after a restart, which makes Cochall generate new ones.
  */
 @Component
 public class KeyCipher {

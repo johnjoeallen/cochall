@@ -115,7 +115,7 @@ class AiController {
                     @Override public void sending(AiService.Sent sent, String endpoint, String model) {
                         audit.recordQuietly(user, "ai.ask", host.isBlank() ? "-" : host,
                                 "chat " + sent.exchanges() + " earlier; shell " + (sent.shell() ? sent.commands() + " commands, " + sent.bytes() + " bytes" : "none")
-                                        + (sent.help().isEmpty() ? "" : "; Shellogue help " + sent.help())
+                                        + (sent.help().isEmpty() ? "" : "; Cochall help " + sent.help())
                                         + "; question " + questionChars + " chars" + (inPanel ? "; asked in the AI panel" : ""), ip);
                         events.add(new Sending(sent, endpoint, model));
                     }

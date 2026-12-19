@@ -6,19 +6,19 @@ daemon the web app controls (see [ADR 0007](adr/0007-demo-sandboxes.md)).
 
 ## Goal
 
-Let people try Shellogue. When a demo user logs in they get a throwaway, minimalist Linux container (Debian 13, Ubuntu,
+Let people try Cochall. When a demo user logs in they get a throwaway, minimalist Linux container (Debian 13, Ubuntu,
 and so on) registered as their host, so they can open a shell straight away with no administrator involved.
 
 ## Fit with the existing design
 
-- Keep the existing model: Shellogue generates a per-user, per-host key server-side and connects over SSH. No user key
+- Keep the existing model: Cochall generates a per-user, per-host key server-side and connects over SSH. No user key
   upload.
 - The sandbox is an ordinary SSH target, using the normal host, key and session code paths. No special-case terminal
   logic.
-- The only differences from a normal host are that Shellogue provisions it and the public key is installed without
+- The only differences from a normal host are that Cochall provisions it and the public key is installed without
   administrator approval.
 - Sandboxes run in **rootless Podman on a dedicated virtual machine** (the "sandbox VM"), which can be a KVM guest on
-  the dev machine or on the server. Shellogue never holds a container runtime socket or Docker API credential. It holds
+  the dev machine or on the server. Cochall never holds a container runtime socket or Docker API credential. It holds
   one SSH key that can run exactly one forced command on the sandbox VM.
 
 ## Requirements
@@ -33,7 +33,7 @@ and so on) registered as their host, so they can open a shell straight away with
   non-root `demo` user with passwordless sudo.
 - **Manual pages.** Container base images strip them. The Containerfile removes the rule that excludes documentation,
   installs `man-db` and the Linux man-pages, and reinstalls the everyday packages (coreutils, findutils, util-linux,
-  procps, iproute, bash and the like) so `man ls`, `man df` and Shellogue's `/man` work. Ubuntu's image replaces `man`
+  procps, iproute, bash and the like) so `man ls`, `man df` and Cochall's `/man` work. Ubuntu's image replaces `man`
   with a note that the system is minimised, which is put back. Info manuals are not installed, so `/info` reports that
   the host has none.
 - sshd configuration: key authentication only, no passwords, no root login, `AllowUsers demo`.
@@ -48,7 +48,7 @@ and so on) registered as their host, so they can open a shell straight away with
   cgroup v2 controllers delegated to that user (`cpu cpuset io memory pids`, or the limits are silently ignored),
   `net.ipv4.ping_group_range` set so `ping` works in a container, the wrapper from section 3, and a systemd timer that
   runs `reap`.
-- Isolation: the VM has no route to anything except Shellogue. On the dev machine it is plain QEMU/KVM with user-mode
+- Isolation: the VM has no route to anything except Cochall. On the dev machine it is plain QEMU/KVM with user-mode
   networking and `restrict=yes` (no libvirt, no root, no bridge), reachable only on the host's loopback; on the server,
   an isolated bridge plus firewall rules so the guest cannot reach the host's other services or the platform's control
   plane.
@@ -60,7 +60,7 @@ and so on) registered as their host, so they can open a shell straight away with
 
 ### 3. The wrapper and DemoSandboxService
 
-- `shellogue-sandbox` on the VM is the only thing Shellogue's control key may run. In `authorized_keys` that key is
+- `shellogue-sandbox` on the VM is the only thing Cochall's control key may run. In `authorized_keys` that key is
   restricted to it (`command="…",restrict`), and the wrapper reads `SSH_ORIGINAL_COMMAND`. Commands:
   - `create <userId> <imageKey> <base64 public key>`: creates and starts the container
     `shellogue-demo-<userId>-<imageKey>` (or reuses it), passing the public key as `DEMO_PUBKEY`, publishes its sshd on a
@@ -71,13 +71,13 @@ and so on) registered as their host, so they can open a shell straight away with
 - The wrapper validates every argument against a strict pattern, takes image keys from its own fixed table (never a
   name or path from the caller), and always applies the hardened options in section 5. The caller cannot choose any
   container option.
-- `DemoSandboxService` in Shellogue uses the existing SSH client to run these commands. No new dependency.
+- `DemoSandboxService` in Cochall uses the existing SSH client to run these commands. No new dependency.
 - `provision(userId, imageKey)`: runs `create`, then creates or updates the user's host record (address is the sandbox
   VM, port is the allocated one, account `demo`, granted without approval, flagged as a demo host) and pins the host key
   the wrapper returned. That key arrives over the already-authenticated control channel, so there is no trust on first use.
-- `destroy`, and idle handling: Shellogue knows when a sandbox has no active session, so it destroys sandboxes idle longer
+- `destroy`, and idle handling: Cochall knows when a sandbox has no active session, so it destroys sandboxes idle longer
   than the TTL (default 30 minutes). The VM's own timer enforces the absolute lifetime (default 4 hours) whatever
-  Shellogue does. Host records stay, and the next connect reprovisions.
+  Cochall does. Host records stay, and the next connect reprovisions.
 - On connect to a demo host whose container is gone, provision transparently, wait for sshd (retry with backoff, short
   timeout), then connect.
 
@@ -92,7 +92,7 @@ and so on) registered as their host, so they can open a shell straight away with
 
 - Rootless Podman, so container root is an unprivileged user on the VM, with `--userns=auto` so each container gets its
   own uid range and cannot touch another's files even after an escape.
-- No Docker or Podman socket exists for Shellogue to reach, and none is mounted into containers.
+- No Docker or Podman socket exists for Cochall to reach, and none is mounted into containers.
 - Limits: memory 256m, 0.5 CPU, pids limit 128.
 - Capabilities: drop ALL, add back only `SETUID`, `SETGID`, `SYS_CHROOT`, `CHOWN`, `DAC_OVERRIDE`, `AUDIT_WRITE`
   (a starting point to be verified by running sshd and sudo under it).
@@ -126,10 +126,10 @@ shellogue:
     images: "debian13:Debian 13,ubuntu24:Ubuntu 24.04,rocky9:Rocky Linux 9"
 ```
 
-The container limits, the port range, the cap on containers and the absolute lifetime are not Shellogue settings: they
+The container limits, the port range, the cap on containers and the absolute lifetime are not Cochall settings: they
 live on the VM in `/etc/shellogue-sandbox.conf`, owned by root, so a compromised web app cannot change them.
 
-The control key is generated and held by Shellogue like the administrator's key (the temporary arrangement in
+The control key is generated and held by Cochall like the administrator's key (the temporary arrangement in
 [ADR 0005](adr/0005-temporary-ssh-credentials.md)); its public half is shown for installing on the VM, and the control
 host's key is pinned like any host. When `enabled` is false, none of this is exposed.
 
@@ -150,7 +150,7 @@ the control key, the security model above, and how to add a distribution.
 ## Constraints
 
 - Do not weaken the production approval workflow or key model.
-- Do not add new authentication mechanisms. Use the existing Shellogue sign-in.
+- Do not add new authentication mechanisms. Use the existing Cochall sign-in.
 - Keep it small: one service, one wrapper, one configuration block, one image build, one UI section.
 - No new dependency. (The earlier design needed `docker-java`; this one reuses the SSH client.)
 
@@ -179,4 +179,4 @@ security trade-offs made.
 - **Build tool.** Maven, Spring Boot 4.2.0, Java 25. No new dependency.
 - **Capabilities.** To be verified under rootless Podman by running sshd and sudo; `no-new-privileges` cannot be used
   while `demo` needs `sudo`. `userns=auto` may need a larger subordinate uid range on the VM.
-- **Idle.** "No active Shellogue session" uses the existing shell session registry and its idle reaper.
+- **Idle.** "No active Cochall session" uses the existing shell session registry and its idle reaper.

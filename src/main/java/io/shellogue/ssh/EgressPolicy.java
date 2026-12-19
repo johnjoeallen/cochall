@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Where Shellogue may open SSH connections to. Names are resolved once, every address must be acceptable,
+ * Where Cochall may open SSH connections to. Names are resolved once, every address must be acceptable,
  * and the caller connects to the resolved address rather than the name, so a later DNS change cannot move
  * a connection somewhere else (rebinding). Loopback is refused unless explicitly allowed for development.
  */

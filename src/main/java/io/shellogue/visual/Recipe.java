@@ -13,7 +13,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Tells Shellogue how to turn one command's output into something it can draw: which commands it applies to, a short
+ * Tells Cochall how to turn one command's output into something it can draw: which commands it applies to, a short
  * list of steps, and how to show the result. It is data, not code (see docs/visualisation-recipes.md). A recipe that
  * does not fit the output simply produces nothing, and the raw text is shown.
  */

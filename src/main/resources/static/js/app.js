@@ -192,12 +192,12 @@ async function runAi(conv, question, { panel = false } = {}) {
       await readAnswer(r, entry);
     }
   } catch (e) {
-    // The connection to Shellogue itself failed: say how far it got, and keep what had already arrived.
+    // The connection to Cochall itself failed: say how far it got, and keep what had already arrived.
     console.warn('AI request failed', e);
     entry.status = 'error';
     entry.message = entry.partial
-      ? `The connection to Shellogue dropped after ${entry.partial.length} characters of the answer.`
-      : 'Could not reach the Shellogue server.';
+      ? `The connection to Cochall dropped after ${entry.partial.length} characters of the answer.`
+      : 'Could not reach the Cochall server.';
   }
   renderAiPanel();
 }
@@ -361,7 +361,7 @@ function aiEntry(conv, e) {
   const s = ans.sent || {};
   const earlier = s.exchanges ? `${s.exchanges} earlier ${s.exchanges === 1 ? 'exchange' : 'exchanges'}` : '';
   const shell = s.shell ? `your last ${s.commands} command${s.commands === 1 ? '' : 's'} and their output (${Math.max(1, Math.round(s.bytes / 1024))} KB, secrets removed)` : '';
-  const help = s.help?.length ? `Shellogue's own help pages (${s.help.map((p) => '/help ' + p).join(', ')})` : '';
+  const help = s.help?.length ? `Cochall's own help pages (${s.help.map((p) => '/help ' + p).join(', ')})` : '';
   const parts = [earlier, shell, help].filter(Boolean);
   const sent = ans.restored ? 'From an earlier session. What was sent with this question is not kept.' : parts.length
     ? `Sent with your question: ${parts.join(' and ')}${s.shell ? '' : ', and no shell commands or output'} to ${aiWhere()}.`
@@ -737,7 +737,7 @@ function loadRemoteImage(url) {
         throw new Error(why && why.message ? why.message : `The image could not be loaded (${r.status}).`);
       }
       const blob = await r.blob();
-      if (!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)) throw new Error('That is not an image Shellogue can show.');
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(blob.type)) throw new Error('That is not an image Cochall can show.');
       return URL.createObjectURL(blob);
     })
     .catch((e) => { imageCache.delete(url); throw e; });
@@ -970,7 +970,7 @@ function startLive(b) {
   const conv = ownerOf(b);
   if (!conv || b.liveOn || b.livePending) return;
   b.livePending = true;
-  sendMessage({ t: 'live-start', conv: conv.serverId, id: String(b.id), ...(b.replay && b.entryId != null ? { entry: b.entryId } : {}) }).catch(() => { b.livePending = false; note(conv, 'Not connected', 'Could not reach the Shellogue server.', 'error'); });
+  sendMessage({ t: 'live-start', conv: conv.serverId, id: String(b.id), ...(b.replay && b.entryId != null ? { entry: b.entryId } : {}) }).catch(() => { b.livePending = false; note(conv, 'Not connected', 'Could not reach the Cochall server.', 'error'); });
 }
 
 /** Stop a panel's live updates (the panel is closed, or the button was pressed). The server is told; it does not matter if it cannot be. */
@@ -1449,7 +1449,7 @@ function renderKeys() {
   clear(document.getElementById('view')).append(h('div', { class: 'blocks' }, h('div', { class: 'card' },
     h('h3', { text: 'SSH host configuration' }),
     field('Name', 'fury'), field('Hostname', 'fury.dublinux.lan'), field('Port', '22'), field('SSH username', USER),
-    field('Identity', 'Shellogue-managed · Ed25519 (server-side, never exported)'), field('Host key', 'Pinned by an administrator · SHA256:… (simulated)'),
+    field('Identity', 'Cochall-managed · Ed25519 (server-side, never exported)'), field('Host key', 'Pinned by an administrator · SHA256:… (simulated)'),
     h('p', { class: 'muted', text: 'Hosts are registered by administrators and users request access to an account on a host; users do not type arbitrary hostnames or upload keys.' }))));
 }
 
@@ -1488,7 +1488,7 @@ function updateHeader() {
   const sub = document.getElementById('subtitle');
   const status = document.getElementById('status');
   if (state.view === 'dashboard') { title.textContent = 'Pinned dashboard'; sub.textContent = `${USER}`; status.replaceChildren(); return; }
-  if (state.view === 'demo') { title.textContent = 'Demo machines'; sub.textContent = 'Temporary machines for trying Shellogue'; status.replaceChildren(); document.getElementById('badge').textContent = ''; return; }
+  if (state.view === 'demo') { title.textContent = 'Demo machines'; sub.textContent = 'Temporary machines for trying Cochall'; status.replaceChildren(); document.getElementById('badge').textContent = ''; return; }
   if (state.view === 'keys') { title.textContent = 'SSH identities'; sub.textContent = `${USER}`; status.replaceChildren(); return; }
   title.textContent = (c.live && terminalOf(c) ? terminalName(terminalOf(c)) : c.title); // what is on show: the terminal's name, or the chat's
   const badge = document.getElementById('badge');
@@ -1681,7 +1681,7 @@ function connectSocket() {
       socketReady = null;
       for (const c of state.conversations.filter((x) => x.live)) {
         c.status = 'disconnected';
-        for (const b of c.blocks) if (b.type === 'out' && b.running) failBlock(b, 'The connection to Shellogue was lost.');
+        for (const b of c.blocks) if (b.type === 'out' && b.running) failBlock(b, 'The connection to Cochall was lost.');
       }
       updateHeader();
     };
@@ -1698,7 +1698,7 @@ const liveConv = (serverId) => state.conversations.find((c) => c.serverId === se
 function attach(conv) {
   conv.status = 'connecting';
   updateHeader();
-  sendMessage({ t: 'attach', conv: conv.serverId }).catch(() => { conv.status = 'disconnected'; updateHeader(); note(conv, 'Not connected', 'Could not reach the Shellogue server.', 'error'); });
+  sendMessage({ t: 'attach', conv: conv.serverId }).catch(() => { conv.status = 'disconnected'; updateHeader(); note(conv, 'Not connected', 'Could not reach the Cochall server.', 'error'); });
 }
 
 function runLive(conv, text, force = false, plain = false, fromAi = false) {
@@ -1709,7 +1709,7 @@ function runLive(conv, text, force = false, plain = false, fromAi = false) {
   const block = addBlock(conv, { type: 'out', cmd: text, host: conv.host, raw: '', exit: null, started: new Date(), running: true, dataset: null, view: 'raw', live: true, truncated: false, plain });
   armQuiet(conv, block);
   if (conv.status === 'disconnected') attach(conv); // the socket dropped and came back: say so to the server and refresh the status
-  sendMessage({ t: 'run', conv: conv.serverId, id: String(block.id), cmd: text, ...(force ? { force: true } : {}) }).catch(() => failBlock(block, 'Could not reach the Shellogue server.'));
+  sendMessage({ t: 'run', conv: conv.serverId, id: String(block.id), cmd: text, ...(force ? { force: true } : {}) }).catch(() => failBlock(block, 'Could not reach the Cochall server.'));
 }
 
 // A program that waits for input prints nothing and never ends. If a command has been silent for a while, say what might be going on.
@@ -1743,7 +1743,7 @@ function offerTerminal(conv, program, command, learned) {
 function offerTerminalAfterFailure(conv, info, command) {
   note(conv, `${info.program} needed a terminal`, () => h('div', {},
     h('p', {}, 'It failed with: ', h('code', { text: info.evidence })),
-    h('p', { text: info.learned ? 'Shellogue will offer the terminal first next time on this host.' : 'This kind of program does not always need one, so Shellogue will not assume it next time.' }),
+    h('p', { text: info.learned ? 'Cochall will offer the terminal first next time on this host.' : 'This kind of program does not always need one, so Cochall will not assume it next time.' }),
     h('div', { class: 'toolbar' }, h('button', { class: 'chip primary', text: 'Run in terminal', onclick: () => openTerminal(conv, command, true) }))), 'error');
 }
 

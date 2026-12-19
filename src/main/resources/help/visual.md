@@ -2,7 +2,7 @@
 
 `/visual` turns graphical output on or off for this conversation. It is shown at the bottom of the window as **Visualisation ON** or off, and a click on it does the same.
 
-When it is on, output that Shellogue recognises is drawn: see [visualisation](help:visualisation) for which commands. Earlier output is not changed, and the raw text is always kept.
+When it is on, output that Cochall recognises is drawn: see [visualisation](help:visualisation) for which commands. Earlier output is not changed, and the raw text is always kept.
 
 Every output panel that was drawn visually also has a bar-chart button in its top right corner. It switches that one panel between the picture and the raw text, whether `/visual` is on or off. On a panel shown as text, it brings the picture back.
 

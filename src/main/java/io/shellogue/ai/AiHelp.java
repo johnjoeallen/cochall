@@ -15,13 +15,13 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 /**
- * Shellogue's own help, squeezed for the assistant, and the rule for when it goes with a question. It is made from the same
+ * Cochall's own help, squeezed for the assistant, and the rule for when it goes with a question. It is made from the same
  * pages the user reads ({@code help/*.md}), so it cannot fall behind them: each page is tidied (links, emphasis, table
  * rules and blank lines dropped) and cut to a size, and only the pages that fit the question are sent, with a one-line
  * list of all the others so the answer can point at {@code /help <page>}.
  *
- * <p>A question is taken to be about Shellogue only when it says so ("Shellogue", a {@code /command} that is a page, or
- * a phrase that is Shellogue's own: dashboard, pin icon, live panel, AI context, ...). Ordinary Linux questions
+ * <p>A question is taken to be about Cochall only when it says so ("Cochall", a {@code /command} that is a page, or
+ * a phrase that is Cochall's own: dashboard, pin icon, live panel, AI context, ...). Ordinary Linux questions
  * ("why is /var full") get nothing extra, so they cost nothing more than before.
  */
 final class AiHelp {
@@ -48,7 +48,7 @@ final class AiHelp {
         Rule(String regex, String... pages) { this(Pattern.compile(regex, Pattern.CASE_INSENSITIVE), List.of(pages)); }
     }
 
-    /** Phrases that are Shellogue's own, and the pages that answer them. A plain word such as "table" or "stop" is not here: it is Linux's too. */
+    /** Phrases that are Cochall's own, and the pages that answer them. A plain word such as "table" or "stop" is not here: it is Linux's too. */
     private static final List<Rule> RULES = List.of(
             new Rule("\\bdashboard\\b|\\bpin(ned|ning)? (it|this|that|a|the|my|panel|output|icon|button)\\b|\\bpin (icon|button)\\b|\\bpinned panels?\\b", "pin"),
             new Rule("\\bvisuali[sz]ation (mode|setting|is (on|off))\\b|\\b(turn|switch) (on|off) (the )?visuali[sz]\\w*|\\bvisual (mode|view)\\b|\\braw (view|output|mode)\\b|\\brecipes?\\b.*\\b(output|command|visual)|\\b(output|command|visual)\\b.*\\brecipes?\\b", "visualisation", "visual"),
@@ -112,7 +112,7 @@ final class AiHelp {
 
     /**
      * What the page is, in a line: the first sentence of its opening paragraph, or, when a table or list comes before any
-     * paragraph, its title. Short, because the line for every page goes with every question about Shellogue.
+     * paragraph, its title. Short, because the line for every page goes with every question about Cochall.
      */
     static String summary(String md) {
         String title = "";
@@ -169,10 +169,13 @@ final class AiHelp {
         return (end > cap / 2 ? cut.substring(0, end + 1) : cut).stripTrailing() + "\n[cut: /help " + "<page> has the rest]";
     }
 
-    /** Does the question look like it is about Shellogue? */
+    /** Does the question look like it is about Cochall? */
     boolean aboutShellogue(String question) { return !score(question).isEmpty() || mentionsShellogue(question); }
 
-    private static boolean mentionsShellogue(String q) { return q != null && q.toLowerCase(java.util.Locale.ROOT).contains("shellogue"); }
+    private static boolean mentionsShellogue(String q) { return q != null && named(q.toLowerCase(java.util.Locale.ROOT)); }
+
+    /** The product is Cochall; it was Shellogue until it was renamed, and people (and old notes) still say that. */
+    private static boolean named(String lower) { return lower.contains("cochall") || lower.contains("shellogue"); }
 
     /** Page name to how many times the question hit it: by /command, and by the phrases above. */
     private Map<String, Integer> score(String question) {
@@ -186,7 +189,7 @@ final class AiHelp {
         return hits;
     }
 
-    /** What to send with the question, or null when it is not about Shellogue. */
+    /** What to send with the question, or null when it is not about Cochall. */
     Selection forQuestion(String question) {
         Map<String, Integer> hits = score(question);
         boolean named = mentionsShellogue(question);

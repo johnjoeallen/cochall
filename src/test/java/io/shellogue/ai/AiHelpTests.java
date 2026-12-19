@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import io.shellogue.auth.RateLimiter;
 
-/** Shellogue's own help for the assistant: made from the real pages, sent only for questions about Shellogue, and kept small. */
+/** Cochall's own help for the assistant: made from the real pages, sent only for questions about Cochall, and kept small. */
 class AiHelpTests {
 
     private final AiHelp help = AiHelp.shared();
@@ -96,15 +96,22 @@ class AiHelpTests {
     }
 
     @Test
+    void theOldNameStillCountsAsNamingTheProduct() {
+        assertThat(help.forQuestion("tell me about Shellogue").pages()).containsExactly("index");
+        assertThat(help.forQuestion("tell me about cochall").pages()).containsExactly("index");
+        assertThat(help.forQuestion("what is COCHALL?")).isNotNull();
+    }
+
+    @Test
     void aQuestionThatOnlyNamesShelloguaGetsTheOverview() {
-        AiHelp.Selection s = help.forQuestion("tell me about Shellogue");
+        AiHelp.Selection s = help.forQuestion("tell me about Cochall");
         assertThat(s.pages()).containsExactly("index");
         assertThat(s.text()).contains("== /help index ==").contains("Help pages (the user reads one");
     }
 
     @Test
     void atMostThreePagesAndAlwaysUnderTheSizeCap() {
-        AiHelp.Selection s = help.forQuestion("Shellogue: /visual /pin /ai /table /tree /chart /watch dashboard shortcuts");
+        AiHelp.Selection s = help.forQuestion("Cochall: /visual /pin /ai /table /tree /chart /watch dashboard shortcuts");
         assertThat(s.pages().size()).isLessThanOrEqualTo(AiHelp.MAX_PAGES);
         assertThat(bytes(s.text())).isLessThanOrEqualTo(AiHelp.MAX_BYTES);
         for (String q : new String[] { "tell me about shellogue", "how do I pin to the dashboard", "/visualisation" }) assertThat(bytes(help.forQuestion(q).text())).as(q).isLessThanOrEqualTo(AiHelp.MAX_BYTES);

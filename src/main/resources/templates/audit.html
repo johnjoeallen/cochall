@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shellogue · audit log</title>
+  <title>Cochall · audit log</title>
   <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
   <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
   <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
@@ -15,7 +15,7 @@
 <body>
   <main class="wide audit">
     <h1>Audit log</h1>
-    <p><a th:href="@{/}">Back to Shellogue</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/hosts}">Hosts</a></p>
+    <p><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/hosts}">Hosts</a></p>
     <div class="alert ok" th:if="${verification.ok()}">Chain verified: <span th:text="${verification.events()}">0</span> events, none altered or removed.</div>
     <div class="alert error" th:unless="${verification.ok()}">The chain is broken at event <strong th:text="${verification.brokenAt()}">0</strong>: that row, or one before it, was altered or removed.</div>
     <p class="muted">Append-only: the database refuses edits and deletes. Newest first.</p>

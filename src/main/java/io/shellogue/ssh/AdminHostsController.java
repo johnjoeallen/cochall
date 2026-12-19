@@ -22,7 +22,7 @@ import io.shellogue.auth.AppUserRepository;
 
 /**
  * Administrators register hosts, pin their keys, list the accounts that may be used on them, decide which
- * Shellogue user may connect as which account, and install the matching keys through the management account.
+ * Cochall user may connect as which account, and install the matching keys through the management account.
  */
 @Controller
 public class AdminHostsController {
@@ -131,7 +131,7 @@ public class AdminHostsController {
 
     @PostMapping("/admin/hosts/{id}/accounts/remove")
     String removeAccount(@PathVariable UUID id, @RequestParam String account, Principal p, RedirectAttributes flash) {
-        // Clear the account's Shellogue keys on the host first, then stop listing it.
+        // Clear the account's Cochall keys on the host first, then stop listing it.
         for (var g : hosts.grants(id)) if (g.account().equals(account)) hosts.revoke(id, g.userId(), account);
         reinstall(id, p, flash);
         hosts.removeAccount(id, account);
@@ -151,7 +151,7 @@ public class AdminHostsController {
         return "redirect:/admin/hosts/" + id;
     }
 
-    /** Which Shellogue user may connect to the host as which account. */
+    /** Which Cochall user may connect to the host as which account. */
     @PostMapping("/admin/hosts/{id}/grant")
     String grant(@PathVariable UUID id, @RequestParam UUID userId, @RequestParam(required = false) List<String> account,
                  Principal p, Model m, RedirectAttributes flash) {

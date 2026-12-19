@@ -1,13 +1,13 @@
 # Running a demo
 
-Shellogue can give each demo user a throwaway Debian 13, Ubuntu 24.04 or Rocky Linux 9 machine. This page builds the sandbox VM on a
+Cochall can give each demo user a throwaway Debian 13, Ubuntu 24.04 or Rocky Linux 9 machine. This page builds the sandbox VM on a
 development machine and turns the feature on. The design and its reasons are in
 [demo-sandboxes.md](demo-sandboxes.md) and [ADR 0007](adr/0007-demo-sandboxes.md).
 
 ## What you get
 
 ```
-browser ──► Shellogue ──ssh (one forced command)──► sandbox VM ──► rootless Podman ──► demo containers
+browser ──► Cochall ──ssh (one forced command)──► sandbox VM ──► rootless Podman ──► demo containers
                 │                                                                          ▲
                 └────────────── ordinary SSH to the container's published port ────────────┘
 ```
@@ -15,12 +15,12 @@ browser ──► Shellogue ──ssh (one forced command)──► sandbox VM �
 - The VM is a Debian 13 guest with rootless Podman, built by `demo-vm/vm.sh`. On a development machine it is plain
   QEMU/KVM with user-mode networking (`restrict=yes`): **the guest can reach nothing**, not the internet and not your
   LAN. Only `127.0.0.1` on the host reaches it (SSH on 2200, sandboxes on 22000 to 22039).
-- Shellogue holds **no container runtime credential**. It holds one SSH key, and the VM lets that key run only
+- Cochall holds **no container runtime credential**. It holds one SSH key, and the VM lets that key run only
   `/usr/local/bin/shellogue-sandbox`, which validates its arguments, takes images from its own table and always applies
   the hardened options. Nothing a compromised web app sends can choose a container option.
 - Each container has 256 MB of memory, half a CPU, 128 processes, no capabilities beyond what sshd and sudo need, tmpfs
   `/tmp`, home, `/srv/data`, `/var/log` and `/opt/backups`, its own user-namespace range, and no network access. At most 20 run at once. They are removed after
-  30 idle minutes (Shellogue) and 4 hours (the VM's own timer), whichever comes first.
+  30 idle minutes (Cochall) and 4 hours (the VM's own timer), whichever comes first.
 
 ## Build and start the VM
 
@@ -41,20 +41,20 @@ and `destroy` do what they say.
 `sandbox` account has no general sudo. `vm.sh update` pipes the new wrapper to `/usr/local/sbin/shellogue-install-wrapper`,
 the one command the `sandbox` account may run as root (a sudoers rule for exactly that program, with no arguments). The
 program reads the script from standard input, refuses it unless it is under 64 KiB, starts with `#!/usr/bin/env bash` and
-passes `bash -n`, and replaces the old wrapper in one step. Only the operator key in `$STATE` can do this: Shellogue's
+passes `bash -n`, and replaces the old wrapper in one step. Only the operator key in `$STATE` can do this: Cochall's
 control key is restricted to the wrapper and cannot run sudo. `update` then compares checksums. Containers that are already
 running keep the options they were created with, so press Reset on a demo machine (or wait for the reaper) to see a
 change to the mounts. Images are separate: `vm.sh load-images`. A VM built before this existed has no installer; rebuild it
 once. Adding a distribution or changing the limits in `/etc/shellogue-sandbox.conf` still needs a rebuild.
 
 **The VM's SSH host key is stable.** It is generated once, on this machine (`$STATE/host_ed25519`, kept by `destroy`), and
-put into every VM `vm.sh build` makes, so rebuilding does not change what Shellogue pins. A VM built before this has a
+put into every VM `vm.sh build` makes, so rebuilding does not change what Cochall pins. A VM built before this has a
 random key of its own; the first rebuild changes it once, and after that it stays the same. To start again with a new
 key, delete the two `host_ed25519` files and rebuild, then update `SHELLOGUE_DEMO_CONTROL_HOST_KEY`.
 
 ## Turn it on
 
-1. Start Shellogue with the feature enabled and loopback allowed (development only; the egress policy blocks loopback
+1. Start Cochall with the feature enabled and loopback allowed (development only; the egress policy blocks loopback
    by default):
 
    ```
@@ -64,7 +64,7 @@ key, delete the two `host_ed25519` files and rebuild, then update `SHELLOGUE_DEM
    mvn spring-boot:run
    ```
 
-2. Sign in as an administrator and open `/admin/demo`. It shows Shellogue's control key and the exact command that
+2. Sign in as an administrator and open `/admin/demo`. It shows Cochall's control key and the exact command that
    installs it, restricted to the one wrapper command:
 
    ```
@@ -102,7 +102,7 @@ capacity. Please wait: we will connect you as soon as a machine is free" and the
 automatically when it is their turn. The queue is first come first served; only the person at the front tries for a
 machine, and anyone who closes the tab drops out after 30 seconds so they never hold up the rest. Machines come free as
 idle sandboxes are removed (30 minutes by default). `/admin/demo` shows how many are waiting. The queue is kept in
-memory, so it assumes one Shellogue instance and is emptied by a restart (people simply ask again).
+memory, so it assumes one Cochall instance and is emptied by a restart (people simply ask again).
 
 The limits that keep a public form safe: one live demo per address (asking again sends a sign-in link to it, not a second
 account), an address that belongs to a real account never gets mail or a demo, 3 requests per address per hour, 5 per IP
@@ -129,12 +129,12 @@ An administrator can make a link on the Users page (Demo links) and send it howe
 
 The Containerfile works for any Debian-family base with `openssh-server`, `sudo` and `useradd`.
 
-## Shellogue on another machine (the PR preview on spitfire, the VM on tornado)
+## Cochall on another machine (the PR preview on spitfire, the VM on tornado)
 
-The VM listens only on this machine's loopback by default. To let a Shellogue elsewhere use it, also listen on this
-machine's LAN address and let only that Shellogue in:
+The VM listens only on this machine's loopback by default. To let a Cochall elsewhere use it, also listen on this
+machine's LAN address and let only that Cochall in:
 
-1. Build the VM with a route back to the network Shellogue connects from, then start it listening on the LAN address.
+1. Build the VM with a route back to the network Cochall connects from, then start it listening on the LAN address.
    A connection that arrives on the LAN address shows the guest the client's real address (10.0.0.138), and a guest with
    no route back to it silently drops the handshake: the symptom is "timed out waiting for the host key". Loopback
    connections arrive from QEMU's own gateway and need nothing. Only that one network gets a route, through QEMU's gateway;
@@ -184,13 +184,13 @@ machine's LAN address and let only that Shellogue in:
 
    Each deployment (a PR preview, the release) generates its own control key, so each needs this once.
 
-Sandboxes are published on the same LAN address (ports 22000 to 22039), and Shellogue on spitfire opens its shells to
+Sandboxes are published on the same LAN address (ports 22000 to 22039), and Cochall on spitfire opens its shells to
 them there. The guest still has no route to anything: the forwards only carry connections in.
 
 ## On a server
 
 Use a real VM with an isolated bridge instead of QEMU user networking: give the guest a private address that only
-Shellogue can reach, block its outbound traffic at the host firewall, and set `SHELLOGUE_DEMO_HOST` to that address. Do not
+Cochall can reach, block its outbound traffic at the host firewall, and set `SHELLOGUE_DEMO_HOST` to that address. Do not
 put it on a network with anything else you care about. The VM holds nothing of value and can be rebuilt from
 `demo-vm/cloud-init.yaml` at any time.
 

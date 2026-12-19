@@ -8,7 +8,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A person with a Shellogue login. Row in {@code app_user}. */
+/** A person with a Cochall login. Row in {@code app_user}. */
 @Entity
 @Table(name = "app_user")
 public class AppUser {

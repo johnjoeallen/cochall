@@ -4,7 +4,7 @@ Status: proposed, for discussion before any code. Builds on ADR 0002 (credential
 
 ## Why
 
-Today an administrator can grant a user an account on a host from the host page, and Shellogue holds that user's private key, encrypted with the application secret (ADR 0005). That is a start, but it has gaps that matter for a product whose job is controlled privileged access:
+Today an administrator can grant a user an account on a host from the host page, and Cochall holds that user's private key, encrypted with the application secret (ADR 0005). That is a start, but it has gaps that matter for a product whose job is controlled privileged access:
 
 - A grant is one person's decision, with no request, no reason, no second pair of eyes and no end date.
 - The web app holds the keys and the application secret, so a compromised web app can use every user's access.
@@ -19,7 +19,7 @@ Goals:
 1. A user **requests** access to a host account, with a reason and a duration.
 2. A **different** administrator approves that exact request. Hosts marked production need two approvers.
 3. The approval is **cryptographically bound** to the request, and a separate **signer** process only issues access for a request that carries a valid approval. A compromised web app cannot create access for itself.
-4. Access is **time-limited** and, as far as possible, **enforced by the host**, not by Shellogue remembering to clean up.
+4. Access is **time-limited** and, as far as possible, **enforced by the host**, not by Cochall remembering to clean up.
 5. **Block** (immediate, reversible), **revoke** (remove the access) and **delete** (forget the grant) are three different operations, and delete is only possible once removal is confirmed.
 6. Every step is audited, and an **access review page** answers who has what, why, until when, and when it was last used.
 
@@ -57,7 +57,7 @@ Browser ──► Web app ──► Database
 
 **Signer.** A separate process under its own user, reachable only through its own socket (no network route). It holds the CA private key and the **approval verification keys** (each approver's passkey public key, copied in when the credential is registered by someone with a fresh assertion). It never returns a private key. It issues a certificate only if every check below passes, and it keeps its own append-only log of what it signed.
 
-**Target host.** Trusts the CA with `TrustedUserCAKeys`, and maps certificate principals to accounts (`AuthorizedPrincipalsFile` or a principal equal to the account name). A one-time setup per host, done by the administrator who registers it. Shellogue shows the exact lines to add and checks them (see "Host onboarding").
+**Target host.** Trusts the CA with `TrustedUserCAKeys`, and maps certificate principals to accounts (`AuthorizedPrincipalsFile` or a principal equal to the account name). A one-time setup per host, done by the administrator who registers it. Cochall shows the exact lines to add and checks them (see "Host onboarding").
 
 **Database.** Requests, approvals, grants and their states, and the audit log. It is **not trusted for policy**: the signer re-checks everything from the signed material, so a tampered row cannot create access.
 
@@ -126,17 +126,17 @@ requested ──► approved ──► active ──► expired
 
 1. The user opens a chat on a host, or a terminal.
 2. The web app finds an **active** grant for that (user, host, account) and asks the signer for a certificate, passing the request and its approvals.
-3. The signer verifies as above, generates an ephemeral key pair for this session, and returns a certificate (and only the certificate and the ephemeral private key for that one connection; the CA key never leaves). The certificate carries the principal, an expiry of minutes (renewed while the session is within the grant), a `source-address` of the Shellogue gateway, and a key id naming the grant and requester, which shows in the target's own auth log.
+3. The signer verifies as above, generates an ephemeral key pair for this session, and returns a certificate (and only the certificate and the ephemeral private key for that one connection; the CA key never leaves). The certificate carries the principal, an expiry of minutes (renewed while the session is within the grant), a `source-address` of the Cochall gateway, and a key id naming the grant and requester, which shows in the target's own auth log.
 4. The web app connects with it. The ephemeral key is held in memory only for the connection.
 
-A session is not cut off when its certificate expires (SSH authenticates once), so the web app also **ends sessions when the grant ends or is blocked**. That is the part that depends on Shellogue, which is why block closes sockets immediately and why certificates are kept short: a session that Shellogue failed to close can still not be reopened.
+A session is not cut off when its certificate expires (SSH authenticates once), so the web app also **ends sessions when the grant ends or is blocked**. That is the part that depends on Cochall, which is why block closes sockets immediately and why certificates are kept short: a session that Cochall failed to close can still not be reopened.
 
 ## Host onboarding
 
 Registering a host already pins its host key. Stage 3 adds a one-time step and a check:
 
-1. Shellogue shows the administrator the exact lines to add on the target: the CA public key in `TrustedUserCAKeys`, and the principals setting. 
-2. **Verify**: Shellogue asks the signer for a test certificate for a harmless probe principal and tries to connect, to confirm the host trusts the CA and that password authentication is not what let it in.
+1. Cochall shows the administrator the exact lines to add on the target: the CA public key in `TrustedUserCAKeys`, and the principals setting. 
+2. **Verify**: Cochall asks the signer for a test certificate for a harmless probe principal and tries to connect, to confirm the host trusts the CA and that password authentication is not what let it in.
 3. Only then is the host marked ready for requests.
 
 Verification is repeated on demand and after the host key changes.
@@ -156,7 +156,7 @@ Block is deliberately easy and fast, since it is the emergency button. Unblock, 
 - Nobody approves their own request, including administrators.
 - Two approvers on production hosts must be two different people.
 - Granting yourself something through the database is useless, because the signer does not trust it.
-- The first administrator exists before any approver does, so approval has a **bootstrap rule**: while only one administrator exists, requests for them are approved through the local CLI with a logged reason, and Shellogue shows a standing warning that a second administrator should be created. Once two exist the CLI path closes.
+- The first administrator exists before any approver does, so approval has a **bootstrap rule**: while only one administrator exists, requests for them are approved through the local CLI with a logged reason, and Cochall shows a standing warning that a second administrator should be created. Once two exist the CLI path closes.
 - Losing every approver's passkey is recovered through the local CLI, as in Stage 1, never through the web.
 
 ## Audit
@@ -179,7 +179,7 @@ Changing this policy is itself an approved operation, audited, and visible on th
 
 ## Fallback: provisioner instead of certificates
 
-If certificates cannot be used (a target that cannot trust a CA), access is pushed to `authorized_keys` through a restricted provisioner account on the target that runs a fixed-argument script, never a general root credential. The grant then also needs states `deploying` and verification after apply, key removal on revoke, a retry queue for unreachable hosts, and `from=` binding. It works, but revoke is harder (an unreachable host stays `revoke-pending`) and expiry depends on Shellogue cleaning up, which is why certificates are recommended.
+If certificates cannot be used (a target that cannot trust a CA), access is pushed to `authorized_keys` through a restricted provisioner account on the target that runs a fixed-argument script, never a general root credential. The grant then also needs states `deploying` and verification after apply, key removal on revoke, a retry queue for unreachable hosts, and `from=` binding. It works, but revoke is harder (an unreachable host stays `revoke-pending`) and expiry depends on Cochall cleaning up, which is why certificates are recommended.
 
 ## Migration from today
 

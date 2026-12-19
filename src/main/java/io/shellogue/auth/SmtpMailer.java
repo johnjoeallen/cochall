@@ -37,7 +37,7 @@ public class SmtpMailer implements Mailer {
         this.host = host;
         this.port = port;
         this.username = username;
-        this.from = !from.isBlank() ? from : !username.isBlank() ? username : "Shellogue <no-reply@localhost>";
+        this.from = !from.isBlank() ? from : !username.isBlank() ? username : "Cochall <no-reply@localhost>";
         if (host.isBlank()) {
             sender = null;
             if (logOnly) log.warn("No SMTP host set: emailed links will be LOGGED, not sent (shellogue.mail.log-links). Local development only.");

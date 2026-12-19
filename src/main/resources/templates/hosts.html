@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shellogue · hosts</title>
+  <title>Cochall · hosts</title>
   <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
   <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
   <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
@@ -14,7 +14,7 @@
 <body>
   <main class="wide">
     <h1>Hosts</h1>
-    <p><a th:href="@{/}">Back to Shellogue</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
+    <p><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
     <table>
       <thead><tr><th>Name</th><th>Address</th><th>Management account</th><th>Pinned key</th></tr></thead>
@@ -29,7 +29,7 @@
       </tbody>
     </table>
     <h2>Add a host</h2>
-    <p class="muted">Shellogue fetches the key the host presents. Check its fingerprint against a trusted source before pinning it.</p>
+    <p class="muted">Cochall fetches the key the host presents. Check its fingerprint against a trusted source before pinning it.</p>
     <form method="post" th:action="@{/admin/hosts/scan}">
       <label for="name">Name</label>
       <input id="name" name="name" type="text" autocomplete="off" required>

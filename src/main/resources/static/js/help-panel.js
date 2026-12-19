@@ -1,5 +1,5 @@
 // The help panel beside the conversation: /man and /info show a page from the host in a column on the right, with
-// cross-references as links, and /help shows Shellogue's own help, which is markdown drawn like any other document.
+// cross-references as links, and /help shows Cochall's own help, which is markdown drawn like any other document.
 // Text from the host is only ever put in the page as text nodes.
 import { h, clear } from './dom.js';
 import { renderDocument } from './document.js';
@@ -36,7 +36,7 @@ const key = (r) => JSON.stringify([r.kind === 'help' ? '' : ctx.conv(), r.kind, 
 export async function openHelp(request, { fromHistory = false } = {}) {
   if (!panel || !ctx) return;
   const conv = ctx.conv();
-  if (!conv && request.kind !== 'help') return; // a manual comes from the host; Shellogue's own help needs none
+  if (!conv && request.kind !== 'help') return; // a manual comes from the host; Cochall's own help needs none
   if (!fromHistory && current) { BACK.push(current); FORWARD.length = 0; }
   open();
   show(request, null, 'Loading…');
@@ -53,7 +53,7 @@ export async function openHelp(request, { fromHistory = false } = {}) {
         page = { found: false, kind: 'help', note: body.message || `The request failed (${r.status}).`, topics: Array.isArray(body.topics) ? body.topics : [] };
       }
     } catch {
-      page = { found: false, kind: 'help', note: 'Could not reach the Shellogue server.', topics: [] };
+      page = { found: false, kind: 'help', note: 'Could not reach the Cochall server.', topics: [] };
     }
   }
   if (!page) {
@@ -64,7 +64,7 @@ export async function openHelp(request, { fromHistory = false } = {}) {
       page = r.ok ? body : { found: false, note: body.message || `The request failed (${r.status}).`, text: '', links: [], nav: {}, kind: request.kind };
       if (r.ok && page.found) { cache.set(key(request), page); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value); }
     } catch {
-      page = { found: false, note: 'Could not reach the Shellogue server.', text: '', links: [], nav: {}, kind: request.kind };
+      page = { found: false, note: 'Could not reach the Cochall server.', text: '', links: [], nav: {}, kind: request.kind };
     }
   }
   current = { request, page };
@@ -152,7 +152,7 @@ function show(request, page, loading) {
     h('button', { type: 'button', class: 'help-nav', title: 'Forward', text: '→', disabled: FORWARD.length === 0 }),
     h('div', { class: 'help-title' },
       h('strong', { text: title }),
-      h('span', { class: 'help-sub', text: `${{ man: 'Manual page', info: 'Info', help: 'Shellogue help' }[request.kind]}${page && page.host ? ' · ' + page.host : ''}` })),
+      h('span', { class: 'help-sub', text: `${{ man: 'Manual page', info: 'Info', help: 'Cochall help' }[request.kind]}${page && page.host ? ' · ' + page.host : ''}` })),
     h('button', { type: 'button', class: 'help-nav help-close', title: 'Close (Esc)', 'aria-label': 'Close', text: '×' }));
   const [back, fwd, , close] = head.children;
   back.addEventListener('click', () => step(BACK, FORWARD));

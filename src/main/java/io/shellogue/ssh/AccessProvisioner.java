@@ -39,7 +39,7 @@ public class AccessProvisioner {
         this.users = users;
     }
 
-    /** Makes each allowed account's Shellogue-managed keys match the current grants. */
+    /** Makes each allowed account's Cochall-managed keys match the current grants. */
     public List<Result> apply(Host host, UUID adminId) {
         if (host.managementAccount() == null) throw new IllegalArgumentException("This host has no management account, so keys must be installed by hand.");
         var grants = hosts.grants(host.id());
