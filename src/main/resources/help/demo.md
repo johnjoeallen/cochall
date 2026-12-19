@@ -1,6 +1,6 @@
 # Demo machines
 
-Demo machines are throwaway Linux machines to try Shellogue on: you get one from a demo link, and registered users can start one too. It is a demo of Shellogue, not a hosting service.
+Demo machines are throwaway Linux machines to try Cochall on: you get one from a demo link, and registered users can start one too. It is a demo of Cochall, not a hosting service.
 
 - Pick **Debian 13**, **Ubuntu 24.04** or **Rocky Linux 9** under Demo machines. Rocky is a Red Hat-family machine, so it shows `dnf` and the layout of an enterprise server. It is created for you in a few seconds.
 - It has no internet access, and nothing on it is kept. It is thrown away when it has sat idle for a while, and **Reset** gives you a fresh one.

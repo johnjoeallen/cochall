@@ -1,7 +1,7 @@
 package io.shellogue.ssh;
 
 /**
- * For a terminal Shellogue opened by itself to run one program (the offer to "Open in terminal"), so that the terminal
+ * For a terminal Cochall opened by itself to run one program (the offer to "Open in terminal"), so that the terminal
  * can close itself when the program is done. The command is typed into the terminal's own shell, as a user would, with
  * "leave the shell if it succeeded" added after it:
  *

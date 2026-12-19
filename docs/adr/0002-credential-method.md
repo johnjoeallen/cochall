@@ -7,6 +7,6 @@ Targets trust the CA via `TrustedUserCAKeys`; nothing is pushed to `authorized_k
 
 Why: revoke becomes "stop issuing", expiry is automatic, and there is no remote file to clean
 up on an unreachable host. Cost: each target needs a one-time CA trust setup, and instant
-revoke of a live session relies on Shellogue closing it plus short certificate lifetimes.
+revoke of a live session relies on Cochall closing it plus short certificate lifetimes.
 
 Fallback: a restricted provisioner account running a fixed-argument script, never a root credential.

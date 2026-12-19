@@ -1,6 +1,6 @@
 package io.shellogue.ssh;
 
-/** Runs one command on the sandbox VM's forced-command wrapper. The only way Shellogue reaches the VM. */
+/** Runs one command on the sandbox VM's forced-command wrapper. The only way Cochall reaches the VM. */
 public interface SandboxControl {
 
     record Result(int exit, String out, String err) {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shellogue · demo sandboxes</title>
+  <title>Cochall · demo sandboxes</title>
   <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
   <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
   <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
@@ -14,7 +14,7 @@
 <body>
   <main class="wide">
     <h1>Demo sandboxes</h1>
-    <p><a th:href="@{/}">Back to Shellogue</a> · <a th:href="@{/admin/hosts}">Hosts</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
+    <p><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/hosts}">Hosts</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
 
     <h2>Sandbox VM</h2>
@@ -27,7 +27,7 @@
     </div>
 
     <h2>Control key</h2>
-    <p>Shellogue reaches the sandbox VM with this key, and the VM lets it run exactly one command (<code>shellogue-sandbox</code>), nothing else. Install it with:</p>
+    <p>Cochall reaches the sandbox VM with this key, and the VM lets it run exactly one command (<code>shellogue-sandbox</code>), nothing else. Install it with:</p>
     <pre><code th:text="${'demo-vm/vm.sh authorize-control ''' + controlKey + ''''}">demo-vm/vm.sh authorize-control 'ssh-ed25519 AAAA…'</code></pre>
 
     <h2>Images</h2>

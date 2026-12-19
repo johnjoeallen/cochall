@@ -1,6 +1,6 @@
 # Visualisation
 
-[`/visual`](help:visual) turns drawing on or off for the conversation. When it is on, output that Shellogue recognises is drawn, and everything else stays as text. The raw output is always kept, and the buttons on a drawn panel switch between Raw, Table, Chart and Tree without running the command again.
+[`/visual`](help:visual) turns drawing on or off for the conversation. When it is on, output that Cochall recognises is drawn, and everything else stays as text. The raw output is always kept, and the buttons on a drawn panel switch between Raw, Table, Chart and Tree without running the command again.
 
 ## What is recognised
 
@@ -43,4 +43,4 @@ If a command is not recognised, [`/render`](help:render) can say what it is: `/r
 
 Each drawn panel has buttons to copy it, export it as CSV ([`/export`](help:export)), pin it to the Dashboard ([`/pin`](help:pin)) and keep it live. The circular arrow runs the command again every 5 seconds and redraws the panel, keeping its view, sort order and open branches; press it again, close the panel or wait 10 minutes to stop (a pinned panel has no time limit while the Dashboard is open). It works on panels from a real shell, also after a reload: the button stays enabled on an output brought back from the chat's history, and pressing it repeats the command that was kept (it never starts by itself). It is greyed out when the command was not kept, or had a password or other secret taken out of it. Use it with short read-only commands such as `top -b -n 1`. [`/chart`](help:chart), [`/table`](help:table) and [`/tree`](help:tree) change the view of the selected panel, or of the latest one.
 
-Administrators can add recognisers (recipes) for more commands: each one is a small JSON file. They are described in `docs/visualisation-recipes.md` in the Shellogue project.
+Administrators can add recognisers (recipes) for more commands: each one is a small JSON file. They are described in `docs/visualisation-recipes.md` in the Cochall project.

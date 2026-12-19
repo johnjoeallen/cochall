@@ -7,11 +7,11 @@ Status: accepted as a temporary measure
 The plan has a separate signer process holding per-user, per-host keys, signing only for approved grants.
 That does not exist yet. For now the web app generates one Ed25519 key per (user, host), stores the private
 key in `user_host_key` encrypted with AES-256-GCM under a key derived from `SHELLOGUE_SECRET`, and uses it
-directly. A grant is (Shellogue user, host, target account) (`host_access`), and only accounts on the host's
+directly. A grant is (Cochall user, host, target account) (`host_access`), and only accounts on the host's
 list (`host_account`) can be granted.
 
 Keys reach the target in one of two ways. Either an administrator installs the public key by hand, or the
-host has a management account: Shellogue connects as it with the administrator's own key pair (`admin_key`,
+host has a management account: Cochall connects as it with the administrator's own key pair (`admin_key`,
 encrypted the same way) and runs `sudo -n /usr/local/sbin/shellogue-authkeys <account>`, feeding the keys on
 standard input. The sudoers rule names only that script. The script replaces just the lines tagged
 `shellogue:<user>` in that account's `authorized_keys`, refuses `root` and system accounts, and rejects any

@@ -132,14 +132,14 @@ public class DemoSignupService {
         audit.recordQuietly(who, "demo.request.sent", "", "valid " + accountLife.toHours() + " hours", ip);
 
         String link = baseUrl + "/demo/activate?token=" + token;
-        String body = "Someone asked for a Shellogue demo with this email address. Open the link to start it:\n\n" + link + "\n\n"
-                + "This is a demo of Shellogue, not a hosting service. Your demo lasts " + accountLife.toHours()
+        String body = "Someone asked for a Cochall demo with this email address. Open the link to start it:\n\n" + link + "\n\n"
+                + "This is a demo of Cochall, not a hosting service. Your demo lasts " + accountLife.toHours()
                 + " hours from when you first open it, after which the machine and everything on it is deleted. "
                 + "The link keeps working until then, so you can use it again to get back to your demo. "
                 + "If this wasn't you, ignore this email: nothing is created unless the link is used.\n";
         mailQueue.submit(() -> {
             try {
-                mailer.send(mail, "Your Shellogue demo", body);
+                mailer.send(mail, "Your Cochall demo", body);
             } catch (RuntimeException e) {
                 log.warn("could not send the demo email: {}", e.toString());
             }
@@ -151,13 +151,13 @@ public class DemoSignupService {
         String token = newToken();
         jdbc.update("insert into demo_request (id, email, token_hash, expires_at, used_at, user_id) values (?,?,?,?, now(), ?)",
                 UUID.randomUUID(), mail, hash(token), java.sql.Timestamp.from(demo.expiresAt()), demo.id());
-        String body = "Someone asked for a link back into the Shellogue demo started with this email address. Open it to go back:\n\n"
+        String body = "Someone asked for a link back into the Cochall demo started with this email address. Open it to go back:\n\n"
                 + baseUrl + "/demo/activate?token=" + token + "\n\n"
                 + "It keeps working until your demo ends (" + demo.expiresAt() + "), after which the machine and everything on it is deleted. "
                 + "If this wasn't you, ignore this email.\n";
         mailQueue.submit(() -> {
             try {
-                mailer.send(mail, "Back to your Shellogue demo", body);
+                mailer.send(mail, "Back to your Cochall demo", body);
             } catch (RuntimeException e) {
                 log.warn("could not send the demo email: {}", e.toString());
             }

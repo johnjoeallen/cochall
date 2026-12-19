@@ -1,4 +1,4 @@
-# A throwaway SSH target for Shellogue's demo sandboxes. One Containerfile, a Debian-family or Red Hat-family base:
+# A throwaway SSH target for Cochall's demo sandboxes. One Containerfile, a Debian-family or Red Hat-family base:
 #
 #   docker build -f demo-images/Containerfile --build-arg BASE=debian:trixie-slim -t shellogue-demo:debian13 demo-images
 #   docker build -f demo-images/Containerfile --build-arg BASE=ubuntu:24.04 -t shellogue-demo:ubuntu24 demo-images
@@ -9,7 +9,7 @@
 #
 # Container base images are stripped of manual pages to save space. A demo machine is somewhere to look around, so the
 # stripping is undone and the pages for the everyday tools are put back (the packages are reinstalled after the rule that
-# excluded their documentation is removed), which is what makes `man ls` and Shellogue's /man work. Ubuntu also swaps the
+# excluded their documentation is removed), which is what makes `man ls` and Cochall's /man work. Ubuntu also swaps the
 # man command itself for a note that the system is minimised, so that is put back too.
 ARG BASE=debian:trixie-slim
 FROM ${BASE}

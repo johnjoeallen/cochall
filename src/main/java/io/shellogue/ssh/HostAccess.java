@@ -11,7 +11,7 @@ import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
-/** An administrator's decision that a Shellogue user may connect to a host as one particular account. */
+/** An administrator's decision that a Cochall user may connect to a host as one particular account. */
 @Entity
 @Table(name = "host_access")
 public class HostAccess {

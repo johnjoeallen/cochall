@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellogue-sandbox: the only thing Shellogue's control key may run on the sandbox VM.
+# shellogue-sandbox: the only thing Cochall's control key may run on the sandbox VM.
 #
 # In ~sandbox/.ssh/authorized_keys the control key is pinned to this script (command="...",restrict), so whatever the
 # caller sends arrives only as SSH_ORIGINAL_COMMAND and is parsed here, never by a shell. The caller cannot choose any

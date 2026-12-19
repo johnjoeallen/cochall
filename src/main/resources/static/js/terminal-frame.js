@@ -53,8 +53,8 @@
       else if (m.t === 'detached') end(m.reason || 'This terminal was opened in another window.', false, 'moved');
       else if (m.t === 'error') end(m.message || 'The terminal could not be opened.', true);
     };
-    ws.onerror = () => end('Could not reach the Shellogue server.', true, known ? 'lost' : 'closed');
-    ws.onclose = () => end('The connection to Shellogue was lost. Click the tab to reconnect.', true, known ? 'lost' : 'closed');
+    ws.onerror = () => end('Could not reach the Cochall server.', true, known ? 'lost' : 'closed');
+    ws.onclose = () => end('The connection to Cochall was lost. Click the tab to reconnect.', true, known ? 'lost' : 'closed');
   }
 
   term.onData((data) => {

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shellogue · host</title>
+  <title>Cochall · host</title>
   <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
   <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
   <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
@@ -41,7 +41,7 @@
 
     <h2>Who may connect as which account</h2>
     <table th:if="${!grants.isEmpty()}">
-      <thead><tr><th>Shellogue user</th><th>Connects as</th><th></th></tr></thead>
+      <thead><tr><th>Cochall user</th><th>Connects as</th><th></th></tr></thead>
       <tbody>
         <tr th:each="g : ${grants}">
           <td th:text="${g.user().username()}">user</td>
@@ -58,7 +58,7 @@
     </table>
     <p class="muted" th:if="${grants.isEmpty()}">Nobody yet.</p>
     <form method="post" th:action="@{/admin/hosts/{id}/grant(id=${host.id()})}" th:if="${!accounts.isEmpty()}">
-      <label for="userId">Shellogue user</label>
+      <label for="userId">Cochall user</label>
       <select id="userId" name="userId" style="width:100%;padding:9px;border-radius:8px;background:var(--bg);color:var(--text);border:1px solid var(--line)">
         <option th:each="u : ${candidates}" th:value="${u.id()}" th:text="${u.username()}">user</option>
       </select>
@@ -70,7 +70,7 @@
     <h2>Installing keys on the host</h2>
     <p class="muted">Each user has one key for this host. It is added to <code>~/.ssh/authorized_keys</code> of every account they are granted, tagged <code>shellogue:&lt;user&gt;</code>. Other lines in those files are never touched.</p>
     <div th:if="${host.managementAccount() != null}">
-      <p>Management account: <code th:text="${host.managementAccount()}">account</code>. Shellogue installs keys when you grant or remove access, or on demand:</p>
+      <p>Management account: <code th:text="${host.managementAccount()}">account</code>. Cochall installs keys when you grant or remove access, or on demand:</p>
       <form method="post" th:action="@{/admin/hosts/{id}/install(id=${host.id()})}"><button type="submit">Install keys now</button></form>
       <p>One-off setup on the host, as root. Download the script for this host, read it, and run it there:</p>
       <p><a th:href="@{/admin/hosts/{id}/enable-management.sh(id=${host.id()})}">Download the setup script</a>, then <code th:text="'sudo sh ' + 'shellogue-enable-management-' + ${host.name()} + '.sh'">sudo sh script.sh</code></p>

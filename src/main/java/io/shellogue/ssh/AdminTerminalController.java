@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 
 import io.shellogue.auth.AuditService;
 
-/** Administrators can see which programs Shellogue has learned need a terminal on which host, and remove one that was wrong. */
+/** Administrators can see which programs Cochall has learned need a terminal on which host, and remove one that was wrong. */
 @Controller
 class AdminTerminalController {
 

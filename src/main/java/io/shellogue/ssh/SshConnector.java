@@ -92,7 +92,7 @@ public class SshConnector {
 
     static final String CONTROL_KEY = "sandbox-control";
 
-    /** Opens a session to the sandbox VM's control account with Shellogue's own control key. The caller closes it. */
+    /** Opens a session to the sandbox VM's control account with Cochall's own control key. The caller closes it. */
     public ClientSession connectControl(Host control, String account) {
         return open(control, account, this::controlKeyPair);
     }

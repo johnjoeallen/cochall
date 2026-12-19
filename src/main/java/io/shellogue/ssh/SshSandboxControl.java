@@ -13,7 +13,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/** Reaches the sandbox VM over SSH with Shellogue's own control key, to a pinned host key, through the egress policy. */
+/** Reaches the sandbox VM over SSH with Cochall's own control key, to a pinned host key, through the egress policy. */
 @Component
 @ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
 class SshSandboxControl implements SandboxControl {

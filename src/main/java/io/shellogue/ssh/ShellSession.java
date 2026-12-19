@@ -122,7 +122,7 @@ public class ShellSession {
 
     /**
      * Runs one command on this conversation's connection, on a channel of its own. It does not touch the conversation's
-     * shell, so it works while a command is running there, and it needs no markers. Used for fixed commands that Shellogue
+     * shell, so it works while a command is running there, and it needs no markers. Used for fixed commands that Cochall
      * builds itself (the manual viewer); never for text the user typed.
      */
     public ExecResult exec(String command, java.time.Duration timeout, int maxBytes) {

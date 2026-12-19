@@ -15,7 +15,7 @@ import io.shellogue.visual.OutputSanitizer;
  * <p>What a host prints is untrusted text. It is cleaned (terminal escapes, control characters and the backspace
  * overstrikes that man uses for bold and underline are removed), and links are found by fixed patterns and handed to the
  * page as character ranges with a target, never as markup. A target that names a manual page or an Info node is
- * validated again before anything is run for it, so a crafted page cannot make Shellogue run anything but {@code man} or
+ * validated again before anything is run for it, so a crafted page cannot make Cochall run anything but {@code man} or
  * {@code info} with a plain word.
  */
 final class HelpText {
@@ -161,7 +161,7 @@ final class HelpText {
 
     /**
      * An Info node name as written in a menu or note: "ls invocation" or "(coreutils)ls invocation". Returns a link
-     * target in the current manual unless the name says otherwise, or empty if it is not something Shellogue will ask for.
+     * target in the current manual unless the name says otherwise, or empty if it is not something Cochall will ask for.
      */
     static Optional<To> infoTarget(String written, String currentManual) {
         String n = written.replaceAll("\\s+", " ").strip();

@@ -18,7 +18,7 @@ import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Shellogue's own help: every page draws, every link goes somewhere, and every slash command has a page and a line in the
+ * Cochall's own help: every page draws, every link goes somewhere, and every slash command has a page and a line in the
  * full help, so adding a command without documenting it fails here.
  */
 class HelpTopicsTests {

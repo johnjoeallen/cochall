@@ -1,5 +1,5 @@
 #cloud-config
-# First-boot configuration for the Shellogue sandbox VM (Debian 13). vm.sh build fills in the @…@ values.
+# First-boot configuration for the Cochall sandbox VM (Debian 13). vm.sh build fills in the @…@ values.
 hostname: shellogue-sandbox
 ssh_pwauth: false
 disable_root: true
@@ -32,10 +32,10 @@ write_files:
     permissions: "0755"
     encoding: b64
     content: @WRAPPER_B64@
-  # The one thing the operator (not Shellogue) may do as root: replace the wrapper above, so a change to demo-vm/shellogue-sandbox
+  # The one thing the operator (not Cochall) may do as root: replace the wrapper above, so a change to demo-vm/shellogue-sandbox
   # reaches a running VM without rebuilding it (demo-vm/vm.sh update). The new wrapper arrives on stdin, never from a path the
   # sandbox user could change while it is being checked; it must be a bash script that parses, and it replaces the old one
-  # atomically. Shellogue's control key is restricted to the wrapper and cannot run sudo at all.
+  # atomically. Cochall's control key is restricted to the wrapper and cannot run sudo at all.
   - path: /usr/local/sbin/shellogue-install-wrapper
     owner: root:root
     permissions: "0755"
@@ -77,7 +77,7 @@ write_files:
           meta skuid 1000 oifname != "lo" ct state new drop
         }
       }
-  # A client on another machine (Shellogue on spitfire) reaches the VM through a forward bound to the LAN address. QEMU then
+  # A client on another machine (Cochall on spitfire) reaches the VM through a forward bound to the LAN address. QEMU then
   # shows the guest the client's real address, and the guest needs a route back to it or it drops the handshake. Loopback
   # forwards arrive from 10.0.2.2 and need nothing. Only the one network named at build time (SHELLOGUE_VM_CLIENT_NET) gets
   # a route, through the QEMU gateway; there is still no default route, and QEMU's restrict=yes drops anything outbound.
@@ -90,7 +90,7 @@ write_files:
     permissions: "0644"
     content: |
       [Unit]
-      Description=Route replies to the network Shellogue connects from
+      Description=Route replies to the network Cochall connects from
       ConditionFileNotEmpty=/etc/shellogue-return-route
       Wants=network-online.target
       After=network-online.target
@@ -118,7 +118,7 @@ write_files:
     permissions: "0644"
     content: |
       [Unit]
-      Description=Remove Shellogue sandboxes past their absolute lifetime
+      Description=Remove Cochall sandboxes past their absolute lifetime
       [Service]
       Type=oneshot
       User=sandbox
@@ -130,7 +130,7 @@ write_files:
     permissions: "0644"
     content: |
       [Unit]
-      Description=Reap old Shellogue sandboxes every five minutes
+      Description=Reap old Cochall sandboxes every five minutes
       [Timer]
       OnBootSec=5min
       OnUnitActiveSec=5min
@@ -149,6 +149,6 @@ runcmd:
 
 power_state:
   mode: poweroff
-  message: Shellogue sandbox VM built
+  message: Cochall sandbox VM built
   timeout: 30
   condition: true

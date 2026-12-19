@@ -4,7 +4,7 @@ Status: accepted. Date: 2026-12-17.
 
 ## Context
 
-Shellogue runs commands on real servers and is exposed on a public URL. It kept no record of who did what, did
+Cochall runs commands on real servers and is exposed on a public URL. It kept no record of who did what, did
 nothing about password guessing, and had no way back in for a forgotten password except resetting the database.
 
 ## Decisions

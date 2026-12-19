@@ -164,7 +164,7 @@ public class RemoteImages {
             long deadline = System.nanoTime() + timeout.multipliedBy(2).toNanos();
             for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
                 HttpGet get = new HttpGet(current);
-                get.setHeader("User-Agent", "Shellogue-image-fetch");
+                get.setHeader("User-Agent", "Cochall-image-fetch");
                 get.setHeader("Accept", "image/png,image/jpeg,image/gif,image/webp");
                 Step step;
                 try {

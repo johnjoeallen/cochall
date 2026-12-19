@@ -13,7 +13,7 @@ create table demo_sandbox (
     primary key (user_id, image_key)
 );
 
--- Keys Shellogue itself holds (not any person's). 'sandbox-control' reaches the sandbox VM's forced command.
+-- Keys Cochall itself holds (not any person's). 'sandbox-control' reaches the sandbox VM's forced command.
 -- Private keys are encrypted at rest like the others (ADR 0005, temporary).
 create table service_key (
     name        text        primary key,

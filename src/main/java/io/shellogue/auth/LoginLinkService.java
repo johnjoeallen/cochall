@@ -128,10 +128,10 @@ public class LoginLinkService {
         audit.recordQuietly(u.username(), kind + ".sent", "", "valid " + minutes + " minutes", ip);
 
         String link = baseUrl + (purpose == Purpose.LOGIN ? "/login/link?token=" : "/password/reset?token=") + token;
-        String subject = purpose == Purpose.LOGIN ? "Your Shellogue sign-in link" : "Reset your Shellogue password";
+        String subject = purpose == Purpose.LOGIN ? "Your Cochall sign-in link" : "Reset your Cochall password";
         String body = (purpose == Purpose.LOGIN
-                ? "Someone asked for a link to sign in to Shellogue as %s. Open it to sign in:\n\n%s\n"
-                : "Someone asked to reset the Shellogue password for %s. Open the link to choose a new one:\n\n%s\n")
+                ? "Someone asked for a link to sign in to Cochall as %s. Open it to sign in:\n\n%s\n"
+                : "Someone asked to reset the Cochall password for %s. Open the link to choose a new one:\n\n%s\n")
                 .formatted(u.username(), link)
                 + "\nThe link works once and expires in " + minutes + " minutes. If this wasn't you, ignore this email: nothing changes unless the link is used.\n";
         String to = u.email();

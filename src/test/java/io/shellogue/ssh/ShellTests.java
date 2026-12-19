@@ -252,7 +252,7 @@ class ShellTests {
         String handWritten = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHandWrittenKeyNotReal0000000000000000 handwritten";
         sh("mkdir -p /home/tester/.ssh && echo '" + handWritten + "' > /home/tester/.ssh/authorized_keys"
                 + " && chown -R tester /home/tester/.ssh && chmod 700 /home/tester/.ssh && chmod 600 /home/tester/.ssh/authorized_keys");
-        // The administrator's own key is what lets Shellogue reach the management account.
+        // The administrator's own key is what lets Cochall reach the management account.
         sh("mkdir -p /home/shellogue-admin/.ssh && echo '" + connector.adminPublicKey(admin.id()) + "' > /home/shellogue-admin/.ssh/authorized_keys"
                 + " && chown -R shellogue-admin /home/shellogue-admin/.ssh && chmod 700 /home/shellogue-admin/.ssh && chmod 600 /home/shellogue-admin/.ssh/authorized_keys");
 
