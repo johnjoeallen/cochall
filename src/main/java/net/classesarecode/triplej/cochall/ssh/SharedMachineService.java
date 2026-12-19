@@ -36,6 +36,9 @@ public class SharedMachineService implements SharedAccountAssigner {
     static final String HOST_PREFIX = "shared-";
     /** The same pattern the helper enforces, so a bad name is refused here with a clear message and never sent. */
     public static final Pattern NAME = Pattern.compile("^[a-z][a-z0-9_-]{2,30}$");
+    /** Names the machine itself uses, which the helper also refuses (demo-vm/cochall-accounts, RESERVED): turned away here first, so a link is never made that cannot work. */
+    static final java.util.Set<String> RESERVED = java.util.Set.of("root", "daemon", "bin", "sys", "sync", "games", "man", "lp", "mail", "news", "uucp",
+            "proxy", "www-data", "backup", "list", "irc", "nobody", "sshd", "sandbox", "cochall-admin", "admin", "administrator", "demo", "user", "guest", "operator");
 
     private final AccountControl control;
     private final HostService hosts;
@@ -86,18 +89,21 @@ public class SharedMachineService implements SharedAccountAssigner {
     }
 
     @Override
-    public boolean taken(String username) {
+    public String problemWith(String username) {
+        if (username == null || !NAME.matcher(username).matches())
+            return "A username has 3 to 31 characters: lower case letters, digits, - and _, starting with a letter.";
+        if (RESERVED.contains(username)) return username + " is a name the machine uses itself: choose another.";
         Integer n = jdbc.queryForObject("select count(*) from shared_account where lower(username) = lower(?)", Integer.class, username);
-        return n != null && n > 0;
+        if (n != null && n > 0) return username + " is already someone's account on the shared machine. End that demo first, or choose another name.";
+        return null;
     }
 
     /** Records the person's name and uid, then makes their account. If the machine is down the record stays, and {@link #restoreAll} makes it later. */
     @Override
     public synchronized void assign(AppUser user, String username) {
-        if (username == null || !NAME.matcher(username).matches())
-            throw new IllegalArgumentException("A username has 3 to 31 characters: lower case letters, digits, - and _, starting with a letter.");
+        String problem = problemWith(username);
+        if (problem != null) throw new IllegalArgumentException(problem);
         if (accountOf(user.id()).isPresent()) throw new IllegalArgumentException("This person already has a shared account.");
-        if (taken(username)) throw new IllegalArgumentException("That username is already in use on the shared machine.");
         Integer top = jdbc.queryForObject("select coalesce(max(uid), ?) from shared_account", Integer.class, uidMin - 1);
         int uid = (top == null ? uidMin - 1 : top) + 1;
         if (uid > uidMax) throw new IllegalArgumentException("The shared machine has no free accounts left.");

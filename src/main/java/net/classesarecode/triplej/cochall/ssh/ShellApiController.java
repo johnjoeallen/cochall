@@ -166,6 +166,7 @@ public class ShellApiController {
             m.put("kind", e.kind());
             m.put("at", e.at());
             if ("command".equals(e.kind())) {
+                if (e.view() != null) m.put("view", e.view());
                 m.put("cmd", e.command()); m.put("raw", e.output() == null ? "" : e.output()); m.put("truncated", e.truncated());
                 m.put("exit", e.exit()); m.put("cwd", e.cwd()); m.put("ms", e.durationMs());
                 if (!e.truncated()) {
@@ -181,6 +182,19 @@ public class ShellApiController {
             out.add(m);
         }
         return ResponseEntity.ok(Map.of("enabled", transcript.enabled(), "retentionDays", transcript.retentionDays(), "entries", out));
+    }
+
+    /** How a panel was left, so it comes back that way. Only the name of the view is kept, never anything about the output. */
+    record ViewBody(String view) { }
+
+    @org.springframework.web.bind.annotation.PutMapping("/api/conversations/{conversation}/transcript/{entry}/view")
+    ResponseEntity<Void> setView(Principal p, @org.springframework.web.bind.annotation.PathVariable String conversation,
+                                 @org.springframework.web.bind.annotation.PathVariable long entry,
+                                 @org.springframework.web.bind.annotation.RequestBody ViewBody body) {
+        Conversation c = mine(p, conversation);
+        if (c == null) return ResponseEntity.notFound().build();
+        if (body == null || body.view() == null || !Transcript.VIEWS.contains(body.view())) return ResponseEntity.badRequest().build();
+        return transcript.setView(c.id(), entry, body.view()) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
     /** Forgets what was kept of this chat (the chat itself, and its live shell, are untouched). */

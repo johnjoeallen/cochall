@@ -47,6 +47,13 @@ public class AdminUsersController {
         return "redirect:/admin/users"; // the new link is the first row of the list, with a Copy button
     }
 
+    /** Ends a demo account now: it cannot sign in any more, and within a minute its machines (and, on the shared machine, its account and files) are removed. */
+    @PostMapping("/admin/users/{id}/end-demo")
+    String endDemo(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
+        if (accounts.endDemo(id)) audit.record(p.getName(), "demo.account.end", id.toString(), "ended by an administrator", ClientIp.of(req));
+        return "redirect:/admin/users";
+    }
+
     @PostMapping("/admin/users/demo-links/{id}/revoke")
     String revokeDemoLink(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
         DemoSignupService demo = demos.getIfAvailable();

@@ -709,7 +709,27 @@ function setView(b, view) {
   else if (!viewsFor(b).includes(view)) return false;
   else b.view = view;
   refreshBlock(b);
+  saveView(b);
   return true;
+}
+
+/**
+ * Keeps how this panel was left (raw, table, chart ...) with its kept output, so it comes back that way after a reload or a new
+ * sign-in. Only a panel the server kept an entry for has one to save to; a failure to save is harmless, the panel just opens
+ * the default way next time.
+ */
+function saveView(b) {
+  if (b.entryId == null || !b.view) return;
+  const c = state.conversations.find((x) => x.blocks.includes(b));
+  if (!c?.serverId) return;
+  fetch(`/api/conversations/${encodeURIComponent(c.serverId)}/transcript/${b.entryId}/view`, { method: 'PUT', headers: csrfHeaders(), body: JSON.stringify({ view: b.view }) }).catch(() => {});
+}
+
+/** The view a restored panel opens with: the one it was left in, if that still fits its output, else the way a new output would open. */
+function restoredView(c, e) {
+  if (e.view === 'raw') return 'raw';
+  if (e.dataset && e.view && viewsFor({ dataset: e.dataset }).includes(e.view)) return e.view;
+  return c.visual && e.dataset ? initialView(e.dataset) : 'raw';
 }
 
 function renderView(b) {
@@ -875,6 +895,7 @@ function visualToggle(b) {
       if (visual) { b.lastVisual = b.view; b.view = 'raw'; }
       else b.view = b.lastVisual || initialView(b.dataset);
       refreshBlock(b);
+      saveView(b);
     },
   });
 }
@@ -1840,6 +1861,7 @@ function onServerMessage(m) {
       block.exit = m.exit;
       block.durationMs = m.ms;
       if (m.cwd) conv.shell.cwd = m.cwd;
+      block.entryId = m.entry ?? null; // the kept copy of this output, which is where the view it is left in is saved
       block.dataset = block.truncated || block.plain ? null : (m.dataset || null); // made on the server by a recipe, from the same output; none for a \\command
       block.view = conv.visual && block.dataset ? initialView(block.dataset) : 'raw';
       refreshBlock(block);
@@ -1995,13 +2017,14 @@ async function restoreTranscript(c, attached) {
     t = await r.json();
   } catch (e) { return; }
   if (!t.entries?.length) return;
+  await prefsReady; // a panel that was never changed opens the way a new output would, which depends on these
   for (const e of t.entries) {
     if (e.kind === 'ai') {
       aiThread(c).push({ question: e.question, status: 'done', answer: { text: e.text, dataset: e.dataset, commands: e.commands || [], restored: true } });
     } else {
       addBlock(c, { type: 'cmd', text: e.cmd });
       addBlock(c, { type: 'out', cmd: e.cmd, host: c.host, raw: e.raw, exit: e.exit, started: new Date(e.at), durationMs: e.ms ?? 0, running: false,
-        dataset: e.dataset || null, view: 'raw', replay: true, truncated: !!e.truncated, entryId: e.id ?? null });
+        dataset: e.dataset || null, view: restoredView(c, e), replay: true, truncated: !!e.truncated, entryId: e.id ?? null });
     }
   }
   const commands = t.entries.filter((e) => e.kind === 'command').length;
@@ -2065,13 +2088,15 @@ const meReady = fetch('/api/me', { cache: 'no-store', headers: { Accept: 'applic
   .catch(() => null);
 
 // ---------- who is signed in ----------
+/** Settles when the user's own switches (/visual) and Table/Chart choices have been read, so history is not drawn before they are known. */
+let prefsReady = Promise.resolve();
 meReady.then((me) => {
     if (!me) return;
     // After /api/me, not beside it: that call is the one that creates the CSRF token. A failure just means the recipes' own defaults apply.
-    fetch('/api/preferences/visual', { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : {})).then((p) => { state.visualPrefs = p || {}; }).catch(() => {});
+    const visualPrefsLoaded = fetch('/api/preferences/visual', { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : {})).then((p) => { state.visualPrefs = p || {}; }).catch(() => {});
     // The user's own switches first, then whether the AI assistant exists on this server: a demo account has nothing to protect,
     // so its context starts on unless it chose, and "chose" has to include what the server remembers.
-    fetch('/api/preferences', { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((p) => {
+    const switchesLoaded = fetch('/api/preferences', { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((p) => {
       applyPreferences(p || {});
       return fetch('/api/ai', { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).then((a) => {
         state.ai = a;
@@ -2079,6 +2104,7 @@ meReady.then((me) => {
         if (active()) renderComposer();
       });
     }).catch(() => {});
+    prefsReady = Promise.all([visualPrefsLoaded, switchesLoaded]).catch(() => {});
     const who = document.getElementById('who');
     who.append(h('span', { class: 'muted', text: `Signed in as ${me.username}` }));
     if (me.expiresAt) {

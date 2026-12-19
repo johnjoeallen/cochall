@@ -163,6 +163,7 @@ class ShellSocketTests {
         assertThat(end.path("exit").asInt()).isZero();
         assertThat(end.path("cwd").asString()).isEqualTo("/tmp");
         assertThat(end.has("dataset")).as("plain output has no recipe, so no dataset").isFalse();
+        assertThat(end.path("entry").asLong()).as("the page is told which kept entry this panel is, to save how it is left").isPositive();
 
         // A command with a recipe arrives with its dataset, made on the server from the real output.
         ws.sendText(json.writeValueAsString(java.util.Map.of("t", "run", "conv", conv.id().toString(), "id", "2", "cmd", "df -h")), true);
