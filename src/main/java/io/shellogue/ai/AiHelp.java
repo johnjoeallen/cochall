@@ -28,7 +28,9 @@ final class AiHelp {
 
     static final int MAX_PAGE = 1_800;      // characters of one page
     static final int MAX_PAGES = 3;         // pages sent with one question
-    static final int MAX_BYTES = 6_000;     // the whole block
+    static final int MAX_BYTES = 7_500;     // the whole block
+    static final int COMMANDS_PAGE = 4_200; // the visualisation page keeps its whole table of commands and the exact form each is drawn from
+    static final String COMMANDS = "visualisation";
     static final int SUMMARY = 80;          // characters of a page's line in the list
 
     /** One help page: its name ({@code /help <name>}), a one-line summary, and its tidied text. */
@@ -45,6 +47,10 @@ final class AiHelp {
     private static final List<Rule> RULES = List.of(
             new Rule("\\bdashboard\\b|\\bpin(ned|ning)? (it|this|that|a|the|my|panel|output|icon|button)\\b|\\bpin (icon|button)\\b|\\bpinned panels?\\b", "pin"),
             new Rule("\\bvisuali[sz]ation (mode|setting|is (on|off))\\b|\\b(turn|switch) (on|off) (the )?visuali[sz]\\w*|\\bvisual (mode|view)\\b|\\braw (view|output|mode)\\b|\\brecipes?\\b.*\\b(output|command|visual)|\\b(output|command|visual)\\b.*\\brecipes?\\b", "visualisation", "visual"),
+            new Rule("\\bvisuali[sz](e|es|ed|ing|ation|ations|er|ers)\\b|(?<![\\w-])graph(s|ical|ically)?\\b|\\bgraphics?\\b", "visualisation", "visual"),
+            new Rule("\\b(chart|graph|plot|draw|render|diagram|bars?|donut|pie)\\b.{0,30}\\b(output|results?|panel)\\b"
+                    + "|\\b(output|results?|panel)\\b.{0,30}\\b(as|in|into|like|with) (a |an )?(chart|graph|table|tree|bars?|donut|pie|diagram|picture|colou?rs?)\\b"
+                    + "|\\b(prettier|nicer|easier to read|more readable) (output|results?)\\b|\\b(output|results?)\\b.{0,12}\\b(prettier|nicer|easier to read|more readable)\\b|\\brender\\b.{0,20}\\b(md|markdown|json|csv|tsv)\\b", "visualisation", "visual"),
             new Rule("\\blive (panel|button|update|refresh)\\w*|\\bmake (it|this|that|the|a)( panel)? live\\b|\\brefresh(es|ing)? (the |a |this |that )?panel\\b|\\bauto-?refresh", "visualisation", "pin"),
             new Rule("\\bai (assistant|panel|mode|context|question)s?\\b|\\b(turn|switch) (on|off) (the )?ai\\b|\\bai (on|off)\\b|\\bchat \\+ shell\\b|\\bchat only\\b|\\bcontext (button|level|mode|setting)\\b|\\bsent to the (ai|assistant)\\b", "ai"),
             new Rule("\\bkeyboard shortcuts?\\b|\\bshortcuts?\\b|\\bctrl ?\\+|\\bcmd ?\\+|\\bhotkeys?\\b", "shortcuts"),
@@ -86,7 +92,7 @@ final class AiHelp {
                 if (file == null || !file.endsWith(".md")) continue;
                 String name = file.substring(0, file.length() - 3);
                 String md = new String(r.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-                pages.put(name, new Page(name, summary(md), compress(md)));
+                pages.put(name, new Page(name, summary(md), compress(md, name.equals(COMMANDS) ? COMMANDS_PAGE : MAX_PAGE)));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -131,7 +137,9 @@ final class AiHelp {
     }
 
     /** The page without what costs words and says nothing: links, emphasis, images, table rules, blank lines, and a long tail. */
-    static String compress(String md) {
+    static String compress(String md) { return compress(md, MAX_PAGE); }
+
+    static String compress(String md, int cap) {
         List<String> out = new ArrayList<>();
         for (String raw : COMMENT.matcher(md).replaceAll("").split("\n")) {
             String line = raw.strip();
@@ -149,10 +157,10 @@ final class AiHelp {
         }
         while (!out.isEmpty() && out.get(out.size() - 1).isEmpty()) out.remove(out.size() - 1);
         String text = String.join("\n", out);
-        if (text.length() <= MAX_PAGE) return text;
-        String cut = text.substring(0, MAX_PAGE);
+        if (text.length() <= cap) return text;
+        String cut = text.substring(0, cap);
         int end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf('\n'));
-        return (end > MAX_PAGE / 2 ? cut.substring(0, end + 1) : cut).stripTrailing() + "\n[cut: /help " + "<page> has the rest]";
+        return (end > cap / 2 ? cut.substring(0, end + 1) : cut).stripTrailing() + "\n[cut: /help " + "<page> has the rest]";
     }
 
     /** Does the question look like it is about Shellogue? */
