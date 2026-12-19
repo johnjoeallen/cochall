@@ -116,6 +116,7 @@ cmd_start() {
     if running; then echo "already running"; return 0; fi
     # shellcheck disable=SC2046
     qemu-system-x86_64 $(qemu_common) -daemonize -pidfile "$STATE/qemu.pid" \
+        -monitor "unix:$STATE/monitor.sock,server,nowait" \
         -netdev "user,id=n0,restrict=yes,$(forwards)" -device virtio-net-pci,netdev=n0
     echo -n "waiting for the VM"
     for _ in $(seq 1 90); do
@@ -127,7 +128,24 @@ cmd_start() {
 
 cmd_stop() {
     running || { echo "not running"; return 0; }
-    kill "$(cat "$STATE/qemu.pid")"; rm -f "$STATE/qemu.pid"; echo stopped
+    local pid
+    pid="$(cat "$STATE/qemu.pid")"
+    # Ask the guest to power off, as pressing the power button would, and wait: killing QEMU outright loses whatever the guest has
+    # not yet written to disk, and the people's home directories are on that disk. Only if it does not go in time is it killed.
+    if [ -S "$STATE/monitor.sock" ] && command -v python3 >/dev/null; then
+        python3 -I - "$STATE/monitor.sock" <<'PY' 2>/dev/null || true
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(5); s.connect(sys.argv[1])
+s.recv(4096); s.sendall(b"system_powerdown\n"); s.close()
+PY
+        for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    fi
+    if kill -0 "$pid" 2>/dev/null; then
+        # A VM started by an older vm.sh has no monitor socket to ask, so it can only be killed, which can lose its last writes.
+        echo "the guest could not be asked to power off, or did not in time: stopping it the hard way" >&2
+        kill "$pid"
+    fi
+    rm -f "$STATE/qemu.pid" "$STATE/monitor.sock"; echo stopped
 }
 
 cmd_status() {
