@@ -555,6 +555,14 @@ class RecipeTests {
         assertThat(ds.get("rows").get(1).get("RES").asLong()).isEqualTo(16748L * 1024);
         assertThat(ds.get("rows").get(0).get("%CPU").asDouble()).isEqualTo(12.5);
         assertThat(ds.get("rows").get(2).get("NI").asString()).isEqualTo("-20");
+        assertThat(ds.get("measureColumns")).as("the chart ranks by memory, CPU or virtual size, as ps does").extracting(JsonNode::asString).containsExactly("RES", "%CPU", "VIRT");
+        assertThat(ds.get("valueColumn").asString()).isEqualTo("RES");
+        // A top with one of those columns switched off is not refused: the recipe for tops with their own columns takes it, as a plain sortable table.
+        String noVirt = out.replace("    VIRT ", "").replaceAll("(?m)^(\\s*\\d+ \\S+\\s+\\S+\\s+\\S+)\\s+\\S+", "$1");
+        JsonNode without = run("top -b -n 1", noVirt);
+        assertThat(without).isNotNull();
+        assertThat(without.get("adapter").asString()).isEqualTo("top-columns");
+        assertThat(without.has("measureColumns")).isFalse();
         assertThat(run("top -bn1", out)).as("bundled flags").isNotNull();
         assertThat(run("top -b", out)).as("it would not end").isNull();
         assertThat(run("top -b -n 1 -1", out)).isNull();
