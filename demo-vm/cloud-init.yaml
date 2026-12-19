@@ -31,6 +31,8 @@ fs_setup:
     overwrite: false
 mounts:
   - ["LABEL=cochall-home", "/srv/homes", "ext4", "defaults,nosuid,nodev,nofail", "0", "2"]
+  # Nobody can see anyone else's processes: ps and /proc show a person only their own.
+  - ["proc", "/proc", "proc", "defaults,hidepid=2", "0", "0"]
 
 package_update: true
 packages:
@@ -223,6 +225,7 @@ runcmd:
   - grep -q '^sandbox:' /etc/subuid || echo 'sandbox:100000:65536' >> /etc/subuid
   - grep -q '^sandbox:' /etc/subgid || echo 'sandbox:100000:65536' >> /etc/subgid
   - sysctl --system
+  - mount -o remount,hidepid=2 /proc
   - mkdir -p /srv/homes /etc/ssh/authorized
   - chmod 0711 /srv/homes
   - touch /etc/cochall-admin.keys
