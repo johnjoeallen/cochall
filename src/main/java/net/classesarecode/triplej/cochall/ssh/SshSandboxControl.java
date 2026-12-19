@@ -45,7 +45,7 @@ class SshSandboxControl implements SandboxControl {
     static Result exec(SshConnector connector, String host, int port, String user, String hostKey, String command) {
         if (hostKey.isEmpty()) {
             throw new SshFailure(SshFailure.Kind.UNREACHABLE,
-                    "The sandbox VM's host key is not configured (SHELLOGUE_DEMO_CONTROL_HOST_KEY). Run: demo-vm/vm.sh host-key");
+                    "The sandbox VM's host key is not configured (COCHALL_DEMO_CONTROL_HOST_KEY). Run: demo-vm/vm.sh host-key");
         }
         Host control = new Host("sandbox-control", host, port, null, hostKey, SshConnector.fingerprintOf(hostKey));
         try (ClientSession session = connector.connectControl(control, user);
