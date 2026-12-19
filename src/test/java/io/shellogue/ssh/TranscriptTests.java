@@ -179,6 +179,21 @@ class TranscriptTests {
     }
 
     @Test
+    void clearingTheAiPanelForgetsOnlyTheExchangesAndOnlyForTheOwner() throws Exception {
+        var me = signedIn(false);
+        var other = signedIn(false);
+        UUID c = chat(me, host(), true);
+        transcript.recordCommand(c, "ls", "a\n", 0, "/", 1);
+        transcript.recordAi(me.name(), c, "what is ls", "it lists", List.of());
+        transcript.recordAi(me.name(), c, "and df", "it shows space", List.of());
+        mvc.perform(delete("/api/conversations/" + c + "/transcript/ai").session(other.session()).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/conversations/" + c + "/transcript/ai").session(me.session())).andExpect(status().isForbidden()); // no CSRF token
+        assertThat(transcript.entries(c)).hasSize(3);
+        mvc.perform(delete("/api/conversations/" + c + "/transcript/ai").session(me.session()).with(csrf())).andExpect(status().isNoContent());
+        assertThat(transcript.entries(c)).extracting(Transcript.Entry::kind).containsExactly("command");
+    }
+
+    @Test
     void closingAChatDeletesItsHistory() throws Exception {
         var me = signedIn(false);
         Host h = host();

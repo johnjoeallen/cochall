@@ -297,6 +297,12 @@ th.doc-cell { background: var(--panel-2); }
 .ai-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .ai-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 16px; }
 .ai-body:focus { outline: none; }
+.ai-compose { flex: none; display: grid; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.ai-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; max-height: 160px; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; }
+.ai-input:focus { outline: none; border-color: var(--accent); }
+.ai-compose-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.ai-hint { font-size: 12px; min-height: 1em; }
+.ai-compose .chip:disabled { opacity: .5; cursor: default; }
 .ai-entry { display: flex; flex-direction: column; gap: 8px; }
 .ai-q { align-self: flex-end; max-width: 92%; background: #1f3a52; border-radius: 12px 12px 4px 12px; padding: 6px 12px; overflow-wrap: anywhere; }
 .ai-q code { font: 12.5px var(--mono); }

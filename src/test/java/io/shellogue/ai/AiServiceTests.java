@@ -103,6 +103,21 @@ class AiServiceTests {
     }
 
     @Test
+    void theAiPanelRemembersMoreOfTheConversationThanTheCommandBox() {
+        AiService s = service(8192);
+        assertThat(s.earlierExchanges(chat(30), false)).hasSize(6);
+        List<AiService.Exchange> kept = s.earlierExchanges(chat(30), true);
+        assertThat(kept).hasSize(20);
+        assertThat(kept.get(0).question()).isEqualTo("question 11");
+        assertThat(kept.get(19).question()).isEqualTo("question 30");
+        String big = "x".repeat(4000);
+        List<AiService.Exchange> bulky = new ArrayList<>();
+        for (int i = 0; i < 20; i++) bulky.add(new AiService.Exchange("q" + i, big));
+        assertThat(s.earlierExchanges(bulky, false).stream().mapToInt(e -> e.answer().length()).sum()).as("the command box's budget").isLessThanOrEqualTo(6144);
+        assertThat(s.earlierExchanges(bulky, true).stream().mapToInt(e -> e.answer().length()).sum()).as("the panel's budget").isGreaterThan(6144).isLessThanOrEqualTo(32768);
+    }
+
+    @Test
     void earlierExchangesAreRedactedCutToSizeAndFitTheByteBudget() {
         AiService s = service(8192);
         var secret = new AiService.Exchange("my DB_PASSWORD=hunter2 is wrong", "use the token ghp_" + "a".repeat(36) + " instead");

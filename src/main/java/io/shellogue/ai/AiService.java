@@ -164,6 +164,11 @@ public class AiService {
      * @param shell whether the recent shell commands and their output go with the question; the earlier exchanges always do
      */
     public Answer ask(String username, boolean shell, String host, String question, List<Exchange> chat, List<Turn> turns, Listener listener) throws AiFailure {
+        return ask(username, shell, host, question, chat, turns, listener, false);
+    }
+
+    /** @param panel the question was typed in the AI panel's own box, which remembers more of the conversation than a ? in the command box */
+    public Answer ask(String username, boolean shell, String host, String question, List<Exchange> chat, List<Turn> turns, Listener listener, boolean panel) throws AiFailure {
         if (provider == null) throw new AiFailure(AiFailure.Kind.NOT_CONFIGURED, "The AI assistant is not set up on this server.");
         String q = question == null ? "" : question.strip();
         if (q.isEmpty()) throw new AiFailure(AiFailure.Kind.BAD_REQUEST, "Type a question after the ?.");
@@ -182,7 +187,7 @@ public class AiService {
         }
         try {
             Context ctx = shell ? context(turns) : new Context("", 0, 0);
-            List<Exchange> earlier = earlierExchanges(chat);
+            List<Exchange> earlier = earlierExchanges(chat, panel);
             AiHelp.Selection help = AiHelp.shared().forQuestion(q);   // Shellogue's own help, only if the question is about Shellogue
             List<String> helpPages = help == null ? List.of() : help.pages();
             List<AiProvider.Message> messages = new ArrayList<>();
@@ -209,9 +214,18 @@ public class AiService {
     // ---------- the earlier exchanges sent with a question ----------
 
     /** The newest earlier exchanges that fit, oldest first, redacted and cut to size. Whatever the page sent is limited here. */
-    List<Exchange> earlierExchanges(List<Exchange> chat) {
+    List<Exchange> earlierExchanges(List<Exchange> chat) { return earlierExchanges(chat, false); }
+
+    /** The AI panel is a conversation of its own, so it keeps more of it: {@code shellogue.ai.panel-chat-exchanges} and {@code panel-chat-bytes}. */
+    private int panelExchanges = 20, panelChatBytes = 32_768;
+
+    @Value("${shellogue.ai.panel-chat-exchanges:20}") void setPanelExchanges(int n) { panelExchanges = Math.max(1, n); }
+    @Value("${shellogue.ai.panel-chat-bytes:32768}") void setPanelChatBytes(int n) { panelChatBytes = Math.max(1024, n); }
+
+    List<Exchange> earlierExchanges(List<Exchange> chat, boolean panel) {
         if (chat == null || chat.isEmpty()) return List.of();
-        List<Exchange> recent = chat.size() > maxExchanges ? chat.subList(chat.size() - maxExchanges, chat.size()) : chat;
+        int limit = panel ? Math.max(maxExchanges, panelExchanges) : maxExchanges, budget = panel ? Math.max(maxChatBytes, panelChatBytes) : maxChatBytes;
+        List<Exchange> recent = chat.size() > limit ? chat.subList(chat.size() - limit, chat.size()) : chat;
         List<Exchange> kept = new ArrayList<>();
         int used = 0;
         for (int i = recent.size() - 1; i >= 0; i--) {
@@ -221,7 +235,7 @@ public class AiService {
             if (q.length() > maxQuestion) q = q.substring(0, maxQuestion);
             if (a.length() > MAX_EXCHANGE_ANSWER) a = a.substring(0, MAX_EXCHANGE_ANSWER) + "\n[cut]";
             int size = bytes(q) + bytes(a);
-            if (used + size > maxChatBytes) break;
+            if (used + size > budget) break;
             used += size;
             kept.add(new Exchange(q, a));
         }
