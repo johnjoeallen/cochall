@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# The Shellogue sandbox VM on this machine: plain QEMU/KVM, no libvirt, no root, no bridge.
+# The Cochall sandbox VM on this machine: plain QEMU/KVM, no libvirt, no root, no bridge.
 #
 #   demo-vm/vm.sh build                  download Debian 13, install rootless Podman, set the VM up (needs internet, once)
 #   demo-vm/vm.sh start                  boot it with NO network access for the guest (QEMU "restrict=yes")
 #   demo-vm/vm.sh load-images            build the demo images here and copy them into the VM
 #   demo-vm/vm.sh update                 install this checkout's demo-vm/shellogue-sandbox in the running VM (no rebuild)
 #   demo-vm/vm.sh host-key               print the VM's SSH host key (set it as SHELLOGUE_DEMO_CONTROL_HOST_KEY)
-#   demo-vm/vm.sh authorize-control KEY  allow Shellogue's control key to run ONLY shellogue-sandbox
+#   demo-vm/vm.sh authorize-control KEY  allow Cochall's control key to run ONLY shellogue-sandbox
 #   demo-vm/vm.sh status | stop | ssh [args] | destroy
 #
 # The VM's SSH host key is made once, on this machine ($STATE/host_ed25519), and put into every VM built here: destroying
 # and rebuilding the VM does not change it, so SHELLOGUE_DEMO_CONTROL_HOST_KEY stays valid.
 #
 # The guest reaches nothing: user-mode networking with restrict=yes drops every outbound connection. The host reaches
-# the guest on 127.0.0.1 (SSH on 2200, sandboxes on 22000-22039), which is where a Shellogue on this machine connects.
-# To let a Shellogue on ANOTHER machine use it, also listen on this machine's LAN address:
+# the guest on 127.0.0.1 (SSH on 2200, sandboxes on 22000-22039), which is where a Cochall on this machine connects.
+# To let a Cochall on ANOTHER machine use it, also listen on this machine's LAN address:
 #   SHELLOGUE_VM_BIND=10.0.0.160 demo-vm/vm.sh start
 # which also needs the VM built with a route back to that network (once, when you build it):
 #   SHELLOGUE_VM_CLIENT_NET=10.0.0.0/24 demo-vm/vm.sh build
-# and allow only that Shellogue to reach those ports (see docs/running-a-demo.md); the guest itself still reaches nothing. Shellogue's egress policy blocks loopback by default, so run it with SHELLOGUE_ALLOW_LOOPBACK=true.
+# and allow only that Cochall to reach those ports (see docs/running-a-demo.md); the guest itself still reaches nothing. Cochall's egress policy blocks loopback by default, so run it with SHELLOGUE_ALLOW_LOOPBACK=true.
 # On a server, use a bridge instead (see docs/running-a-demo.md).
 set -euo pipefail
 
@@ -33,7 +33,7 @@ PORT_MIN="${SHELLOGUE_VM_PORT_MIN:-22000}"   # the ports are only worth changing
 PORT_MAX="${SHELLOGUE_VM_PORT_MAX:-22039}"
 [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$PORT_MIN" =~ ^[0-9]{1,5}$ && "$PORT_MAX" =~ ^[0-9]{1,5}$ && "$PORT_MIN" -le "$PORT_MAX" ]] || { echo "error: bad SHELLOGUE_VM_SSH_PORT or port range" >&2; exit 1; }
 GUEST_IP=10.0.2.15   # the fixed address QEMU's user-mode network gives the guest
-CLIENT_NET="${SHELLOGUE_VM_CLIENT_NET:-}"   # build time: the network a remote Shellogue connects from, e.g. 10.0.0.0/24
+CLIENT_NET="${SHELLOGUE_VM_CLIENT_NET:-}"   # build time: the network a remote Cochall connects from, e.g. 10.0.0.0/24
 BIND="${SHELLOGUE_VM_BIND:-}"   # optional extra address (this machine's LAN address) the forwarded ports also listen on
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -67,7 +67,7 @@ cmd_build() {
     [ -w /dev/kvm ] || die "/dev/kvm is not writable: add yourself to the kvm group"
     mkdir -p "$STATE"; chmod 700 "$STATE"
     [ -f "$STATE/operator" ] || ssh-keygen -q -t ed25519 -N '' -C shellogue-vm-operator -f "$STATE/operator"
-    # The VM's own SSH host key, made once and reused by every build, so a rebuild does not change what Shellogue pins.
+    # The VM's own SSH host key, made once and reused by every build, so a rebuild does not change what Cochall pins.
     [ -f "$STATE/host_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C shellogue-vm-host -f "$STATE/host_ed25519"
     if [ ! -f "$STATE/base.qcow2" ]; then
         echo "==> downloading $IMAGE_URL"
@@ -124,7 +124,7 @@ cmd_stop() {
 cmd_status() {
     if running; then
         echo "running (pid $(cat "$STATE/qemu.pid")); ssh: $0 ssh; control host: 127.0.0.1:$SSH_PORT; sandboxes: 127.0.0.1:$PORT_MIN-$PORT_MAX"
-        ss -ltn 2>/dev/null | awk -v p=":$SSH_PORT" '$4 ~ p"$" && $4 !~ /^127\./ {print "also listening on " $4 " (for a Shellogue on another machine)"}'
+        ss -ltn 2>/dev/null | awk -v p=":$SSH_PORT" '$4 ~ p"$" && $4 !~ /^127\./ {print "also listening on " $4 " (for a Cochall on another machine)"}'
     else echo "stopped"; fi
 }
 

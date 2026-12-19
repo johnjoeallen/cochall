@@ -1,8 +1,8 @@
 #!/bin/sh
 # shellogue-authkeys <account>
 #
-# Installed on a target host and run through sudo by Shellogue's management account. It replaces the
-# Shellogue-managed lines of <account>'s authorized_keys with the lines read from standard input and
+# Installed on a target host and run through sudo by Cochall's management account. It replaces the
+# Cochall-managed lines of <account>'s authorized_keys with the lines read from standard input and
 # leaves every other line alone. It accepts only plain ed25519 key lines tagged "shellogue:<user>", so a
 # caller cannot smuggle in options such as command= or from=.
 set -eu
@@ -29,7 +29,7 @@ while IFS= read -r line; do
     [ -n "$line" ] || continue
     case "$line" in
         ssh-ed25519\ [A-Za-z0-9+/=]*\ shellogue:[A-Za-z0-9._-]*) printf '%s\n' "$line" >> "$tmp" ;;
-        *) echo "rejected a line that is not a Shellogue ed25519 key" >&2; exit 4 ;;
+        *) echo "rejected a line that is not a Cochall ed25519 key" >&2; exit 4 ;;
     esac
 done
 
