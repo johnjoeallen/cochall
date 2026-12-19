@@ -31,7 +31,7 @@ class AiHelpTests {
         String c = AiHelp.compress(md);
         assertThat(c).startsWith("/pin:").contains("`/pin` puts the selected output on the Dashboard.").contains("Key | What").contains("Ctrl+Up | goes up").contains("last");
         assertThat(c).doesNotContain("**", "help:", "---", "![", "\n\n\n").doesNotContain("a.png");
-        for (String name : help.pageNames()) assertThat(help.page(name).text().length()).as(name).isLessThanOrEqualTo(AiHelp.MAX_PAGE + 80);
+        for (String name : help.pageNames()) assertThat(help.page(name).text().length()).as(name).isLessThanOrEqualTo((name.equals(AiHelp.COMMANDS) ? AiHelp.COMMANDS_PAGE : AiHelp.MAX_PAGE) + 80);
     }
 
     @Test
@@ -52,7 +52,7 @@ class AiHelpTests {
     @Test
     void ordinaryLinuxQuestionsGetNoHelpAtAll() {
         for (String q : new String[] { "why is /var full", "how do I stop a systemd service", "what does the table of processes in top show", "kill the process on port 8080",
-                "how do I find large files in /home", "what is a pin in a gpio header", "explain chmod 755", "how do I clear the terminal screen", "show history of apt installs", "plot data with gnuplot", "sort the ls output by size", "what is the output of uname -a", "" }) {
+                "how do I find large files in /home", "what is a pin in a gpio header", "explain chmod 755", "how do I clear the terminal screen", "show history of apt installs", "plot data with gnuplot", "sort the ls output by size", "what is the output of uname -a", "how do I use git log --graph", "" }) {
             assertThat(help.forQuestion(q)).as(q).isNull();
         }
         assertThat(help.forQuestion(null)).isNull();
@@ -69,10 +69,18 @@ class AiHelpTests {
         assertThat(help.forQuestion("how do I open another terminal").pages()).contains("terminal");
         assertThat(help.forQuestion("how does a demo account work").pages()).contains("demo");
         for (String q : new String[] { "how do I visualise top output", "can I visualize df output", "show the du output as a chart", "is there a graph view of the results",
-                "make ps output prettier", "how do I render this json", "plot the output of vmstat" }) {
+                "make ps output prettier", "how do I render this json", "plot the output of vmstat", "graph my disk usage", "is there a graphical view", "can I see this as a graph" }) {
             assertThat(help.forQuestion(q)).as(q).isNotNull();
             assertThat(help.forQuestion(q).pages()).as(q).contains("visualisation");
         }
+    }
+
+    @Test
+    void aVisualQuestionIsGivenTheExactCommandFormsThatAreDrawn() {
+        AiHelp.Selection s = help.forQuestion("how do I visualise top output");
+        assertThat(s.text()).contains("top -b -n 1").contains("COLUMNS=512").contains("du").contains("docker stats --no-stream").contains("ping -c N")
+                .doesNotContain("[cut:");
+        assertThat(help.page("visualisation").text()).contains("lsblk -J").contains("ip -j").contains("journalctl -o json");
     }
 
     @Test
