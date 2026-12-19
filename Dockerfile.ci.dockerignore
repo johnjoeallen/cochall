@@ -3,4 +3,6 @@
 .git
 target
 docs/plan.md
-demo-images
+# The demo machine's sample files are read by DemoFilesTests; the rest of demo-images (the image build) is not needed.
+demo-images/*
+!demo-images/files
