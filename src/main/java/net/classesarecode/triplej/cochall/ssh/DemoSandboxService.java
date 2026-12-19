@@ -52,12 +52,15 @@ public class DemoSandboxService implements SandboxEnsurer {
     private final Duration idleTtl;
     private final Map<String, String> images = new LinkedHashMap<>();
     private final Map<UUID, Object> locks = new ConcurrentHashMap<>();
+    private final org.springframework.beans.factory.ObjectProvider<SharedMachineService> shared;
 
     DemoSandboxService(SandboxControl control, HostService hosts, DemoSandboxRepository sandboxes, AppUserRepository users,
                        SshConnector connector, ShellSessions sessions, AuditService audit,
                        @Value("${shellogue.demo.sandbox-host}") String sandboxHost,
                        @Value("${shellogue.demo.idle-ttl}") Duration idleTtl,
-                       @Value("${shellogue.demo.images}") String imageList) {
+                       @Value("${shellogue.demo.images}") String imageList,
+                       org.springframework.beans.factory.ObjectProvider<SharedMachineService> shared) {
+        this.shared = shared;
         this.control = control;
         this.hosts = hosts;
         this.sandboxes = sandboxes;
@@ -121,6 +124,14 @@ public class DemoSandboxService implements SandboxEnsurer {
 
     /** Throws away everything a demo user had: their containers, their sandbox hosts and the records of both. */
     public void retire(AppUser user) {
+        SharedMachineService machine = shared.getIfAvailable();
+        if (machine != null) {
+            try {
+                machine.release(user);
+            } catch (RuntimeException e) {
+                log.warn("could not remove the shared-machine account of {}: {}", user.username(), e.toString()); // the record stays, so it is not lost
+            }
+        }
         synchronized (locks.computeIfAbsent(user.id(), k -> new Object())) {
             for (DemoSandbox s : sandboxes.findAllById_UserId(user.id())) {
                 try {
@@ -183,6 +194,11 @@ public class DemoSandboxService implements SandboxEnsurer {
     @Override
     public void ensure(Host host, UUID userId) {
         if (!host.isDemo()) return;
+        SharedMachineService machine = shared.getIfAvailable();
+        if (machine != null && host.name().startsWith(SharedMachineService.HOST_PREFIX)) {
+            machine.ensure(host, userId);
+            return;
+        }
         DemoSandbox s = sandboxes.findByHostId(host.id()).orElseThrow(() -> new SshFailure(SshFailure.Kind.NO_ACCESS, "This sandbox is no longer available."));
         AppUser user = users.findById(userId).orElseThrow(() -> new SshFailure(SshFailure.Kind.NO_ACCESS, "Your account is not available."));
         try {

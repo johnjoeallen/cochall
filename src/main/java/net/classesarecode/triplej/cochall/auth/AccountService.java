@@ -81,16 +81,23 @@ public class AccountService {
         String mail = normaliseEmail(email);
         if (!validEmail(mail)) throw new IllegalArgumentException("Enter a valid email address.");
         if (users.existsByEmailIgnoreCase(mail)) throw new IllegalArgumentException("That email address is already in use.");
-        return newDemo(mail, expiresAt);
+        return newDemo(mail, expiresAt, null);
     }
 
     /** A demo account for someone who opened a link an administrator made: there is no email address, so it gets a placeholder that can never receive mail. */
     @Transactional
-    public AppUser createInviteDemo(java.time.Instant expiresAt) { return newDemo(null, expiresAt); }
+    public AppUser createInviteDemo(java.time.Instant expiresAt) { return newDemo(null, expiresAt, null); }
 
-    private AppUser newDemo(String mail, java.time.Instant expiresAt) {
+    /** The same, with the name an administrator chose, which also names the person's account on the shared demo machine. */
+    @Transactional
+    public AppUser createInviteDemo(java.time.Instant expiresAt, String username) { return newDemo(null, expiresAt, username); }
+
+    private AppUser newDemo(String mail, java.time.Instant expiresAt, String chosen) {
         String name;
-        do {
+        if (chosen != null) {
+            if (users.existsByUsernameIgnoreCase(chosen)) throw new IllegalArgumentException("That username is already taken.");
+            name = chosen;
+        } else do {
             name = "demo-" + java.util.HexFormat.of().formatHex(randomBytes(4));
         } while (users.existsByUsernameIgnoreCase(name));
         if (mail == null) mail = name + "@invite.invalid";

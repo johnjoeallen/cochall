@@ -4,10 +4,14 @@
 #   demo-vm/vm.sh build                  download Debian 13, install rootless Podman, set the VM up (needs internet, once)
 #   demo-vm/vm.sh start                  boot it with NO network access for the guest (QEMU "restrict=yes")
 #   demo-vm/vm.sh load-images            build the demo images here and copy them into the VM
-#   demo-vm/vm.sh update                 install this checkout's demo-vm/shellogue-sandbox in the running VM (no rebuild)
+#   demo-vm/vm.sh update                 install this checkout's demo-vm/shellogue-sandbox and cochall-accounts in the running VM (no rebuild)
 #   demo-vm/vm.sh host-key               print the VM's SSH host key (set it as SHELLOGUE_DEMO_CONTROL_HOST_KEY)
 #   demo-vm/vm.sh authorize-control KEY  allow Cochall's control key to run ONLY shellogue-sandbox
+#   demo-vm/vm.sh authorize-accounts KEY  allow Cochall's key to run ONLY cochall-accounts (the shared machine's accounts)
 #   demo-vm/vm.sh status | stop | ssh [args] | destroy
+#
+# The people's home directories are on a second disk, $STATE/home.qcow2 (SHELLOGUE_VM_HOME_DISK, default 20G). It is made
+# once and `destroy` keeps it, so a rebuilt VM gets the same files back. Delete it yourself to wipe everyone's homes.
 #
 # The VM's SSH host key is made once, on this machine ($STATE/host_ed25519), and put into every VM built here: destroying
 # and rebuilding the VM does not change it, so SHELLOGUE_DEMO_CONTROL_HOST_KEY stays valid.
@@ -28,6 +32,7 @@ IMAGE_URL="${SHELLOGUE_VM_IMAGE_URL:-https://cloud.debian.org/images/cloud/trixi
 MEMORY="${SHELLOGUE_VM_MEMORY:-8G}"
 CPUS="${SHELLOGUE_VM_CPUS:-4}"
 DISK="${SHELLOGUE_VM_DISK:-24G}"
+HOME_DISK="${SHELLOGUE_VM_HOME_DISK:-20G}"
 SSH_PORT="${SHELLOGUE_VM_SSH_PORT:-2200}"
 PORT_MIN="${SHELLOGUE_VM_PORT_MIN:-22000}"   # the ports are only worth changing to run a second VM beside the first, for testing
 PORT_MAX="${SHELLOGUE_VM_PORT_MAX:-22039}"
@@ -59,7 +64,8 @@ forwards() {
 
 qemu_common() {
     echo -enable-kvm -cpu host -m "$MEMORY" -smp "$CPUS" -drive "file=$STATE/disk.qcow2,if=virtio,format=qcow2" \
-         -drive "file=$STATE/seed.iso,if=virtio,format=raw,readonly=on" -display none -serial none
+         -drive "file=$STATE/seed.iso,if=virtio,format=raw,readonly=on" -drive "file=$STATE/home.qcow2,if=virtio,format=qcow2" \
+         -display none -serial none
 }
 
 cmd_build() {
@@ -74,17 +80,20 @@ cmd_build() {
         curl -fL --progress-bar -o "$STATE/base.qcow2.part" "$IMAGE_URL"
         mv "$STATE/base.qcow2.part" "$STATE/base.qcow2"
     fi
+    # The homes' disk is made once and never replaced, so a rebuild keeps everyone's files.
+    [ -f "$STATE/home.qcow2" ] || qemu-img create -q -f qcow2 "$STATE/home.qcow2" "$HOME_DISK"
     echo "==> creating the disk"
     cp "$STATE/base.qcow2" "$STATE/disk.qcow2"
     qemu-img resize -q "$STATE/disk.qcow2" "$DISK"
 
     [[ -z "$CLIENT_NET" || "$CLIENT_NET" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}$ ]] \
         || die "SHELLOGUE_VM_CLIENT_NET must look like 10.0.0.0/24"
-    local pub wrapper conf
+    local pub wrapper conf accounts
     pub="$(cat "$STATE/operator.pub")"
     wrapper="$(base64 -w0 "$HERE/shellogue-sandbox")"
+    accounts="$(base64 -w0 "$HERE/cochall-accounts")"
     conf="$(printf 'BIND=%s\nPORT_MIN=%s\nPORT_MAX=%s\nMAX_CONTAINERS=20\nMAX_LIFETIME_SECONDS=14400\nIMAGE_debian13=localhost/shellogue-demo:debian13\nIMAGE_ubuntu24=localhost/shellogue-demo:ubuntu24\nIMAGE_rocky9=localhost/shellogue-demo:rocky9\n' "$GUEST_IP" "$PORT_MIN" "$PORT_MAX" | base64 -w0)"
-    sed -e "s|@OPERATOR_KEY@|$pub|" -e "s|@WRAPPER_B64@|$wrapper|" -e "s|@CONF_B64@|$conf|" -e "s|@RETURN_ROUTE@|$CLIENT_NET|" \
+    sed -e "s|@OPERATOR_KEY@|$pub|" -e "s|@WRAPPER_B64@|$wrapper|" -e "s|@CONF_B64@|$conf|" -e "s|@ACCOUNTS_B64@|$accounts|" -e "s|@RETURN_ROUTE@|$CLIENT_NET|" \
         "$HERE/cloud-init.yaml" > "$STATE/user-data"
     {
         echo
@@ -139,6 +148,8 @@ cmd_update() {
     running || die "start the VM first"
     vm_ssh 'sudo -n /usr/local/sbin/shellogue-install-wrapper' < "$HERE/shellogue-sandbox" >/dev/null 2>&1 \
         || die "the VM could not install the wrapper. A VM built before 'update' existed has no installer: rebuild it once ($0 stop && $0 destroy && $0 build). If it has one, the wrapper may not parse: run 'bash -n $HERE/shellogue-sandbox'"
+    vm_ssh 'sudo -n /usr/local/sbin/cochall-install accounts-helper' < "$HERE/cochall-accounts" >/dev/null 2>&1 \
+        || die "the VM could not install cochall-accounts. A VM built before the shared machine existed has no installer: rebuild it once ($0 stop && $0 destroy && $0 build); the homes' disk is kept"
     local want have
     want="$(sha256sum "$HERE/shellogue-sandbox" | cut -d' ' -f1)"
     have="$(vm_ssh 'sha256sum /usr/local/bin/shellogue-sandbox' | cut -d' ' -f1)"
@@ -155,6 +166,13 @@ cmd_authorize() {
     vm_ssh "k=\$(printf %s '$b64' | base64 -d); f=\$HOME/.ssh/authorized_keys; grep -qF \"\$k\" \$f || printf 'restrict,command=\"/usr/local/bin/shellogue-sandbox\" %s\n' \"\$k\" >> \$f; echo authorized"
 }
 
+cmd_authorize_accounts() {
+    local key="${1:-}"
+    [[ "$key" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]{1,200}(\ [A-Za-z0-9@._:-]{1,64})?$ ]] || die "give the key as one ssh-ed25519 public key line"
+    running || die "start the VM first"
+    printf '%s\n' "$key" | vm_ssh 'sudo -n /usr/local/sbin/cochall-install control-key'
+}
+
 cmd_host_key() {
     running || die "start the VM first"
     need ssh-keyscan
@@ -164,7 +182,7 @@ cmd_host_key() {
 cmd_destroy() {
     cmd_stop || true
     rm -f "$STATE/disk.qcow2" "$STATE/seed.iso" "$STATE/user-data" "$STATE/meta-data" "$STATE/known_hosts"
-    echo "disk removed (the downloaded base image and operator key are kept in $STATE)"
+    echo "disk removed (the downloaded base image, operator key and the homes' disk home.qcow2 are kept in $STATE)"
 }
 
 case "${1:-}" in
@@ -177,6 +195,7 @@ case "${1:-}" in
     update) cmd_update ;;
     host-key) cmd_host_key ;;
     authorize-control) cmd_authorize "${2:-}" ;;
+    authorize-accounts) cmd_authorize_accounts "${2:-}" ;;
     destroy) cmd_destroy ;;
-    *) sed -n '2,16p' "$0"; exit 1 ;;
+    *) sed -n '2,19p' "$0"; exit 1 ;;
 esac

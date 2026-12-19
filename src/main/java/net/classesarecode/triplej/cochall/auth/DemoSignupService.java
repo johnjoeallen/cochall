@@ -51,6 +51,7 @@ public class DemoSignupService {
     private final boolean signup;
     private final int linkMinutes;
     private final Duration accountLife;
+    private final org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared;
     private final int maxAccounts;
     private final RateLimiter perAddress;
     private final RateLimiter perEmail = new RateLimiter(3, Duration.ofHours(1));
@@ -68,7 +69,9 @@ public class DemoSignupService {
                       @Value("${shellogue.demo.max-accounts:0}") int maxAccounts,
                       @Value("${shellogue.demo.max-requests-per-ip:5}") int maxPerAddress,
                       @Value("${shellogue.demo.max-mails-per-day:200}") int maxMailsPerDay,
-                      @Value("${shellogue.demo.signup:false}") boolean signup) {
+                      @Value("${shellogue.demo.signup:false}") boolean signup,
+                      org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared) {
+        this.shared = shared;
         this.signup = signup;
         this.jdbc = jdbc;
         this.users = users;
@@ -219,10 +222,12 @@ public class DemoSignupService {
         if (token == null || token.isBlank()) return Optional.empty();
         String hash = hash(token);
         recycleIfDemoEnded(hash);
-        List<String> first = jdbc.queryForList("update demo_request set used_at = now() where token_hash = ? and used_at is null and expires_at > now() returning email",
-                String.class, hash);
+        record First(String email, Instant ends, String sharedUsername) { }
+        List<First> first = jdbc.query("update demo_request set used_at = now() where token_hash = ? and used_at is null and expires_at > now() returning email, expires_at, shared_username",
+                (rs, i) -> new First(rs.getString(1), rs.getTimestamp(2).toInstant(), rs.getString(3)), hash);
         if (first.isEmpty()) return again(hash, ip);
-        String email = first.get(0);
+        String email = first.get(0).email();
+        String sharedName = first.get(0).sharedUsername();
         boolean invite = email.isBlank(); // made by an administrator: there is no address
         if (full()) {
             jdbc.update("update demo_request set used_at = null where token_hash = ?", hash); // not their fault: the link stays good
@@ -230,7 +235,10 @@ public class DemoSignupService {
             return Optional.empty();
         }
         try {
-            AppUser u = invite ? accounts.createInviteDemo(Instant.now().plus(accountLife)) : accounts.createSelfServiceDemo(email, Instant.now().plus(accountLife));
+            // A person with a named account on the shared machine keeps it for as long as the link is good, not for a day: it is the administrator who decides when it ends.
+            AppUser u = sharedName != null ? accounts.createInviteDemo(first.get(0).ends(), sharedName)
+                    : invite ? accounts.createInviteDemo(Instant.now().plus(accountLife)) : accounts.createSelfServiceDemo(email, Instant.now().plus(accountLife));
+            if (sharedName != null) giveSharedAccount(u, sharedName, hash, ip);
             // From now on the link belongs to this account. An emailed link ends with it; one an administrator made keeps its own end date.
             if (invite) jdbc.update("update demo_request set user_id = ? where token_hash = ?", u.id(), hash);
             else jdbc.update("update demo_request set user_id = ?, expires_at = ? where token_hash = ?", u.id(), java.sql.Timestamp.from(u.expiresAt()), hash);
@@ -239,6 +247,24 @@ public class DemoSignupService {
         } catch (IllegalArgumentException e) {
             audit.recordQuietly(email, "demo.activate.refused", "", e.getMessage(), ip);
             return Optional.empty();
+        }
+    }
+
+    /**
+     * Gives a new demo user their account on the shared machine. If the machine cannot be reached just now the record is kept and the account
+     * is made when they first connect, so a machine that is down does not spoil the link; any other failure undoes the account.
+     */
+    private void giveSharedAccount(AppUser u, String name, String hash, String ip) {
+        SharedAccountAssigner machine = shared.getIfAvailable();
+        if (machine == null) throw new IllegalArgumentException("The shared demo machine is not switched on.");
+        try {
+            machine.assign(u, name);
+        } catch (IllegalArgumentException e) {
+            users.delete(u);
+            jdbc.update("update demo_request set used_at = null where token_hash = ?", hash); // the link stays good
+            throw e;
+        } catch (RuntimeException e) {
+            audit.recordQuietly(u.username(), "demo.shared.deferred", "", "the machine could not be reached: " + e.getMessage(), ip);
         }
     }
 
@@ -272,14 +298,33 @@ public class DemoSignupService {
      * what the Users page copies) until the link is revoked or runs out; the emailed links never keep it.
      */
     public String createInvite(String admin, String note, int days, String baseUrl, String ip) {
+        return createInvite(admin, note, days, baseUrl, ip, null);
+    }
+
+    /**
+     * The same, for a named person on the shared demo machine: {@code sharedUsername} becomes both their Cochall username and
+     * their Linux account there, and the account lasts as long as the link is good. Everything is checked now, so the link
+     * cannot fail later because the name was no good.
+     */
+    public String createInvite(String admin, String note, int days, String baseUrl, String ip, String sharedUsername) {
+        String named = sharedUsername == null || sharedUsername.isBlank() ? null : sharedUsername.strip();
+        if (named != null) {
+            SharedAccountAssigner machine = shared.getIfAvailable();
+            if (machine == null) throw new IllegalArgumentException("The shared demo machine is not switched on for this server.");
+            if (!named.matches("^[a-z][a-z0-9_-]{2,30}$"))
+                throw new IllegalArgumentException("A username has 3 to 31 characters: lower case letters, digits, - and _, starting with a letter.");
+            if (users.existsByUsernameIgnoreCase(named) || machine.taken(named)
+                    || jdbc.queryForObject("select count(*) from demo_request where lower(shared_username) = ? and invite and revoked_at is null and expires_at > now()", Integer.class, named) > 0)
+                throw new IllegalArgumentException("That username is already in use.");
+        }
         int valid = Math.min(Math.max(days, 1), 30);
         String clean = note == null ? "" : note.strip().replaceAll("\\s+", " ");
         if (clean.length() > 80) clean = clean.substring(0, 80);
         String token = newToken();
         UUID id = UUID.randomUUID();
-        jdbc.update("insert into demo_request (id, email, token_hash, expires_at, invite, note, created_by, link_token) values (?, '', ?, now() + (? * interval '1 day'), true, ?, ?, ?)",
-                id, hash(token), valid, clean, admin, token);
-        audit.recordQuietly(admin, "demo.invite.create", id.toString(), "good for " + valid + " days", ip);
+        jdbc.update("insert into demo_request (id, email, token_hash, expires_at, invite, note, created_by, link_token, shared_username) values (?, '', ?, now() + (? * interval '1 day'), true, ?, ?, ?, ?)",
+                id, hash(token), valid, clean, admin, token, named);
+        audit.recordQuietly(admin, "demo.invite.create", id.toString(), "good for " + valid + " days" + (named == null ? "" : ", shared machine account " + named), ip);
         return baseUrl + "/demo/activate?token=" + token;
     }
 

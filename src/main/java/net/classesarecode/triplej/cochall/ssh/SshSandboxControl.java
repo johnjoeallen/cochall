@@ -39,7 +39,10 @@ class SshSandboxControl implements SandboxControl {
     }
 
     @Override
-    public Result run(String command) {
+    public Result run(String command) { return exec(connector, host, port, user, hostKey, command); }
+
+    /** Runs one command as {@code user} on the sandbox VM with Cochall's control key, to the pinned host key. */
+    static Result exec(SshConnector connector, String host, int port, String user, String hostKey, String command) {
         if (hostKey.isEmpty()) {
             throw new SshFailure(SshFailure.Kind.UNREACHABLE,
                     "The sandbox VM's host key is not configured (SHELLOGUE_DEMO_CONTROL_HOST_KEY). Run: demo-vm/vm.sh host-key");

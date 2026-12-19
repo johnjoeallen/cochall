@@ -21,12 +21,15 @@ class DemoAdminController {
     private final SshConnector connector;
     private final AppUserRepository users;
     private final String target;
+    private final org.springframework.beans.factory.ObjectProvider<SharedMachineService> shared;
 
     DemoAdminController(DemoSandboxService demo, SshConnector connector, AppUserRepository users,
+                        org.springframework.beans.factory.ObjectProvider<SharedMachineService> shared,
                         @org.springframework.beans.factory.annotation.Value("${shellogue.demo.control-user}") String user,
                         @org.springframework.beans.factory.annotation.Value("${shellogue.demo.sandbox-host}") String host,
                         @org.springframework.beans.factory.annotation.Value("${shellogue.demo.control-port}") int port) {
         this.target = user + "@" + host + ":" + port;
+        this.shared = shared;
         this.demo = demo;
         this.connector = connector;
         this.users = users;
@@ -48,7 +51,19 @@ class DemoAdminController {
         return render(m, error);
     }
 
+    /** After the VM has been rebuilt: makes every shared-machine account again, with the same uid, so each person's files are theirs again. */
+    @PostMapping("/admin/demo/shared/restore")
+    String restoreShared(Model m) {
+        SharedMachineService machine = shared.getIfAvailable();
+        if (machine == null) return render(m, "The shared demo machine is not switched on.");
+        var failed = machine.restoreAll();
+        return render(m, failed.isEmpty() ? null : "Some accounts could not be made: " + String.join("; ", failed));
+    }
+
     private String render(Model m, String error) {
+        SharedMachineService machine = shared.getIfAvailable();
+        m.addAttribute("sharedMachine", machine != null);
+        m.addAttribute("sharedAccounts", machine == null ? java.util.List.of() : machine.accounts());
         m.addAttribute("controlKey", connector.controlPublicKey());
         m.addAttribute("images", demo.images());
         m.addAttribute("sandboxes", demo.overview());

@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# cochall-accounts: creates and removes the accounts of a shared demo machine.
+#
+# This runs as root, so it is the one piece of the shared-machine design that must be right. It is reached only through
+# a forced command: Cochall's control key (for the `cochall-admin` account) is pinned to a sudo call of this script, and
+# sudo resets the environment except SSH_ORIGINAL_COMMAND, which is where the request arrives. It is never evaluated.
+# Every argument is matched against a strict pattern before anything changes, and the script will only ever touch an
+# account that it made itself: a member of the managed group, inside the managed uid range.
+#
+#   create <username> <uid> <base64 of an ssh-ed25519 public key>
+#       prints: state=created|updated, uid=<n>
+#       Idempotent. It is also how accounts come back after the machine is rebuilt: the home directories live on a
+#       separate disk and keep their numeric owner, so Cochall replays `create` with the same name and uid and the files
+#       are the person's again.
+#   delete <username>
+#       ends the account's processes, removes the account, its key and its limits, and WIPES its home directory.
+#   list
+#       prints one `<username> <uid>` line per managed account.
+set -euo pipefail
+
+CONF="${COCHALL_ACCOUNTS_CONF:-/etc/cochall-accounts.conf}"
+LOCK="${COCHALL_ACCOUNTS_LOCK:-/run/cochall-accounts.lock}"
+
+# Where things live. Tests point these (and the commands below) at stand-ins; in production the environment is the one
+# sudo gives, so none of it can be set by the caller.
+HOME_ROOT="${COCHALL_HOME_ROOT:-/srv/homes}"
+AUTHKEYS_DIR="${COCHALL_AUTHKEYS_DIR:-/etc/ssh/authorized}"
+SYSTEMD_DIR="${COCHALL_SYSTEMD_DIR:-/etc/systemd/system}"
+GETENT="${COCHALL_GETENT:-getent}"
+USERADD="${COCHALL_USERADD:-useradd}"
+USERDEL="${COCHALL_USERDEL:-userdel}"
+PKILL="${COCHALL_PKILL:-pkill}"
+SYSTEMCTL="${COCHALL_SYSTEMCTL:-systemctl}"
+CHOWN="${COCHALL_CHOWN:-chown}"
+SETQUOTA="${COCHALL_SETQUOTA:-setquota}"
+STAT="${COCHALL_STAT:-stat}"
+
+# Defaults, overridable in the root-owned config file.
+GROUP=cochall-demo
+UID_MIN=20000
+UID_MAX=29999
+MEMORY_MAX=1G
+TASKS_MAX=256
+CPU_QUOTA=100%
+QUOTA_BLOCKS_MB=0          # per-user disk quota on the home disk; 0 leaves it to the size of the disk
+EXTRA_RESERVED=""
+if [ -f "$CONF" ]; then
+    while IFS='=' read -r k v; do
+        case "$k" in
+            ''|'#'*) ;;
+            GROUP|UID_MIN|UID_MAX|MEMORY_MAX|TASKS_MAX|CPU_QUOTA|QUOTA_BLOCKS_MB|EXTRA_RESERVED) printf -v "$k" '%s' "$v" ;;
+        esac
+    done < "$CONF"
+fi
+
+fail() { echo "error: $*" >&2; exit "${2:-2}"; }
+
+INT_RE='^[0-9]{1,6}$'
+NAME_RE='^[a-z][a-z0-9_-]{2,30}$'
+PUBKEY_RE='^ssh-ed25519 [A-Za-z0-9+/=]{1,200}( [A-Za-z0-9@._:-]{1,64})?$'
+
+for v in UID_MIN UID_MAX TASKS_MAX QUOTA_BLOCKS_MB; do
+    [[ "${!v}" =~ $INT_RE ]] || fail "bad configuration: $v"
+done
+[[ "$GROUP" =~ ^[a-z][a-z0-9_-]{1,30}$ ]] || fail "bad configuration: GROUP"
+[[ "$MEMORY_MAX" =~ ^[0-9]{1,5}[MG]$ ]] || fail "bad configuration: MEMORY_MAX"
+[[ "$CPU_QUOTA" =~ ^[0-9]{1,4}%$ ]] || fail "bad configuration: CPU_QUOTA"
+[[ "$EXTRA_RESERVED" =~ ^[-a-z0-9_\ ]*$ ]] || fail "bad configuration: EXTRA_RESERVED"
+[ "$UID_MIN" -ge 1000 ] || fail "bad configuration: UID_MIN must be at least 1000"
+[ "$UID_MIN" -le "$UID_MAX" ] || fail "bad configuration: UID_MIN is above UID_MAX"
+
+# Names that must never be handed out, whatever the pattern allows.
+RESERVED=" root daemon bin sys sync games man lp mail news uucp proxy www-data backup list irc nobody sshd sandbox cochall-admin admin administrator demo user guest operator ${EXTRA_RESERVED} "
+
+# SSH_ORIGINAL_COMMAND is split on whitespace into words and never evaluated.
+read -r -a ARGS <<< "${SSH_ORIGINAL_COMMAND:-${*:-}}"
+CMD="${ARGS[0]:-}"
+
+passwd_field() { # <name or uid> <field number>; empty when there is no such account
+    "$GETENT" passwd "$1" 2>/dev/null | cut -d: -f"$2" || true
+}
+
+is_managed() { # a member of the managed group, inside the managed uid range
+    local name="$1" uid members
+    uid="$(passwd_field "$name" 3)"
+    [[ "$uid" =~ $INT_RE ]] || return 1
+    [ "$uid" -ge "$UID_MIN" ] && [ "$uid" -le "$UID_MAX" ] || return 1
+    members="$("$GETENT" group "$GROUP" 2>/dev/null | cut -d: -f4 || true)"
+    case ",$members," in *",$name,"*) return 0 ;; *) return 1 ;; esac
+}
+
+write_key() { # <name> <public key>: root-owned, outside the home directory, so the person cannot edit it
+    local name="$1" pub="$2" tmp
+    mkdir -p "$AUTHKEYS_DIR"
+    tmp="$(mktemp "$AUTHKEYS_DIR/.new.XXXXXX")"
+    printf '%s\n' "$pub" > "$tmp"
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$AUTHKEYS_DIR/$name"
+}
+
+limits_dir() { echo "$SYSTEMD_DIR/user-$1.slice.d"; }
+
+write_limits() { # <uid>: a systemd slice limit, so one person cannot starve the others
+    local dir
+    dir="$(limits_dir "$1")"
+    mkdir -p "$dir"
+    printf '[Slice]\nMemoryMax=%s\nMemorySwapMax=0\nTasksMax=%s\nCPUQuota=%s\n' "$MEMORY_MAX" "$TASKS_MAX" "$CPU_QUOTA" > "$dir/50-cochall.conf"
+    "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
+}
+
+cmd_create() {
+    [ "${#ARGS[@]}" -eq 4 ] || fail "usage: create <username> <uid> <base64 public key>"
+    local name="${ARGS[1]}" uid="${ARGS[2]}" b64="${ARGS[3]}" pub home existing_uid holder owner state
+    [[ "$name" =~ $NAME_RE ]] || fail "bad username: use 3 to 31 characters, lower case letters, digits, - and _, starting with a letter"
+    case "$RESERVED" in *" $name "*) fail "that username is reserved" ;; esac
+    [[ "$uid" =~ $INT_RE ]] || fail "bad uid"
+    [ "$uid" -ge "$UID_MIN" ] && [ "$uid" -le "$UID_MAX" ] || fail "uid outside the managed range $UID_MIN-$UID_MAX"
+    [[ "$b64" =~ ^[A-Za-z0-9+/=]{1,400}$ ]] || fail "bad key encoding"
+    pub="$(printf '%s' "$b64" | base64 -d 2>/dev/null | tr -d '\r\n')" || fail "bad key encoding"
+    [[ "$pub" =~ $PUBKEY_RE ]] || fail "the key must be a plain ssh-ed25519 public key"
+    home="$HOME_ROOT/$name"
+
+    exec 9>"$LOCK"
+    flock 9
+
+    existing_uid="$(passwd_field "$name" 3)"
+    holder="$(passwd_field "$uid" 1)"
+    if [ -n "$existing_uid" ]; then
+        # Never adopt an account this script did not make, and never move one to another uid.
+        is_managed "$name" || fail "an account called $name already exists and is not a demo account" 3
+        [ "$existing_uid" = "$uid" ] || fail "$name already exists with uid $existing_uid" 3
+        state=updated
+    else
+        [ -z "$holder" ] || fail "uid $uid already belongs to $holder" 3
+        if [ -e "$home" ]; then
+            # A home directory kept from before a rebuild is the person's own only if it is owned by this uid.
+            owner="$("$STAT" -c %u "$home" 2>/dev/null || echo "")"
+            [ "$owner" = "$uid" ] || fail "the home directory $home belongs to uid ${owner:-unknown}, not $uid" 3
+            "$USERADD" --uid "$uid" --user-group --groups "$GROUP" --home-dir "$home" --no-create-home --shell /bin/bash "$name"
+        else
+            "$USERADD" --uid "$uid" --user-group --groups "$GROUP" --home-dir "$home" --create-home --key HOME_MODE=0700 --shell /bin/bash "$name"
+        fi
+        state=created
+    fi
+    # Only the top directory: what is inside keeps the owner it already has, which is the same numeric uid.
+    "$CHOWN" "$uid:$uid" "$home" 2>/dev/null || true
+    # Nobody else can read a home directory, and nobody can list the home root to find out who has one: it can be walked
+    # through (to reach your own) but not read.
+    chmod 0700 "$home"
+    chmod 0711 "$HOME_ROOT"
+    write_key "$name" "$pub"
+    write_limits "$uid"
+    if [ "$QUOTA_BLOCKS_MB" -gt 0 ]; then
+        "$SETQUOTA" -u "$name" "$((QUOTA_BLOCKS_MB * 1024))" "$((QUOTA_BLOCKS_MB * 1024))" 0 0 -a >/dev/null 2>&1 || true
+    fi
+    echo "state=$state"
+    echo "uid=$uid"
+}
+
+cmd_delete() {
+    [ "${#ARGS[@]}" -eq 2 ] || fail "usage: delete <username>"
+    local name="${ARGS[1]}" uid
+    [[ "$name" =~ $NAME_RE ]] || fail "bad username"
+
+    exec 9>"$LOCK"
+    flock 9
+
+    is_managed "$name" || fail "$name is not a demo account" 3
+    uid="$(passwd_field "$name" 3)"
+    "$PKILL" -KILL -u "$name" >/dev/null 2>&1 || true
+    "$USERDEL" "$name" >/dev/null 2>&1 || fail "could not remove the account $name" 4
+    rm -f -- "$AUTHKEYS_DIR/$name"
+    rm -rf -- "$(limits_dir "$uid")"
+    "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
+    # The name has been checked against NAME_RE, so this cannot climb out of the home root or be empty.
+    rm -rf -- "${HOME_ROOT:?}/$name"
+    echo "ok"
+}
+
+cmd_list() {
+    [ "${#ARGS[@]}" -eq 1 ] || fail "usage: list"
+    local members m
+    members="$("$GETENT" group "$GROUP" 2>/dev/null | cut -d: -f4 || true)"
+    IFS=',' read -r -a names <<< "$members"
+    for m in "${names[@]}"; do
+        [ -n "$m" ] && is_managed "$m" && echo "$m $(passwd_field "$m" 3)"
+    done
+    return 0
+}
+
+case "$CMD" in
+    create) cmd_create ;;
+    delete) cmd_delete ;;
+    list)   cmd_list ;;
+    *)      fail "unknown command" ;;
+esac

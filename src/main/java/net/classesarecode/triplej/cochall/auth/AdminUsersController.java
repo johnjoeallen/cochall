@@ -14,10 +14,13 @@ public class AdminUsersController {
     private final AccountService accounts;
     private final AuditService audit;
     private final org.springframework.beans.factory.ObjectProvider<DemoSignupService> demos;
+    private final org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared;
     private final LoginLinkService links;
 
     public AdminUsersController(AppUserRepository users, AccountService accounts, AuditService audit,
-                                org.springframework.beans.factory.ObjectProvider<DemoSignupService> demos, LoginLinkService links) {
+                                org.springframework.beans.factory.ObjectProvider<DemoSignupService> demos, LoginLinkService links,
+                                org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared) {
+        this.shared = shared;
         this.users = users;
         this.accounts = accounts;
         this.audit = audit;
@@ -28,13 +31,19 @@ public class AdminUsersController {
     /** A link to send to anyone: whoever opens it gets a demo of their own, and can return to it with the same link until it ends. */
     @PostMapping("/admin/users/demo-links")
     String createDemoLink(Model m, java.security.Principal p, jakarta.servlet.http.HttpServletRequest req,
-                          @RequestParam(defaultValue = "") String note, @RequestParam(defaultValue = "7") int days) {
+                          @RequestParam(defaultValue = "") String note, @RequestParam(defaultValue = "7") int days,
+                          @RequestParam(defaultValue = "") String username) {
         DemoSignupService demo = demos.getIfAvailable();
         if (demo == null) {
             m.addAttribute("error", "Demos are not switched on for this server.");
             return page(m, req);
         }
-        demo.createInvite(p.getName(), note, days, links.baseUrl(req), ClientIp.of(req));
+        try {
+            demo.createInvite(p.getName(), note, days, links.baseUrl(req), ClientIp.of(req), username);
+        } catch (IllegalArgumentException e) {
+            m.addAttribute("error", e.getMessage());
+            return page(m, req);
+        }
         return "redirect:/admin/users"; // the new link is the first row of the list, with a Copy button
     }
 
@@ -71,6 +80,7 @@ public class AdminUsersController {
         m.addAttribute("admins", users.countByAdminTrueAndEnabledTrue());
         DemoSignupService demo = demos.getIfAvailable();
         m.addAttribute("demoLinks", demo != null);
+        m.addAttribute("sharedMachine", shared.getIfAvailable() != null);
         m.addAttribute("invites", demo == null ? java.util.List.of() : demo.invites());
         return "users";
     }
