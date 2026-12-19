@@ -181,7 +181,7 @@ function renderMeasureChart(ds, ui) {
     const rows = [...ds.rows].sort((a, b) => b[state.by] - a[state.by]).slice(0, 12);
     const cols = names.map((n) => ds.columns.find((c) => c.name === n));
     const max = names.map((n) => Math.max(...rows.map((r) => r[n]), 1));
-    box.append(h('div', { class: 'measure-chips' }, h('span', { class: 'k', text: 'Top 12 by' }), names.map((n) => h('button', {
+    box.append(h('div', { class: 'measure-chips' }, h('span', { class: 'k', text: `Top ${rows.length} of ${ds.rows.length} by` }), names.map((n) => h('button', {
       class: 'chip' + (n === state.by ? ' on' : ''), type: 'button', text: n, 'aria-pressed': String(n === state.by),
       onclick: () => { state.by = n; draw(); },
     }))));
