@@ -12,6 +12,9 @@ public final class Redactor {
 
     static final String MARK = "[redacted]";
 
+    /** Whether something was taken out of this text: a command kept like that is not what the person typed, so it is not run again. */
+    public static boolean hasRedaction(String text) { return text != null && text.contains(MARK); }
+
     private record Rule(Pattern pattern, String replacement) { }
 
     private static final List<Rule> RULES = List.of(

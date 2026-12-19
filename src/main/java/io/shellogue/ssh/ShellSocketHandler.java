@@ -163,17 +163,29 @@ public class ShellSocketHandler extends TextWebSocketHandler {
                         });
                     }
                     case "live-start" -> {
-                        Ran r = ran.get(user + "|" + conv + "|" + id);
+                        String key = user + "|" + conv + "|" + id;
+                        Ran r = ran.get(key);
+                        boolean fromHistory = false;
+                        // After a reload the page shows the chat's kept history. The command is read from what was kept for this
+                        // conversation (which the session lookup above already showed is the user's), never taken from the message.
+                        if (r == null && m.hasNonNull("entry")) {
+                            var kept = transcript.commandEntry(UUID.fromString(conv), m.path("entry").asLong());
+                            if (kept != null && kept.command() != null && !kept.command().isBlank()) {
+                                if (io.shellogue.ai.Redactor.hasRedaction(kept.command())) throw new IllegalArgumentException("Part of that command was hidden when it was kept, so it cannot be repeated. Run it again.");
+                                r = new Ran(user, kept.command(), kept.cwd());
+                                ran.put(key, r);
+                                fromHistory = true;
+                            }
+                        }
                         if (r == null) throw new IllegalArgumentException("That command can no longer be made live. Run it again.");
                         policy.check(r.cmd());
-                        String key = user + "|" + conv + "|" + id;
                         if (!live.containsKey(key) && live.values().stream().filter(l -> l.user.equals(user)).count() >= LIVE_MAX_PER_USER) {
                             throw new IllegalArgumentException("Too many live panels. Stop one first.");
                         }
                         String target = s.account() + "@" + s.host().name();
                         Live l = new Live(key, user, conv, id, r, target, ip, raw.getId());
                         if (live.putIfAbsent(key, l) == null) {
-                            audit.record(user, "command.live.start", target, r.cmd() + " (every " + LIVE_INTERVAL_MS / 1000 + "s, for up to " + LIVE_TTL_MS / 60_000 + " min unless pinned)", ip);
+                            audit.record(user, "command.live.start", target, r.cmd() + " (every " + LIVE_INTERVAL_MS / 1000 + "s, for up to " + LIVE_TTL_MS / 60_000 + " min unless pinned" + (fromHistory ? "; the command was read from this chat's kept history" : "") + ")", ip);
                         }
                         send(out, java.util.Map.of("t", "live-started", "conv", conv, "id", id, "interval", LIVE_INTERVAL_MS, "ttl", LIVE_TTL_MS));
                     }

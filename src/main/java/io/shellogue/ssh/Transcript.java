@@ -79,6 +79,16 @@ public class Transcript {
                 conversation);
     }
 
+    /** One kept command of a chat, or null: what a live panel on a replayed output repeats. */
+    public Entry commandEntry(UUID conversation, long id) {
+        if (!enabled()) return null;
+        return jdbc.query("select id, kind, command, output, truncated, exit_code, cwd, duration_ms, question, answer, commands, created_at from chat_entry where conversation_id = ? and id = ? and kind = 'command'",
+                (rs, n) -> new Entry(rs.getLong("id"), rs.getString("kind"), rs.getString("command"), rs.getString("output"), rs.getBoolean("truncated"),
+                        (Integer) rs.getObject("exit_code"), rs.getString("cwd"), (Long) rs.getObject("duration_ms"), rs.getString("question"),
+                        rs.getString("answer"), rs.getString("commands"), rs.getTimestamp("created_at").getTime()),
+                conversation, id).stream().findFirst().orElse(null);
+    }
+
     public void clear(UUID conversation) {
         jdbc.update("delete from chat_entry where conversation_id = ?", conversation);
     }

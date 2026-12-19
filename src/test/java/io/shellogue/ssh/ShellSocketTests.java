@@ -83,6 +83,7 @@ class ShellSocketTests {
     @Autowired ConversationRepository conversations;
     @Autowired AccountService accounts;
     @Autowired io.shellogue.auth.AuditService audit;
+    @Autowired Transcript transcript;
     @Autowired TerminalPrograms terminalPrograms;
     @Autowired ShellSessions sessions;
     @Autowired ShellSocketHandler shellHandler;
@@ -214,6 +215,39 @@ class ShellSocketTests {
         assertThat(next(in, "error").path("kind").asString()).isEqualTo("NO_ACCESS");
         ws.sendClose(WebSocket.NORMAL_CLOSURE, "done");
     }
+    @Test
+    void afterAReloadALivePanelRepeatsACommandReadFromTheKeptHistoryNeverOneTheMessageNames() throws Exception {
+        Fixture f = fixture("hester", "hist-host");
+        BlockingQueue<JsonNode> in = new LinkedBlockingQueue<>();
+        WebSocket ws = open(f.cookie(), "http://localhost:" + port, in);
+        String conv = f.conv().id().toString();
+        send(ws, java.util.Map.of("t", "attach", "conv", conv));
+        next(in, "attached");
+        // What an earlier page left behind: the chat's kept history, which the server did not run in this socket's life.
+        transcript.recordCommand(f.conv().id(), "echo kept", "kept\n", 0, "/tmp", 5);
+        transcript.recordCommand(f.conv().id(), "echo password=hunter2hunter2", "x\n", 0, "/tmp", 5);
+        var kept = transcript.entries(f.conv().id());
+        long good = kept.get(0).id(), hidden = kept.get(1).id();
+
+        send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "7", "entry", 987654321L));
+        assertThat(next(in, "error").path("message").asString()).as("no such entry").contains("no longer be made live");
+        send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "7", "entry", hidden));
+        assertThat(next(in, "error").path("message").asString()).as("a command with something taken out is not repeated").contains("hidden");
+        send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "7"));
+        assertThat(next(in, "error").path("message").asString()).as("no entry named: nothing to repeat").contains("no longer be made live");
+
+        send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "7", "entry", good));
+        next(in, "live-started");
+        send(ws, java.util.Map.of("t", "refresh", "conv", conv, "id", "7"));
+        JsonNode r = next(in, "refreshed");
+        assertThat(r.path("data").asString()).isEqualTo("kept\n");
+        send(ws, java.util.Map.of("t", "live-stop", "conv", conv, "id", "7"));
+        next(in, "live-ended");
+        assertThat(audit.recent(200, null).stream().filter(e -> e.actor().equals("hester") && e.action().equals("command.live.start")).toList())
+                .hasSize(1).allSatisfy(e -> assertThat(e.detail()).contains("echo kept").contains("kept history"));
+        ws.sendClose(WebSocket.NORMAL_CLOSURE, "done");
+    }
+
     @Test
     void aLivePanelRepeatsOnlyACommandThatRanAndIsAuditedOnceAtItsStartAndStop() throws Exception {
         Fixture f = fixture("livia", "live-host");

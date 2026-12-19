@@ -543,7 +543,7 @@ function historyRow(current, e) {
 /** A finished copy of an earlier output, appended to the conversation. */
 function bringBack(conv, out) {
   addBlock(conv, { type: 'out', cmd: out.cmd, host: out.host, raw: out.raw, exit: out.exit, started: out.started, durationMs: out.durationMs,
-    running: false, dataset: out.dataset, view: 'raw', replay: true });
+    running: false, dataset: out.dataset, view: 'raw', replay: true, entryId: out.entryId ?? null });
 }
 
 // ---------- retrospective visualisation ----------
@@ -885,15 +885,15 @@ function liveButton(b) {
   const can = canGoLive(b);
   const label = b.liveOn ? 'Stop live updates'
     : can ? 'Make this panel live: run the command again every 5 seconds'
-    : 'Not live: this output is from before the page was loaded, and the server only repeats commands it ran for this page. Run the command again to make it live.';
+    : 'Not live: the command for this output was not kept, so the server cannot repeat it. Run the command again to make it live.';
   return iconButton(label, ['M20 12a8 8 0 1 1-2.6-5.9', 'M20 4v5h-5'], {
     className: 'live-btn' + (b.liveOn ? ' running' : ''), on: !!b.liveOn, pressed: !!b.liveOn, disabled: !can && !b.liveOn,
     onclick: () => (b.liveOn || b.livePending ? stopLive(b) : startLive(b)),
   });
 }
 
-/** Whether a panel can be made live right now: it ran on a real shell in this page, not replayed from history. */
-const canGoLive = (b) => !!b.live && !b.running && !b.replay && b.exit !== null && b.exit !== undefined;
+/** Whether a panel can be made live right now: it ran on a real shell, in this page or (replayed) from the chat's kept history, which the server reads the command from. */
+const canGoLive = (b) => fromRealShell(b) && !b.running && (!b.replay || b.entryId != null) && b.exit !== null && b.exit !== undefined;
 /** Whether the panel came from a real shell at all (a replayed one did too): the live button is shown, and off when it cannot be used. */
 const fromRealShell = (b) => !!b.live || !!ownerOf(b)?.live;
 const ownerOf = (b) => state.conversations.find((c) => c.blocks.includes(b));
@@ -902,7 +902,7 @@ function startLive(b) {
   const conv = ownerOf(b);
   if (!conv || b.liveOn || b.livePending) return;
   b.livePending = true;
-  sendMessage({ t: 'live-start', conv: conv.serverId, id: String(b.id) }).catch(() => { b.livePending = false; note(conv, 'Not connected', 'Could not reach the Shellogue server.', 'error'); });
+  sendMessage({ t: 'live-start', conv: conv.serverId, id: String(b.id), ...(b.replay && b.entryId != null ? { entry: b.entryId } : {}) }).catch(() => { b.livePending = false; note(conv, 'Not connected', 'Could not reach the Shellogue server.', 'error'); });
 }
 
 /** Stop a panel's live updates (the panel is closed, or the button was pressed). The server is told; it does not matter if it cannot be. */
@@ -1933,7 +1933,7 @@ async function restoreTranscript(c, attached) {
     } else {
       addBlock(c, { type: 'cmd', text: e.cmd });
       addBlock(c, { type: 'out', cmd: e.cmd, host: c.host, raw: e.raw, exit: e.exit, started: new Date(e.at), durationMs: e.ms ?? 0, running: false,
-        dataset: e.dataset || null, view: 'raw', replay: true, truncated: !!e.truncated });
+        dataset: e.dataset || null, view: 'raw', replay: true, truncated: !!e.truncated, entryId: e.id ?? null });
     }
   }
   const commands = t.entries.filter((e) => e.kind === 'command').length;

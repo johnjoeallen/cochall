@@ -162,6 +162,7 @@ public class ShellApiController {
         var out = new java.util.ArrayList<Map<String, Object>>();
         for (Transcript.Entry e : transcript.entries(c.id())) {
             var m = new java.util.LinkedHashMap<String, Object>();
+            m.put("id", e.id());
             m.put("kind", e.kind());
             m.put("at", e.at());
             if ("command".equals(e.kind())) {
