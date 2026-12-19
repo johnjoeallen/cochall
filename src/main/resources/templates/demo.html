@@ -22,13 +22,17 @@
     <div class="alert error" th:if="${problem != null}">
       Cannot use the sandbox VM at <code th:text="${target}">sandbox@127.0.0.1:2200</code>: <span th:text="${problem}">reason</span><br>
       Visitors are told machines are not available. Check that the VM is running and reachable from this server,
-      that <code>SHELLOGUE_DEMO_HOST</code>, <code>SHELLOGUE_DEMO_CONTROL_PORT</code> and <code>SHELLOGUE_DEMO_CONTROL_HOST_KEY</code>
+      that <code>COCHALL_DEMO_HOST</code>, <code>COCHALL_DEMO_CONTROL_PORT</code> and <code>COCHALL_DEMO_CONTROL_HOST_KEY</code>
       are set, and that the control key below is installed.
     </div>
 
     <h2>Control key</h2>
     <p>Cochall reaches the sandbox VM with this key, and the VM lets it run exactly one command (<code>shellogue-sandbox</code>), nothing else. Install it with:</p>
     <pre><code th:text="${'demo-vm/vm.sh authorize-control ''' + controlKey + ''''}">demo-vm/vm.sh authorize-control 'ssh-ed25519 AAAA…'</code></pre>
+    <th:block th:if="${sharedMachine}">
+      <p>The shared demo machine uses the same key, for an account that can run only the account helper (<code>cochall-accounts</code>). Install it there too:</p>
+      <pre><code th:text="${'demo-vm/vm.sh authorize-accounts ''' + controlKey + ''''}">demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA…'</code></pre>
+    </th:block>
 
     <h2>Images</h2>
     <ul><li th:each="i : ${images}"><code th:text="${i.key()}">debian13</code> · <span th:text="${i.label()}">Debian 13</span></li></ul>

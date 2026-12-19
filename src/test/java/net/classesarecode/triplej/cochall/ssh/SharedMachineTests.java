@@ -251,6 +251,13 @@ class SharedMachineTests {
     }
 
     @Test
+    void theDemoLinkFormAsksForTheUsername() throws Exception {
+        mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Username on the shared demo machine")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"username\"")));
+    }
+
+    @Test
     void anInviteWithAUsernameGivesThatPersonTheAccountForAsLongAsTheLinkIsGood() throws Exception {
         String who = name();
         mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf())
@@ -282,6 +289,12 @@ class SharedMachineTests {
         assertThat(page).doesNotContain("shared machine account");
         mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("days", "5").param("username", "Bad Name"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("lower case letters")));
+    }
+
+    @Test
+    void theDemoPageUsesTheNewNamesAndExplainsBothKeys() throws Exception {
+        String page = mvc.perform(get("/admin/demo").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(page).doesNotContain("SHELLOGUE_").contains("COCHALL_DEMO_HOST", "vm.sh authorize-control", "vm.sh authorize-accounts", "Restore all accounts");
     }
 
     @Test
