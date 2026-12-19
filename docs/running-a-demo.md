@@ -34,7 +34,7 @@ demo-vm/vm.sh load-images    # builds shellogue-demo:debian13, :ubuntu24 and :ro
 demo-vm/vm.sh update         # after changing demo-vm/shellogue-sandbox: installs this checkout's wrapper in the running VM
 ```
 
-Everything lives in `~/.local/share/shellogue-demo-vm` (override with `SHELLOGUE_VM_DIR`). `vm.sh status`, `stop`, `ssh`
+Everything lives in `~/.local/share/shellogue-demo-vm` (override with `COCHALL_VM_DIR`). `vm.sh status`, `stop`, `ssh`
 and `destroy` do what they say.
 
 **Changing the wrapper without a rebuild.** The wrapper (`/usr/local/bin/shellogue-sandbox`) is owned by root, and the
@@ -144,8 +144,8 @@ machine's LAN address and let only that Cochall in:
    ```
    demo-vm/vm.sh stop
    demo-vm/vm.sh destroy
-   SHELLOGUE_VM_CLIENT_NET=10.0.0.0/24 demo-vm/vm.sh build
-   SHELLOGUE_VM_BIND=10.0.0.160 demo-vm/vm.sh start     # tornado's address
+   COCHALL_VM_CLIENT_NET=10.0.0.0/24 demo-vm/vm.sh build
+   COCHALL_VM_BIND=10.0.0.160 demo-vm/vm.sh start     # tornado's address
    demo-vm/vm.sh load-images
    demo-vm/vm.sh host-key                                # copy it into .env as SHELLOGUE_DEMO_CONTROL_HOST_KEY (it only changes the first time a VM built before the stable key was rebuilt)
    demo-vm/vm.sh status                                  # shows "also listening on 10.0.0.160:2200"
@@ -200,5 +200,5 @@ put it on a network with anything else you care about. The VM holds nothing of v
   argument refused with nothing started, the cap and the reaper.
 - `DemoSandboxTests` covers the approval bypass and the rules around it against a scripted VM.
 - `DemoSignupTests` covers the emailed-link flow, the limits, expiry and the sweeper.
-- `DemoVmIntegrationTests` (opt-in, `SHELLOGUE_DEMO_VM=1`, VM running with images loaded) provisions a real Debian
+- `DemoVmIntegrationTests` (opt-in, `COCHALL_DEMO_VM=1`, VM running with images loaded) provisions a real Debian
   sandbox, connects with the generated key, runs `cat /etc/os-release` and destroys it.

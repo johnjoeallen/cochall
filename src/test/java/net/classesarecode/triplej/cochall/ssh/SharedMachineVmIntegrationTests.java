@@ -24,12 +24,12 @@ import net.classesarecode.triplej.cochall.auth.AppUser;
 
 /**
  * Opt-in: the shared demo machine against a real VM, over real SSH with Cochall's own control key and the pinned host key.
- * Needs the VM running (demo-vm/vm.sh start); run with SHELLOGUE_SHARED_VM=1. The vm.sh settings in the environment
- * (SHELLOGUE_VM_DIR, SHELLOGUE_VM_SSH_PORT) say which VM, so a second test VM beside a real one is safe. It authorises
+ * Needs the VM running (demo-vm/vm.sh start); run with COCHALL_SHARED_VM=1. The vm.sh settings in the environment
+ * (COCHALL_VM_DIR, COCHALL_VM_SSH_PORT) say which VM, so a second test VM beside a real one is safe. It authorises
  * Cochall's control key for the account helper itself, through the operator key, and removes the accounts it makes.
  */
 @SpringBootTest
-@EnabledIfEnvironmentVariable(named = "SHELLOGUE_SHARED_VM", matches = "1")
+@EnabledIfEnvironmentVariable(named = "COCHALL_SHARED_VM", matches = "1")
 class SharedMachineVmIntegrationTests {
 
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
@@ -62,7 +62,7 @@ class SharedMachineVmIntegrationTests {
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
-        String port = System.getenv().getOrDefault("SHELLOGUE_VM_SSH_PORT", "2200");
+        String port = System.getenv().getOrDefault("COCHALL_VM_SSH_PORT", "2200");
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);

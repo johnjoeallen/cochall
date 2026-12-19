@@ -162,7 +162,7 @@ write_files:
       }
   # A client on another machine (Cochall on spitfire) reaches the VM through a forward bound to the LAN address. QEMU then
   # shows the guest the client's real address, and the guest needs a route back to it or it drops the handshake. Loopback
-  # forwards arrive from 10.0.2.2 and need nothing. Only the one network named at build time (SHELLOGUE_VM_CLIENT_NET) gets
+  # forwards arrive from 10.0.2.2 and need nothing. Only the one network named at build time (COCHALL_VM_CLIENT_NET) gets
   # a route, through the QEMU gateway; there is still no default route, and QEMU's restrict=yes drops anything outbound.
   - path: /etc/shellogue-return-route
     owner: root:root

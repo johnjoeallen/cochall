@@ -5,41 +5,41 @@
 #   demo-vm/vm.sh start                  boot it with NO network access for the guest (QEMU "restrict=yes")
 #   demo-vm/vm.sh load-images            build the demo images here and copy them into the VM
 #   demo-vm/vm.sh update                 install this checkout's demo-vm/shellogue-sandbox and cochall-accounts in the running VM (no rebuild)
-#   demo-vm/vm.sh host-key               print the VM's SSH host key (set it as SHELLOGUE_DEMO_CONTROL_HOST_KEY)
+#   demo-vm/vm.sh host-key               print the VM's SSH host key (set it as COCHALL_DEMO_CONTROL_HOST_KEY)
 #   demo-vm/vm.sh authorize-control KEY  allow Cochall's control key to run ONLY shellogue-sandbox
 #   demo-vm/vm.sh authorize-accounts KEY  allow Cochall's key to run ONLY cochall-accounts (the shared machine's accounts)
 #   demo-vm/vm.sh status | stop | ssh [args] | destroy
 #
-# The people's home directories are on a second disk, $STATE/home.qcow2 (SHELLOGUE_VM_HOME_DISK, default 20G). It is made
+# The people's home directories are on a second disk, $STATE/home.qcow2 (COCHALL_VM_HOME_DISK, default 20G). It is made
 # once and `destroy` keeps it, so a rebuilt VM gets the same files back. Delete it yourself to wipe everyone's homes.
 #
 # The VM's SSH host key is made once, on this machine ($STATE/host_ed25519), and put into every VM built here: destroying
-# and rebuilding the VM does not change it, so SHELLOGUE_DEMO_CONTROL_HOST_KEY stays valid.
+# and rebuilding the VM does not change it, so COCHALL_DEMO_CONTROL_HOST_KEY stays valid.
 #
 # The guest reaches nothing: user-mode networking with restrict=yes drops every outbound connection. The host reaches
 # the guest on 127.0.0.1 (SSH on 2200, sandboxes on 22000-22039), which is where a Cochall on this machine connects.
 # To let a Cochall on ANOTHER machine use it, also listen on this machine's LAN address:
-#   SHELLOGUE_VM_BIND=10.0.0.160 demo-vm/vm.sh start
+#   COCHALL_VM_BIND=10.0.0.160 demo-vm/vm.sh start
 # which also needs the VM built with a route back to that network (once, when you build it):
-#   SHELLOGUE_VM_CLIENT_NET=10.0.0.0/24 demo-vm/vm.sh build
-# and allow only that Cochall to reach those ports (see docs/running-a-demo.md); the guest itself still reaches nothing. Cochall's egress policy blocks loopback by default, so run it with SHELLOGUE_ALLOW_LOOPBACK=true.
+#   COCHALL_VM_CLIENT_NET=10.0.0.0/24 demo-vm/vm.sh build
+# and allow only that Cochall to reach those ports (see docs/running-a-demo.md); the guest itself still reaches nothing. Cochall's egress policy blocks loopback by default, so run it with COCHALL_ALLOW_LOOPBACK=true.
 # On a server, use a bridge instead (see docs/running-a-demo.md).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-STATE="${SHELLOGUE_VM_DIR:-$HOME/.local/share/shellogue-demo-vm}"
-IMAGE_URL="${SHELLOGUE_VM_IMAGE_URL:-https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2}"
-MEMORY="${SHELLOGUE_VM_MEMORY:-8G}"
-CPUS="${SHELLOGUE_VM_CPUS:-4}"
-DISK="${SHELLOGUE_VM_DISK:-24G}"
-HOME_DISK="${SHELLOGUE_VM_HOME_DISK:-20G}"
-SSH_PORT="${SHELLOGUE_VM_SSH_PORT:-2200}"
-PORT_MIN="${SHELLOGUE_VM_PORT_MIN:-22000}"   # the ports are only worth changing to run a second VM beside the first, for testing
-PORT_MAX="${SHELLOGUE_VM_PORT_MAX:-22039}"
-[[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$PORT_MIN" =~ ^[0-9]{1,5}$ && "$PORT_MAX" =~ ^[0-9]{1,5}$ && "$PORT_MIN" -le "$PORT_MAX" ]] || { echo "error: bad SHELLOGUE_VM_SSH_PORT or port range" >&2; exit 1; }
+STATE="${COCHALL_VM_DIR:-$HOME/.local/share/shellogue-demo-vm}"
+IMAGE_URL="${COCHALL_VM_IMAGE_URL:-https://cloud.debian.org/images/cloud/trixie/latest/debian-13-genericcloud-amd64.qcow2}"
+MEMORY="${COCHALL_VM_MEMORY:-8G}"
+CPUS="${COCHALL_VM_CPUS:-4}"
+DISK="${COCHALL_VM_DISK:-24G}"
+HOME_DISK="${COCHALL_VM_HOME_DISK:-20G}"
+SSH_PORT="${COCHALL_VM_SSH_PORT:-2200}"
+PORT_MIN="${COCHALL_VM_PORT_MIN:-22000}"   # the ports are only worth changing to run a second VM beside the first, for testing
+PORT_MAX="${COCHALL_VM_PORT_MAX:-22039}"
+[[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$PORT_MIN" =~ ^[0-9]{1,5}$ && "$PORT_MAX" =~ ^[0-9]{1,5}$ && "$PORT_MIN" -le "$PORT_MAX" ]] || { echo "error: bad COCHALL_VM_SSH_PORT or port range" >&2; exit 1; }
 GUEST_IP=10.0.2.15   # the fixed address QEMU's user-mode network gives the guest
-CLIENT_NET="${SHELLOGUE_VM_CLIENT_NET:-}"   # build time: the network a remote Cochall connects from, e.g. 10.0.0.0/24
-BIND="${SHELLOGUE_VM_BIND:-}"   # optional extra address (this machine's LAN address) the forwarded ports also listen on
+CLIENT_NET="${COCHALL_VM_CLIENT_NET:-}"   # build time: the network a remote Cochall connects from, e.g. 10.0.0.0/24
+BIND="${COCHALL_VM_BIND:-}"   # optional extra address (this machine's LAN address) the forwarded ports also listen on
 
 die() { echo "error: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null || die "$1 is not installed"; }
@@ -87,7 +87,7 @@ cmd_build() {
     qemu-img resize -q "$STATE/disk.qcow2" "$DISK"
 
     [[ -z "$CLIENT_NET" || "$CLIENT_NET" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}$ ]] \
-        || die "SHELLOGUE_VM_CLIENT_NET must look like 10.0.0.0/24"
+        || die "COCHALL_VM_CLIENT_NET must look like 10.0.0.0/24"
     local pub wrapper conf accounts
     pub="$(cat "$STATE/operator.pub")"
     wrapper="$(base64 -w0 "$HERE/shellogue-sandbox")"

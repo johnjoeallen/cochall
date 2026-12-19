@@ -13,9 +13,9 @@
 #   reap          removes sandboxes older than MAX_LIFETIME_SECONDS
 set -euo pipefail
 
-CONF="${SHELLOGUE_SANDBOX_CONF:-/etc/shellogue-sandbox.conf}"
+CONF="${COCHALL_SANDBOX_CONF:-/etc/shellogue-sandbox.conf}"
 PODMAN="${PODMAN:-podman}"
-LOCK="${SHELLOGUE_SANDBOX_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/shellogue-sandbox.lock}"
+LOCK="${COCHALL_SANDBOX_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/shellogue-sandbox.lock}"
 
 # Defaults, overridable in the root-owned config file.
 BIND=127.0.0.1
@@ -84,7 +84,7 @@ free_port() {
 }
 
 wait_for_sshd() {
-    [ -n "${SHELLOGUE_SANDBOX_NO_WAIT:-}" ] && return 0
+    [ -n "${COCHALL_SANDBOX_NO_WAIT:-}" ] && return 0
     # Rootless Podman's port forwarder accepts a connection before sshd is listening, so a connection alone proves nothing: wait
     # until something answers with an SSH banner.
     local banner
@@ -145,7 +145,7 @@ cmd_create() {
     echo "port=$port"
     # The host key is made when the container starts, so on a first start it may not be there yet: ask again for a few seconds.
     local hostkey="" _
-    for _ in $(seq 1 "${SHELLOGUE_SANDBOX_KEY_TRIES:-20}"); do
+    for _ in $(seq 1 "${COCHALL_SANDBOX_KEY_TRIES:-20}"); do
         hostkey="$("$PODMAN" exec "$name" cat /etc/ssh/ssh_host_ed25519_key.pub 2>/dev/null | cut -d' ' -f1,2 || true)"
         [[ "$hostkey" == ssh-ed25519\ * ]] && break
         hostkey=""

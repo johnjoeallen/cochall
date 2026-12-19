@@ -62,9 +62,9 @@ class SandboxWrapperTests {
         var pb = new ProcessBuilder("bash", WRAPPER.toString());
         pb.environment().put("SSH_ORIGINAL_COMMAND", original);
         pb.environment().put("PODMAN", dir.resolve("podman").toString());
-        pb.environment().put("SHELLOGUE_SANDBOX_CONF", conf.toString());
-        pb.environment().put("SHELLOGUE_SANDBOX_LOCK", dir.resolve("lock").toString());
-        pb.environment().put("SHELLOGUE_SANDBOX_NO_WAIT", "1");
+        pb.environment().put("COCHALL_SANDBOX_CONF", conf.toString());
+        pb.environment().put("COCHALL_SANDBOX_LOCK", dir.resolve("lock").toString());
+        pb.environment().put("COCHALL_SANDBOX_NO_WAIT", "1");
         pb.environment().put("STUB_CALLS", calls.toString());
         pb.environment().put("STUB_COUNT", dir.resolve("count").toString());
         pb.environment().putAll(env);
@@ -111,7 +111,7 @@ class SandboxWrapperTests {
 
     @Test
     void aHostKeyThatNeverAppearsIsAClearFailureNotABlankKey() throws Exception {
-        Result r = run("create " + USER + " debian13 " + b64(KEY), Map.of("STUB_EXEC_FAILS", "100", "SHELLOGUE_SANDBOX_KEY_TRIES", "2"));
+        Result r = run("create " + USER + " debian13 " + b64(KEY), Map.of("STUB_EXEC_FAILS", "100", "COCHALL_SANDBOX_KEY_TRIES", "2"));
         assertThat(r.exit()).isNotZero();
         assertThat(r.out() + r.err()).contains("did not report its host key").doesNotContain("hostkey=");
     }
