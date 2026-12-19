@@ -9,5 +9,5 @@
     { "table": { "columns": ["USER", "PID", "%CPU", "%MEM", "VSZ", "RSS", "TTY", "STAT", "START", "TIME", "COMMAND"] } },
     { "convert": { "PID": "int", "%CPU": "number", "%MEM": "number", "VSZ": { "as": "int", "times": 1024, "unit": "bytes" }, "RSS": { "as": "int", "times": 1024, "unit": "bytes" } } }
   ],
-  "view": { "type": "table", "label": "COMMAND", "value": "RSS", "sortable": true }
+  "view": { "type": "table", "label": "COMMAND", "value": "RSS", "measures": ["RSS", "%CPU", "VSZ"], "sortable": true }
 }

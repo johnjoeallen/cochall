@@ -108,7 +108,7 @@ Within one bundle of short flags (`-bm`), the first rule that matches wins, not 
 | `bars` | One bar per row | `label` and `value` (column names; value must be numeric), `max` (default 100 for percentages, otherwise the largest value), `colour` (`threshold` turns amber, then red, as it fills; `scale` runs green, yellow, red from nothing to the largest; default blue), `tooltip` (a column shown on hover) |
 | `lines` | A line for each of several columns over the rows | `series`: one to six numeric columns, and `unit` (a short label, default `%`, for the axis: `ms` for ping). The axis ends at a round number that holds the values. One row is shown as the table. |
 | `donut` | A ring of used against total | `label` and `value` (columns), `total`, `used`, `remaining` (the row labels to take the figures from) |
-| `table` | A sortable table | `sortable`, and optionally `label` and `value`, which enable the Chart button (a bar chart of the largest values) |
+| `table` | A sortable table | `sortable`, and optionally `label` and `value`, which enable the Chart button (a bar chart of the largest values), and `measures` (two to four numeric columns, including `value`): the chart then draws a thin bar for each, with chips to choose which one the top 12 are sorted by. `ps aux` uses it for RSS, %CPU and VSZ |
 | `tree` | A tree whose branches open and close | none. Click an arrow or its row (or use Enter and Space on the arrow); Expand all and Collapse all are above it. A tree of up to 60 nodes opens fully, a larger one opens two levels. |
 | `document` | A formatted document | none; needs a `document` step |
 

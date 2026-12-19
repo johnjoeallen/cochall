@@ -124,7 +124,12 @@ final class Recipe {
                     if (!view.has("series") || Steps.strings(view.get("series"), "series").isEmpty() || Steps.strings(view.get("series"), "series").size() > 6) throw new IllegalArgumentException("view: \"series\" names from one to six columns"); }
                 case "donut" -> { Steps.known(view, "type", "label", "value", "total", "used", "remaining");
                     for (String k : List.of("label", "value", "total", "used", "remaining")) Steps.text(view, k, null, true); }
-                case "table" -> Steps.known(view, "type", "label", "value", "sortable");
+                case "table" -> { Steps.known(view, "type", "label", "value", "sortable", "measures");
+                    if (view.has("measures")) {
+                        List<String> m = Steps.strings(view.get("measures"), "measures");
+                        if (!view.has("label") || !view.has("value")) throw new IllegalArgumentException("view: \"measures\" needs the view to name a label and a value column");
+                        if (m.size() < 2 || m.size() > 4) throw new IllegalArgumentException("view: \"measures\" names from two to four columns");
+                    } }
                 default -> Steps.known(view, "type");
             }
             String defaultView = r.has("default") ? Steps.text(r, "default", null, true) : null;
@@ -235,6 +240,13 @@ final class Recipe {
             if (view.has("label")) ds.put("labelColumn", view.get("label").asString());
             if (view.has("value")) ds.put("valueColumn", view.get("value").asString());
             if (view.path("sortable").asBoolean(false)) ds.put("sortable", true);
+            if (view.has("measures")) {
+                List<String> m = Steps.strings(view.get("measures"), "measures");
+                if (!m.contains(view.get("value").asString())) throw new RecipeFailure("the measures must include the value column");
+                for (String c : m) if (table.column(c) == null || !allNumbers(table, c)) throw new RecipeFailure("the measures need numeric columns: " + c);
+                ArrayNode ms = ds.putArray("measureColumns");
+                m.forEach(ms::add);
+            }
         } else {
             throw new RecipeFailure("the steps did not end with a table or a tree");
         }
