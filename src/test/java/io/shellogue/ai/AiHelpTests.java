@@ -52,7 +52,7 @@ class AiHelpTests {
     @Test
     void ordinaryLinuxQuestionsGetNoHelpAtAll() {
         for (String q : new String[] { "why is /var full", "how do I stop a systemd service", "what does the table of processes in top show", "kill the process on port 8080",
-                "how do I find large files in /home", "what is a pin in a gpio header", "explain chmod 755", "how do I clear the terminal screen", "show history of apt installs", "" }) {
+                "how do I find large files in /home", "what is a pin in a gpio header", "explain chmod 755", "how do I clear the terminal screen", "show history of apt installs", "plot data with gnuplot", "sort the ls output by size", "what is the output of uname -a", "" }) {
             assertThat(help.forQuestion(q)).as(q).isNull();
         }
         assertThat(help.forQuestion(null)).isNull();
@@ -68,6 +68,11 @@ class AiHelpTests {
         assertThat(help.forQuestion("how do I make this panel live").pages()).contains("visualisation");
         assertThat(help.forQuestion("how do I open another terminal").pages()).contains("terminal");
         assertThat(help.forQuestion("how does a demo account work").pages()).contains("demo");
+        for (String q : new String[] { "how do I visualise top output", "can I visualize df output", "show the du output as a chart", "is there a graph view of the results",
+                "make ps output prettier", "how do I render this json", "plot the output of vmstat" }) {
+            assertThat(help.forQuestion(q)).as(q).isNotNull();
+            assertThat(help.forQuestion(q).pages()).as(q).contains("visualisation");
+        }
     }
 
     @Test

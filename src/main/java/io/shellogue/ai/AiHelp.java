@@ -45,6 +45,10 @@ final class AiHelp {
     private static final List<Rule> RULES = List.of(
             new Rule("\\bdashboard\\b|\\bpin(ned|ning)? (it|this|that|a|the|my|panel|output|icon|button)\\b|\\bpin (icon|button)\\b|\\bpinned panels?\\b", "pin"),
             new Rule("\\bvisuali[sz]ation (mode|setting|is (on|off))\\b|\\b(turn|switch) (on|off) (the )?visuali[sz]\\w*|\\bvisual (mode|view)\\b|\\braw (view|output|mode)\\b|\\brecipes?\\b.*\\b(output|command|visual)|\\b(output|command|visual)\\b.*\\brecipes?\\b", "visualisation", "visual"),
+            new Rule("\\bvisuali[sz](e|es|ed|ing|ation|ations|er|ers)\\b|\\bgraphical (view|output|display)\\b", "visualisation", "visual"),
+            new Rule("\\b(chart|graph|plot|draw|render|diagram|bars?|donut|pie)\\b.{0,30}\\b(output|results?|panel)\\b"
+                    + "|\\b(output|results?|panel)\\b.{0,30}\\b(as|in|into|like|with) (a |an )?(chart|graph|table|tree|bars?|donut|pie|diagram|picture|colou?rs?)\\b"
+                    + "|\\b(prettier|nicer|easier to read|more readable) (output|results?)\\b|\\b(output|results?)\\b.{0,12}\\b(prettier|nicer|easier to read|more readable)\\b|\\brender\\b.{0,20}\\b(md|markdown|json|csv|tsv)\\b", "visualisation", "visual"),
             new Rule("\\blive (panel|button|update|refresh)\\w*|\\bmake (it|this|that|the|a)( panel)? live\\b|\\brefresh(es|ing)? (the |a |this |that )?panel\\b|\\bauto-?refresh", "visualisation", "pin"),
             new Rule("\\bai (assistant|panel|mode|context|question)s?\\b|\\b(turn|switch) (on|off) (the )?ai\\b|\\bai (on|off)\\b|\\bchat \\+ shell\\b|\\bchat only\\b|\\bcontext (button|level|mode|setting)\\b|\\bsent to the (ai|assistant)\\b", "ai"),
             new Rule("\\bkeyboard shortcuts?\\b|\\bshortcuts?\\b|\\bctrl ?\\+|\\bcmd ?\\+|\\bhotkeys?\\b", "shortcuts"),
