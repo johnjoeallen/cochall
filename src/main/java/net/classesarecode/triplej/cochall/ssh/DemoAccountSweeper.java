@@ -31,7 +31,14 @@ class DemoAccountSweeper {
     @Scheduled(fixedDelayString = "${shellogue.demo.sweep-interval:60s}")
     void sweep() {
         for (AppUser u : users.findAllByDemoTrueAndExpiresAtBefore(Instant.now())) {
-            demo.retire(u);
+            try {
+                demo.retire(u);
+            } catch (RuntimeException e) {
+                // The machine could not be cleaned up (the VM is down). Keep the account and try again next time: deleting it now
+                // would forget a Linux account and its files that nothing could then remove, and its name would be stuck.
+                org.slf4j.LoggerFactory.getLogger(DemoAccountSweeper.class).warn("demo account {} is not removed yet: {}", u.username(), e.getMessage());
+                continue;
+            }
             users.delete(u);
             audit.recordQuietly("system", "demo.expire", u.username(), "demo account ended", null);
         }

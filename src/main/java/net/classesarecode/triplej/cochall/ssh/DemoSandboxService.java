@@ -125,11 +125,12 @@ public class DemoSandboxService implements SandboxEnsurer {
     /** Throws away everything a demo user had: their containers, their sandbox hosts and the records of both. */
     public void retire(AppUser user) {
         SharedMachineService machine = shared.getIfAvailable();
+        RuntimeException sharedFailure = null;
         if (machine != null) {
             try {
                 machine.release(user);
             } catch (RuntimeException e) {
-                log.warn("could not remove the shared-machine account of {}: {}", user.username(), e.toString()); // the record stays, so it is not lost
+                sharedFailure = e; // the record stays, and the caller is told, so the account is tried again and not forgotten with its files
             }
         }
         synchronized (locks.computeIfAbsent(user.id(), k -> new Object())) {
@@ -144,6 +145,7 @@ public class DemoSandboxService implements SandboxEnsurer {
             }
             locks.remove(user.id());
         }
+        if (sharedFailure != null) throw new SandboxUnavailable("The shared-machine account of " + user.username() + " could not be removed yet: " + sharedFailure.getMessage());
     }
 
     /** What a request for a sandbox came to: a machine now, or a place in the queue. */

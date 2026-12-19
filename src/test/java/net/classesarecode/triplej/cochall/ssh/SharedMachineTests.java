@@ -102,6 +102,7 @@ class SharedMachineTests {
     @Autowired DemoSignupService signup;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
+    @Autowired DemoAccountSweeper sweeper;
 
     @BeforeEach
     void reset() {
@@ -146,14 +147,14 @@ class SharedMachineTests {
         assertThat(ub).isEqualTo(ua + 1);
 
         assertThatThrownBy(() -> shared.assign(person(), first.toUpperCase())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> shared.assign(person(), first)).hasMessageContaining("already in use");
+        assertThatThrownBy(() -> shared.assign(person(), first)).hasMessageContaining("already someone's account");
         assertThatThrownBy(() -> shared.assign(a, name())).hasMessageContaining("already has");
         assertThat(control.starting("create")).hasSize(2);
     }
 
     @Test
     void badNamesAreNeverSentToTheMachine() {
-        for (String bad : new String[] {"ab", "Alice", "1abc", "a b c", "a;b;c", "$(id)", "../x", "-rf", "a".repeat(40), ""})
+        for (String bad : new String[] {"ab", "Alice", "1abc", "a b c", "a;b;c", "$(id)", "../x", "-rf", "a".repeat(40), "", "root", "admin", "sandbox", "cochall-admin"})
             assertThatThrownBy(() -> shared.assign(person(), bad)).as(bad).isInstanceOf(IllegalArgumentException.class);
         assertThat(control.commands).isEmpty();
         assertThat(jdbc.queryForObject("select count(*) from shared_account", Integer.class)).isZero();
@@ -269,26 +270,109 @@ class SharedMachineTests {
 
         mvc.perform(post("/demo/activate").param("token", token).with(csrf())).andExpect(status().is3xxRedirection());
 
-        AppUser u = users.findByUsernameIgnoreCase(who).orElseThrow();
+        UUID owner = jdbc.queryForObject("select user_id from shared_account where username = ?", UUID.class, who);
+        AppUser u = users.findById(owner).orElseThrow();
         assertThat(u.demo()).isTrue();
+        assertThat(u.username()).as("the Cochall username is generated: the chosen name is only the Linux account").startsWith("demo-");
         assertThat(u.expiresAt()).as("lasts as long as the link, not a day").isAfter(Instant.now().plusSeconds(9 * 24 * 3600));
         assertThat(shared.accountOf(u.id())).isPresent();
         assertThat(control.starting("create").get(0)).startsWith("create " + who + " ");
     }
 
+    private String link(String username, int days) throws Exception {
+        mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf())
+                .param("note", "n").param("days", String.valueOf(days)).param("username", username)).andExpect(status().is3xxRedirection());
+        String page = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
+        Matcher m = LINK.matcher(page);
+        assertThat(m.find()).as(page).isTrue();
+        return m.group(1);
+    }
+
+    private String refused(String username) throws Exception {
+        return mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("days", "5").param("username", username))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
     @Test
-    void anInviteRefusesAUsernameThatIsBadOrTaken() throws Exception {
+    void anInviteRefusesAUsernameThatIsBadReservedOrTakenAndSaysWhy() throws Exception {
         AppUser a = person();
         String taken = name();
         shared.assign(a, taken);
-        for (String bad : new String[] {taken, a.username(), "Bad Name", "ab"}) {
-            mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf())
-                    .param("days", "5").param("username", bad)).andExpect(status().isOk());
-        }
-        String page = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
-        assertThat(page).doesNotContain("shared machine account");
-        mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("days", "5").param("username", "Bad Name"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("lower case letters")));
+        assertThat(refused(taken)).contains("already someone&#39;s account on the shared machine", "End that demo first");
+        assertThat(refused("Bad Name")).contains("lower case letters");
+        assertThat(refused("ab")).contains("3 to 31 characters");
+        assertThat(refused("root")).contains("a name the machine uses itself");
+        String again = name();
+        link(again, 5);
+        assertThat(refused(again)).as("one waiting link per name").contains("already waiting to be used");
+    }
+
+    @Test
+    void aCochallUserWithTheSameNameIsNoObstacleBecauseTheNameIsOnlyTheLinuxAccount() throws Exception {
+        String who = name();
+        accounts.createUser(who, who + "@example.com", false); // a real, non-demo user with that name
+        String token = link(who, 5);
+
+        mvc.perform(post("/demo/activate").param("token", token).with(csrf())).andExpect(status().is3xxRedirection());
+
+        assertThat(jdbc.queryForObject("select count(*) from shared_account where username = ?", Integer.class, who)).isEqualTo(1);
+        assertThat(users.findByUsernameIgnoreCase(who).orElseThrow().demo()).as("the real user is untouched").isFalse();
+        assertThat(control.starting("create").get(0)).startsWith("create " + who + " ");
+    }
+
+    @Test
+    void revokingALinkEndsTheAccountItMadeAndFreesTheName() throws Exception {
+        String who = name();
+        String token = link(who, 5);
+        mvc.perform(post("/demo/activate").param("token", token).with(csrf())).andExpect(status().is3xxRedirection());
+        UUID owner = jdbc.queryForObject("select user_id from shared_account where username = ?", UUID.class, who);
+        UUID invite = jdbc.queryForObject("select id from demo_request where shared_username = ?", UUID.class, who);
+        assertThat(refused(who)).as("while the demo runs the name is held").contains("already someone");
+
+        mvc.perform(post("/admin/users/demo-links/" + invite + "/revoke").with(user("boss").roles("ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
+        assertThat(users.findById(owner).orElseThrow().expired()).as("it can no longer sign in").isTrue();
+
+        sweeper.sweep();
+
+        assertThat(control.commands).contains("delete " + who);
+        assertThat(users.findById(owner)).isEmpty();
+        assertThat(jdbc.queryForObject("select count(*) from shared_account where username = ?", Integer.class, who)).isZero();
+        link(who, 5); // free again
+    }
+
+    @Test
+    void endDemoOnTheUsersPageEndsAnyDemoAccountAndOnlyDemoAccounts() throws Exception {
+        String who = name();
+        AppUser d = person(); // a demo user
+        shared.assign(d, who);
+        AppUser real = accounts.createUser("real-" + who, "real-" + who + "@example.com", false).user();
+
+        mvc.perform(post("/admin/users/" + real.id() + "/end-demo").with(user("boss").roles("ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
+        assertThat(users.findById(real.id()).orElseThrow().expired()).as("a real user is never ended").isFalse();
+
+        mvc.perform(post("/admin/users/" + d.id() + "/end-demo").with(user("boss").roles("ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
+        assertThat(users.findById(d.id()).orElseThrow().expired()).isTrue();
+        sweeper.sweep();
+        assertThat(users.findById(d.id())).isEmpty();
+        assertThat(shared.accountOf(d.id())).isEmpty();
+    }
+
+    @Test
+    void aMachineThatIsDownKeepsTheAccountUntilItsLinuxAccountCanBeRemoved() throws Exception {
+        String who = name();
+        AppUser d = person();
+        shared.assign(d, who);
+        accounts.endDemo(d.id());
+        control.script = c -> { throw new SshFailure(SshFailure.Kind.UNREACHABLE, "down"); };
+
+        sweeper.sweep();
+        assertThat(users.findById(d.id())).as("kept, so the Linux account and its files are not forgotten").isPresent();
+        assertThat(shared.accountOf(d.id())).isPresent();
+
+        control.script = c -> new SandboxControl.Result(0, "ok\n", "");
+        sweeper.sweep();
+        assertThat(users.findById(d.id())).isEmpty();
+        assertThat(control.commands).contains("delete " + who);
     }
 
     @Test

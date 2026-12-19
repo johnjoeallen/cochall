@@ -81,23 +81,25 @@ public class AccountService {
         String mail = normaliseEmail(email);
         if (!validEmail(mail)) throw new IllegalArgumentException("Enter a valid email address.");
         if (users.existsByEmailIgnoreCase(mail)) throw new IllegalArgumentException("That email address is already in use.");
-        return newDemo(mail, expiresAt, null);
+        return newDemo(mail, expiresAt);
     }
 
     /** A demo account for someone who opened a link an administrator made: there is no email address, so it gets a placeholder that can never receive mail. */
     @Transactional
-    public AppUser createInviteDemo(java.time.Instant expiresAt) { return newDemo(null, expiresAt, null); }
+    public AppUser createInviteDemo(java.time.Instant expiresAt) { return newDemo(null, expiresAt); }
 
-    /** The same, with the name an administrator chose, which also names the person's account on the shared demo machine. */
+    /**
+     * Ends a demo account now. It can no longer sign in, and the sweeper removes it, its machines and (on the shared demo machine) its
+     * account and files within a minute, which frees its name. False if there is no such demo account.
+     */
     @Transactional
-    public AppUser createInviteDemo(java.time.Instant expiresAt, String username) { return newDemo(null, expiresAt, username); }
+    public boolean endDemo(java.util.UUID id) {
+        return users.findById(id).filter(AppUser::demo).map(u -> { u.expireAt(java.time.Instant.now()); users.save(u); return true; }).orElse(false);
+    }
 
-    private AppUser newDemo(String mail, java.time.Instant expiresAt, String chosen) {
+    private AppUser newDemo(String mail, java.time.Instant expiresAt) {
         String name;
-        if (chosen != null) {
-            if (users.existsByUsernameIgnoreCase(chosen)) throw new IllegalArgumentException("That username is already taken.");
-            name = chosen;
-        } else do {
+        do {
             name = "demo-" + java.util.HexFormat.of().formatHex(randomBytes(4));
         } while (users.existsByUsernameIgnoreCase(name));
         if (mail == null) mail = name + "@invite.invalid";

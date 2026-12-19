@@ -236,7 +236,7 @@ public class DemoSignupService {
         }
         try {
             // A person with a named account on the shared machine keeps it for as long as the link is good, not for a day: it is the administrator who decides when it ends.
-            AppUser u = sharedName != null ? accounts.createInviteDemo(first.get(0).ends(), sharedName)
+            AppUser u = sharedName != null ? accounts.createInviteDemo(first.get(0).ends())
                     : invite ? accounts.createInviteDemo(Instant.now().plus(accountLife)) : accounts.createSelfServiceDemo(email, Instant.now().plus(accountLife));
             if (sharedName != null) giveSharedAccount(u, sharedName, hash, ip);
             // From now on the link belongs to this account. An emailed link ends with it; one an administrator made keeps its own end date.
@@ -311,11 +311,11 @@ public class DemoSignupService {
         if (named != null) {
             SharedAccountAssigner machine = shared.getIfAvailable();
             if (machine == null) throw new IllegalArgumentException("The shared demo machine is not switched on for this server.");
-            if (!named.matches("^[a-z][a-z0-9_-]{2,30}$"))
-                throw new IllegalArgumentException("A username has 3 to 31 characters: lower case letters, digits, - and _, starting with a letter.");
-            if (users.existsByUsernameIgnoreCase(named) || machine.taken(named)
-                    || jdbc.queryForObject("select count(*) from demo_request where lower(shared_username) = ? and invite and revoked_at is null and expires_at > now()", Integer.class, named) > 0)
-                throw new IllegalArgumentException("That username is already in use.");
+            // The name is only the Linux account's, so it only has to be free on the shared machine: a Cochall user of the same name is no obstacle.
+            String problem = machine.problemWith(named);
+            if (problem != null) throw new IllegalArgumentException(problem);
+            Integer waiting = jdbc.queryForObject("select count(*) from demo_request where lower(shared_username) = ? and invite and revoked_at is null and expires_at > now() and used_at is null", Integer.class, named);
+            if (waiting != null && waiting > 0) throw new IllegalArgumentException("A demo link for " + named + " is already waiting to be used: revoke it first.");
         }
         int valid = Math.min(Math.max(days, 1), 30);
         String clean = note == null ? "" : note.strip().replaceAll("\\s+", " ");
@@ -332,7 +332,7 @@ public class DemoSignupService {
     public List<Invite> invites() {
         return jdbc.query("""
                 select r.id, r.note, r.created_by, r.created_at, r.expires_at, r.revoked_at, r.user_id,
-                       u.username, u.expires_at, u.enabled, r.expires_at > now(), r.link_token
+                       coalesce(r.shared_username, u.username), u.expires_at, u.enabled, r.expires_at > now(), r.link_token
                 from demo_request r left join app_user u on u.id = r.user_id
                 where r.invite order by r.created_at desc limit 100""", (rs, i) -> {
             Instant ends = rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant();
@@ -353,7 +353,15 @@ public class DemoSignupService {
     /** Stops the link working. A demo it already started runs to its end, but the link cannot start another. */
     public boolean revokeInvite(UUID id, String admin, String ip) {
         int n = jdbc.update("update demo_request set expires_at = now(), revoked_at = now(), link_token = null where id = ? and invite and revoked_at is null", id);
-        if (n > 0) audit.recordQuietly(admin, "demo.invite.revoke", id.toString(), "", ip);
+        if (n > 0) {
+            audit.recordQuietly(admin, "demo.invite.revoke", id.toString(), "", ip);
+            // A link for a named account on the shared machine takes the account with it: the person has no other way in, and it would keep their name
+            // (and their files) for good. The sweeper removes the account within a minute. A container demo is left to run out, as before.
+            for (UUID owner : jdbc.query("select user_id from demo_request where id = ? and shared_username is not null and user_id is not null",
+                    (rs, i) -> (UUID) rs.getObject(1), id)) {
+                if (accounts.endDemo(owner)) audit.recordQuietly(admin, "demo.account.end", owner.toString(), "link revoked", ip);
+            }
+        }
         return n > 0;
     }
 

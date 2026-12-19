@@ -157,8 +157,10 @@ public class ShellSocketHandler extends TextWebSocketHandler {
                             var dataset = tooLong[0] ? null : dataset(cmd, captured.toString());
                             if (dataset != null) end.put("dataset", dataset);
                             if (!tooLong[0]) needsTerminal(cmd, exit, captured.toString(), s, user, ip).ifPresent(n -> end.put("needsTerminal", n));
+                            // Recorded before the page is told, so it can say which kept entry a panel is when it saves how the panel was left.
+                            Long entry = transcript.recordCommand(UUID.fromString(conv), cmd, captured.toString(), exit, cwd, millis);
+                            if (entry != null) end.put("entry", entry);
                             send(out, end);
-                            transcript.recordCommand(UUID.fromString(conv), cmd, captured.toString(), exit, cwd, millis);
                         }
                         });
                     }
