@@ -166,7 +166,7 @@ are tried before the built-in ones, and a file whose `id` matches a built-in one
 stops Cochall starting, with the file name and the reason, rather than failing later.
 
 To check a recipe, run the command, copy the output, and add a test like the ones in
-`src/test/java/io/shellogue/visual/RecipeTests.java`: the real output in, the dataset out, and at least one output
+`src/test/java/net/classesarecode/triplej/cochall/visual/RecipeTests.java`: the real output in, the dataset out, and at least one output
 that must be left as text.
 
 ## Limits and safety

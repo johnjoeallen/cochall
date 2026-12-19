@@ -11,10 +11,10 @@
     <relativePath/>
   </parent>
 
-  <groupId>io.shellogue</groupId>
-  <artifactId>shellogue</artifactId>
+  <groupId>net.classesarecode.triplej.cochall</groupId>
+  <artifactId>cochall</artifactId>
   <version>0.1.0-SNAPSHOT</version>
-  <name>shellogue</name>
+  <name>cochall</name>
   <description>Beyond the command line. Command. Converse. Visualise.</description>
 
   <properties>

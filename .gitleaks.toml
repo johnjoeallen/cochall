@@ -13,7 +13,7 @@ paths = ['''src/main/resources/static/vendor/''']
 # URL) because recognising them is what is being tested. They are made up, and only these test files are exempt.
 [[allowlists]]
 description = "fake secrets in the redaction tests"
-paths = ['''src/test/java/io/shellogue/ai/''']
+paths = ['''src/test/java/net/classesarecode/triplej/cochall/ai/''']
 
 # A throwaway certificate and key for the local HTTPS server the remote-image tests talk to. It protects nothing.
 [[allowlists]]

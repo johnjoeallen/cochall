@@ -54,6 +54,15 @@
         </tr>
       </tbody>
     </table>
+    <section th:if="${sharedMachine}">
+      <h2>Shared demo machine</h2>
+      <p>Named accounts on one VM. After rebuilding the VM, make every account again: each keeps its uid, so each person's files are theirs again.</p>
+      <form method="post" th:action="@{/admin/demo/shared/restore}"><button type="submit">Restore all accounts</button></form>
+      <table th:if="${!sharedAccounts.isEmpty()}">
+        <thead><tr><th>Username</th><th>uid</th></tr></thead>
+        <tbody><tr th:each="a : ${sharedAccounts}"><td th:text="${a.username()}">name</td><td th:text="${a.uid()}">20000</td></tr></tbody>
+      </table>
+    </section>
   </main>
 </body>
 </html>

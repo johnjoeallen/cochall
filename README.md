@@ -7,7 +7,7 @@
 
 Beyond the command line. Command. Converse. Visualise.
 
-> **Renamed.** This project was called Shellogue. The name in the page, the help and these documents is now Cochall. Every `SHELLOGUE_*` environment variable below can also be given as `COCHALL_*` (the same name with the new prefix), and `COCHALL_` wins when both are set, so a deployment can move over one variable at a time. What other things read is unchanged for now, so an existing install keeps working: the `shellogue.*` settings, the Java package `io.shellogue`, the `shellogue` database and service names, the `shellogue:<user>` tag on managed SSH keys and the `shellogue-authkeys` helper on target hosts.
+> **Renamed.** This project was called Shellogue. The name in the page, the help and these documents is now Cochall. Every `SHELLOGUE_*` environment variable below can also be given as `COCHALL_*` (the same name with the new prefix), and `COCHALL_` wins when both are set, so a deployment can move over one variable at a time. What other things read is unchanged for now, so an existing install keeps working: the `shellogue.*` settings, the `shellogue` database and service names, the `shellogue:<user>` tag on managed SSH keys and the `shellogue-authkeys` helper on target hosts.
 
 A self-hosted, browser-based SSH workspace that presents shell sessions as conversations rather than continuous terminal screens. You run ordinary shell commands, inspect each result as an independent output block, manage several servers, optionally visualise the data, and call an AI assistant only when you ask.
 
@@ -384,10 +384,10 @@ The concept's component layout. The input router sends commands to the SSH sessi
 ## Repository layout
 
 ```
-src/main/java/io/shellogue/         Spring Boot application, version endpoint
-src/main/java/io/shellogue/auth/    accounts, sign-in, audit log, user administration, demo signup
-src/main/java/io/shellogue/ssh/     hosts, pinned keys, egress policy, shells, terminal, /man, demo sandboxes
-src/main/java/io/shellogue/visual/  recipe interpreter, markdown parsing, output sanitising
+src/main/java/net/classesarecode/triplej/cochall/         Spring Boot application, version endpoint
+src/main/java/net/classesarecode/triplej/cochall/auth/    accounts, sign-in, audit log, user administration, demo signup
+src/main/java/net/classesarecode/triplej/cochall/ssh/     hosts, pinned keys, egress policy, shells, terminal, /man, demo sandboxes
+src/main/java/net/classesarecode/triplej/cochall/visual/  recipe interpreter, markdown parsing, output sanitising
 src/main/resources/visualisers/     built-in recipes (JSON)
 src/main/resources/static/          the UI (no build step)
 src/main/resources/templates/       sign-in, account and admin pages

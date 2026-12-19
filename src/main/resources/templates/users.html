@@ -38,6 +38,11 @@
       <form method="post" th:action="@{/admin/users/demo-links}">
         <label for="note">Who is it for? (only you see this)</label>
         <input id="note" name="note" type="text" maxlength="80" autocomplete="off">
+        <th:block th:if="${sharedMachine}">
+          <label for="username">Username on the shared demo machine (optional)</label>
+          <input id="username" name="username" type="text" maxlength="31" pattern="[a-z][a-z0-9_\-]{2,30}" autocomplete="off" placeholder="leave empty for a container of their own">
+          <p>With a username, this person gets a named account on the shared machine, and keeps it, and their files, for as long as the link is good.</p>
+        </th:block>
         <label for="days">Good for (days, 1 to 30)</label>
         <input id="days" name="days" type="number" min="1" max="30" value="7" required>
         <button type="submit">Make a demo link</button>

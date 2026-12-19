@@ -11,6 +11,28 @@ users:
     lock_passwd: true
     ssh_authorized_keys:
       - "@OPERATOR_KEY@"
+  # Cochall's key for managing the shared-machine accounts. Its only way in is the forced command in
+  # /etc/cochall-admin.keys, which runs cochall-accounts as root through sudo and nothing else.
+  - name: cochall-admin
+    uid: 1001
+    shell: /bin/bash
+    lock_passwd: true
+
+groups:
+  - cochall-demo
+
+# The people's home directories live on their own disk (the third drive), so rebuilding this VM does not touch them. It is
+# formatted only if it holds no filesystem yet, so a rebuild keeps what is there. nosuid and nodev: nobody can plant a
+# setuid binary or a device node in a home directory.
+fs_setup:
+  - label: cochall-home
+    filesystem: ext4
+    device: /dev/vdc
+    overwrite: false
+mounts:
+  - ["LABEL=cochall-home", "/srv/homes", "ext4", "defaults,nosuid,nodev,nofail", "0", "2"]
+  # Nobody can see anyone else's processes: ps and /proc show a person only their own.
+  - ["proc", "/proc", "proc", "defaults,hidepid=2", "0", "0"]
 
 package_update: true
 packages:
@@ -27,6 +49,67 @@ packages:
   - sudo
 
 write_files:
+  - path: /usr/local/sbin/cochall-accounts
+    owner: root:root
+    permissions: "0755"
+    encoding: b64
+    content: @ACCOUNTS_B64@
+  # What the operator (not Cochall) may do as root, so changes reach a running VM without a rebuild (demo-vm/vm.sh update,
+  # authorize-accounts). Each takes its input on stdin, checks it, and installs it atomically. The operator's sudo rule lists
+  # exactly these two argument forms.
+  - path: /usr/local/sbin/cochall-install
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -eu
+      umask 077
+      tmp="$(mktemp /run/cochall-install.XXXXXX)"
+      trap 'rm -f "$tmp" /usr/local/sbin/.cochall-accounts.new' EXIT
+      head -c 65537 > "$tmp"
+      [ "$(wc -c < "$tmp")" -le 65536 ] || { echo "input larger than 64 KiB" >&2; exit 1; }
+      case "${1:-}" in
+        accounts-helper)
+          [ "$(head -n 1 "$tmp")" = '#!/usr/bin/env bash' ] || { echo "must start with #!/usr/bin/env bash" >&2; exit 1; }
+          bash -n "$tmp" || { echo "does not parse" >&2; exit 1; }
+          install -m 0755 -o root -g root "$tmp" /usr/local/sbin/.cochall-accounts.new
+          mv -f /usr/local/sbin/.cochall-accounts.new /usr/local/sbin/cochall-accounts
+          echo installed ;;
+        control-key)
+          [ "$(wc -l < "$tmp")" -le 1 ] || { echo "give one key on one line" >&2; exit 1; }
+          key="$(tr -d '\r\n' < "$tmp")"
+          printf '%s\n' "$key" | grep -Eq '^ssh-ed25519 [A-Za-z0-9+/=]{1,200}( [A-Za-z0-9@._:-]{1,64})?$' || { echo "not a plain ssh-ed25519 key" >&2; exit 1; }
+          touch /etc/cochall-admin.keys
+          grep -qxF "restrict,command=\"sudo -n /usr/local/sbin/cochall-accounts\" $key" /etc/cochall-admin.keys \
+            || printf 'restrict,command="sudo -n /usr/local/sbin/cochall-accounts" %s\n' "$key" >> /etc/cochall-admin.keys
+          chmod 0644 /etc/cochall-admin.keys
+          echo authorized ;;
+        *) echo "usage: cochall-install accounts-helper|control-key" >&2; exit 1 ;;
+      esac
+  - path: /etc/sudoers.d/cochall
+    owner: root:root
+    permissions: "0440"
+    content: |
+      sandbox ALL=(root) NOPASSWD: /usr/local/sbin/cochall-install accounts-helper, /usr/local/sbin/cochall-install control-key
+      # sudo resets the environment; the request travels in SSH_ORIGINAL_COMMAND, which cochall-accounts parses and never evaluates.
+      Defaults:cochall-admin env_keep += "SSH_ORIGINAL_COMMAND"
+      cochall-admin ALL=(root) NOPASSWD: /usr/local/sbin/cochall-accounts
+  # Demo accounts: their key file is root-owned and outside the home directory, and they get a shell and nothing to forward.
+  # Cochall's account-management key is read from a root-owned file too.
+  - path: /etc/ssh/sshd_config.d/50-cochall.conf
+    owner: root:root
+    permissions: "0644"
+    content: |
+      Match User cochall-admin
+          AuthorizedKeysFile /etc/cochall-admin.keys
+          AllowTcpForwarding no
+          X11Forwarding no
+          PermitTTY no
+      Match Group cochall-demo
+          AuthorizedKeysFile /etc/ssh/authorized/%u
+          AllowTcpForwarding no
+          AllowAgentForwarding no
+          X11Forwarding no
   - path: /usr/local/bin/shellogue-sandbox
     owner: root:root
     permissions: "0755"
@@ -79,7 +162,7 @@ write_files:
       }
   # A client on another machine (Cochall on spitfire) reaches the VM through a forward bound to the LAN address. QEMU then
   # shows the guest the client's real address, and the guest needs a route back to it or it drops the handshake. Loopback
-  # forwards arrive from 10.0.2.2 and need nothing. Only the one network named at build time (SHELLOGUE_VM_CLIENT_NET) gets
+  # forwards arrive from 10.0.2.2 and need nothing. Only the one network named at build time (COCHALL_VM_CLIENT_NET) gets
   # a route, through the QEMU gateway; there is still no default route, and QEMU's restrict=yes drops anything outbound.
   - path: /etc/shellogue-return-route
     owner: root:root
@@ -142,6 +225,11 @@ runcmd:
   - grep -q '^sandbox:' /etc/subuid || echo 'sandbox:100000:65536' >> /etc/subuid
   - grep -q '^sandbox:' /etc/subgid || echo 'sandbox:100000:65536' >> /etc/subgid
   - sysctl --system
+  - mount -o remount,hidepid=2 /proc
+  - mkdir -p /srv/homes /etc/ssh/authorized
+  - chmod 0711 /srv/homes
+  - touch /etc/cochall-admin.keys
+  - chmod 0644 /etc/cochall-admin.keys
   - loginctl enable-linger sandbox
   - systemctl daemon-reload
   - systemctl enable nftables shellogue-sandbox-reap.timer shellogue-return-route.service
