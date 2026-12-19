@@ -3,7 +3,7 @@
 A **recipe** tells Shellogue how to turn one command's output into something it can draw: a table, capacity bars, a
 ring, or a tree. Recipes are small JSON files, not code. Adding a command means adding a file; nothing is compiled.
 
-The built-in recipes live in `src/main/resources/visualisers/` (`df`, `df -i`, `free`, `uptime`, `swapon`, `du`, `lsblk`, `findmnt`, `ps`, `top`, `ss`, `pstree`, `ls`, `ip`, `vmstat`, `lsof`, `who`, `w`, `crontab`, `git log`, `iostat`, `git diff`, `systemctl`, `journalctl`, `docker` and `ping`, and `markdown`, `json-file`, `csv-file` and `tsv-file` for files read with `cat`, `bat` or `head`). Read those first:
+The built-in recipes live in `src/main/resources/visualisers/` (`df`, `df -i`, `free`, `uptime`, `swapon`, `du`, `lsblk`, `findmnt`, `ps` (two recipes: `ps aux` and `ps -eo pid,user,rss,comm`), `top`, `ss`, `pstree`, `ls`, `ip`, `vmstat`, `lsof`, `who`, `w`, `crontab`, `git log`, `iostat`, `git diff`, `systemctl`, `journalctl`, `docker` and `ping`, and `markdown`, `json-file`, `csv-file` and `tsv-file` for files read with `cat`, `bat` or `head`). Read those first:
 they are short.
 
 ## How it runs
@@ -43,7 +43,7 @@ missing field) makes the recipe produce nothing, so you see the real output inst
 | `id` | Lower case letters, digits and dashes. A recipe in the site directory with the same id replaces a built-in one. |
 | `title` | Heading shown over the result. |
 | `match.command` | Regular expression tested against the command. Anchor it with `^`: `echo df -h` should not match. |
-| `match.firstLine` | Optional regular expression the first non-blank output line must match. This is what stops `df -i` or `ps aux` from being misread. |
+| `match.firstLine` | Optional regular expression the first non-blank output line must match. This is what stops `df -i` or `ps -ef` from being misread. |
 | `match.as` | Optional list of names (`["md", "markdown"]`: lower case letters and digits) under which `/render <name>` runs this recipe on the last output, whatever command made it. The command and first-line patterns are not checked then; the steps still must succeed. |
 | `vars` | Values read from the command line, for steps to use (below). |
 | `steps` | The pipeline, below. |

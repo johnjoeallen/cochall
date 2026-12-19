@@ -263,8 +263,30 @@ class RecipeTests {
     }
 
     @Test
+    void psAuxBecomesASortableTableOfProcesses() {
+        JsonNode ds = run("ps aux", """
+                USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+                root           1  0.0  0.0  25400 16748 ?        Ss   Dec07   0:50 /usr/lib/systemd/systemd --system --deserialize=65
+                jallen    812  1.5  2.5 4096000 204800 pts/0    Sl+  10:05   1:02 firefox esr --new-window
+                root           2  0.0  0.0      0     0 ?        S    Dec07   0:00 [kthreadd]
+                """);
+        assertThat(ds).isNotNull();
+        assertThat(ds.get("view").get("type").asString()).isEqualTo("table");
+        assertThat(ds.get("sortable").asBoolean()).isTrue();
+        assertThat(ds.get("labelColumn").asString()).isEqualTo("COMMAND");
+        assertThat(ds.get("valueColumn").asString()).isEqualTo("RSS");
+        assertThat(ds.get("rows")).hasSize(3);
+        assertThat(ds.get("rows").get(1).get("PID").asInt()).isEqualTo(812);
+        assertThat(ds.get("rows").get(1).get("%CPU").asDouble()).isEqualTo(1.5);
+        assertThat(ds.get("rows").get(1).get("RSS").asLong()).as("KiB to bytes").isEqualTo(204800L * 1024);
+        assertThat(ds.get("rows").get(1).get("COMMAND").asString()).as("the rest of the line").isEqualTo("firefox esr --new-window");
+        assertThat(run("ps auxww", "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND\nroot 1 0.0 0.1 1000 500 ? Ss 10:00 0:01 /sbin/init\n")).isNotNull();
+    }
+
+    @Test
     void psInAnyOtherShapeIsLeftAsText() {
-        assertThat(run("ps aux", "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND\nroot 1 0.0 0.1 1000 500 ? Ss 10:00 0:01 /sbin/init\n")).isNull();
+        assertThat(run("ps -ef", "UID PID PPID C STIME TTY TIME CMD\nroot 1 0 0 Dec07 ? 00:00:50 /sbin/init\n")).isNull();
+        assertThat(run("ps aux", "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND\nroot x 0.0 0.1 1000 500 ? Ss 10:00 0:01 /sbin/init\n")).as("a PID that is not a number").isNull();
         assertThat(run("ps -eo pid,user,rss,comm", "  PID USER       RSS COMMAND\n    x root     12345 systemd\n")).isNull();
         assertThat(run("ps -eo pid,user,rss,comm", "  PID USER       RSS COMMAND\n")).as("a header and nothing else").isNull();
     }
@@ -826,7 +848,7 @@ class RecipeTests {
     }
 
     /** The built-in recipes in the order they are tried (by file name): the one list to change when a recipe is added. */
-    private static final String[] SHIPPED = { "df", "df-inodes", "free", "load", "swapon", "du", "lsblk", "findmnt", "ps", "top", "top-columns", "ss", "ss-netid", "pstree", "ls", "ip", "vmstat", "lsof", "who", "w", "crontab", "git-log", "iostat", "iostat-devices", "git-diff-stat", "markdown", "systemctl", "journalctl", "docker-ps", "docker-stats", "docker-images", "git-diff", "ping", "json-file", "csv-file", "tsv-file" };
+    private static final String[] SHIPPED = { "df", "df-inodes", "free", "load", "swapon", "du", "lsblk", "findmnt", "ps", "ps-aux", "top", "top-columns", "ss", "ss-netid", "pstree", "ls", "ip", "vmstat", "lsof", "who", "w", "crontab", "git-log", "iostat", "iostat-devices", "git-diff-stat", "markdown", "systemctl", "journalctl", "docker-ps", "docker-stats", "docker-images", "git-diff", "ping", "json-file", "csv-file", "tsv-file" };
 
     private static String[] withUptimeFirst(String[] ids) {
         String[] out = new String[ids.length + 1];

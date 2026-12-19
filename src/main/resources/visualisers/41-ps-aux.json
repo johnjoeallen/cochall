@@ -1,0 +1,13 @@
+{
+  "id": "ps-aux",
+  "title": "Processes (ps aux)",
+  "match": {
+    "command": "^ps(\\s|$)",
+    "firstLine": "^USER\\s+PID\\s+%CPU\\s+%MEM\\s+VSZ\\s+RSS\\s+TTY\\s+STAT\\s+START\\s+TIME\\s+COMMAND\\s*$"
+  },
+  "steps": [
+    { "table": { "columns": ["USER", "PID", "%CPU", "%MEM", "VSZ", "RSS", "TTY", "STAT", "START", "TIME", "COMMAND"] } },
+    { "convert": { "PID": "int", "%CPU": "number", "%MEM": "number", "VSZ": { "as": "int", "times": 1024, "unit": "bytes" }, "RSS": { "as": "int", "times": 1024, "unit": "bytes" } } }
+  ],
+  "view": { "type": "table", "label": "COMMAND", "value": "RSS", "sortable": true }
+}
