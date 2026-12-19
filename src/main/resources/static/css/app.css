@@ -87,6 +87,14 @@ body.nowrap pre.raw { white-space: pre; overflow-x: auto; }
 .bar-arrow:hover, .bar-arrow:focus-visible { color: var(--text); background: var(--track); }
 .bar-detail { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: -2px 0 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .bar-detail[hidden] { display: none; }
+.bar-row.multi { grid-template-columns: 20px 130px 1fr; align-items: start; }
+.bar-row.multi .bar-label { padding-top: 1px; }
+.measures { display: grid; gap: 3px; }
+.measure { display: grid; grid-template-columns: 40px 1fr 84px; gap: 10px; align-items: center; font-size: 12px; }
+.measure .bar-track { height: 8px; }
+.measure-name { color: var(--muted); }
+.measure-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.measure-chips .k { color: var(--muted); font-size: 12px; margin-right: 4px; }
 .bar-detail .k { color: var(--muted); margin-right: 6px; }
 .bar-track { background: var(--track); border-radius: 4px; height: 12px; display: block; overflow: hidden; }
 .bar-fill { display: block; height: 100%; border-radius: 4px; }

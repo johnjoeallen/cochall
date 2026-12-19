@@ -280,7 +280,14 @@ class RecipeTests {
         assertThat(ds.get("rows").get(1).get("%CPU").asDouble()).isEqualTo(1.5);
         assertThat(ds.get("rows").get(1).get("RSS").asLong()).as("KiB to bytes").isEqualTo(204800L * 1024);
         assertThat(ds.get("rows").get(1).get("COMMAND").asString()).as("the rest of the line").isEqualTo("firefox esr --new-window");
+        assertThat(ds.get("measureColumns")).as("the chart shows memory, CPU and virtual size").extracting(JsonNode::asString).containsExactly("RSS", "%CPU", "VSZ");
         assertThat(run("ps auxww", "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND\nroot 1 0.0 0.1 1000 500 ? Ss 10:00 0:01 /sbin/init\n")).isNotNull();
+    }
+
+    @Test
+    void psWithOnlyTheFourColumnsHasNoExtraMeasures() {
+        JsonNode ds = run("ps -eo pid,user,rss,comm", "  PID USER       RSS COMMAND\n    1 root     12345 systemd\n");
+        assertThat(ds.has("measureColumns")).isFalse();
     }
 
     @Test
@@ -799,6 +806,18 @@ class RecipeTests {
         assertThat(Recipe.parse(withDefault(bars, null)).run("t", "x 1\n").has("defaultView")).as("not set unless the recipe says").isFalse();
         assertThat(Recipe.parse(withDefault(bars, "table")).run("t", "x 1\n").get("defaultView").asString()).isEqualTo("table");
         assertThat(Recipe.parse(withDefault("{\"type\":\"table\",\"label\":\"A\",\"value\":\"B\"}", "chart")).run("t", "x 1\n").get("defaultView").asString()).isEqualTo("chart");
+    }
+
+    @Test
+    void measuresAreCheckedWhenTheRecipeLoadsAndWhenItRuns() {
+        String ok = "{\"type\":\"table\",\"label\":\"A\",\"value\":\"B\",\"measures\":[\"B\",\"C\"]}";
+        String rec = "{\"id\":\"t\",\"match\":{\"command\":\"^t\"},\"steps\":[{\"table\":{\"columns\":[\"A\",\"B\",\"C\"],\"header\":false}},{\"convert\":{\"B\":\"number\",\"C\":\"number\"}}],\"view\":";
+        assertThat(Recipe.parse(rec + ok + "}").run("t", "x 1 2\n").get("measureColumns")).hasSize(2);
+        assertBad(rec + "{\"type\":\"table\",\"label\":\"A\",\"value\":\"B\",\"measures\":[\"B\"]}}", "two to four");
+        assertBad(rec + "{\"type\":\"table\",\"measures\":[\"B\",\"C\"]}}", "label and a value");
+        assertThat(Recipe.parse(rec + "{\"type\":\"table\",\"label\":\"A\",\"value\":\"B\",\"measures\":[\"B\",\"Z\"]}}").run("t", "x 1 2\n")).as("a measure that is not a column").isNull();
+        assertThat(Recipe.parse(rec + "{\"type\":\"table\",\"label\":\"A\",\"value\":\"B\",\"measures\":[\"B\",\"A\"]}}").run("t", "x 1 2\n")).as("a measure that is not numeric").isNull();
+        assertThat(Recipe.parse(rec + "{\"type\":\"table\",\"label\":\"A\",\"value\":\"B\",\"measures\":[\"C\",\"A\"]}}").run("t", "x 1 2\n")).as("the value column must be one of them").isNull();
     }
 
     @Test

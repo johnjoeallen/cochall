@@ -12,7 +12,7 @@ export function renderRaw(raw) {
 /** A bar row with an arrow at the start of the line that expands the rest of that row's columns. */
 function expandableRow(ds, r, label, cells) {
   // The label and the bar's value are already on the line, so the expanded part shows only the other columns.
-  const extra = ds.columns.filter((c) => c.name !== ds.labelColumn && c.name !== ds.valueColumn);
+  const extra = ds.columns.filter((c) => c.name !== ds.labelColumn && c.name !== ds.valueColumn && !ds.measureColumns?.includes(c.name));
   if (!extra.length) return h('div', { class: 'bar-row' }, h('span', { class: 'bar-arrow-spacer' }), ...cells);
   const detail = h('div', { class: 'bar-detail', hidden: true }, extra.map((c) => h('span', { class: 'kv' },
     h('span', { class: 'k', text: c.name }), h('span', { class: 'v', text: String(fmtCell(r[c.name], c)) }))));
@@ -167,7 +167,42 @@ export function renderTable(ds, ui = {}) {
   return h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', {}, head), body));
 }
 
-export function renderBarChart(ds) {
+/**
+ * A table whose recipe names several measures (ps: memory, CPU and virtual size): the top rows by the chosen measure, each with a
+ * thin bar per measure on its own scale. The chips pick the measure to sort by, and the page keeps the choice across redraws.
+ */
+function renderMeasureChart(ds, ui) {
+  const lc = ds.labelColumn, names = ds.measureColumns;
+  const state = ui.measure ??= { by: ds.valueColumn };
+  if (!names.includes(state.by)) state.by = ds.valueColumn;
+  const box = h('div', { class: 'measure-chart' });
+  const draw = () => {
+    clear(box);
+    const rows = [...ds.rows].sort((a, b) => b[state.by] - a[state.by]).slice(0, 12);
+    const cols = names.map((n) => ds.columns.find((c) => c.name === n));
+    const max = names.map((n) => Math.max(...rows.map((r) => r[n]), 1));
+    box.append(h('div', { class: 'measure-chips' }, h('span', { class: 'k', text: 'Top 12 by' }), names.map((n) => h('button', {
+      class: 'chip' + (n === state.by ? ' on' : ''), type: 'button', text: n, 'aria-pressed': String(n === state.by),
+      onclick: () => { state.by = n; draw(); },
+    }))));
+    box.append(h('div', { class: 'bars' }, rows.map((r) => {
+      const row = expandableRow(ds, r, r[lc], [
+        h('span', { class: 'bar-label', text: r[lc], title: String(r[lc]) }),
+        h('span', { class: 'measures' }, names.map((n, i) => h('span', { class: 'measure' },
+          h('span', { class: 'measure-name', text: n }),
+          h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: { width: `${(r[n] / max[i]) * 100}%`, background: SERIES_COLOURS[i % SERIES_COLOURS.length] } })),
+          h('span', { class: 'bar-value wide', text: fmtCell(r[n], cols[i]) })))),
+      ]);
+      row.classList.add('multi');
+      return row;
+    })));
+  };
+  draw();
+  return box;
+}
+
+export function renderBarChart(ds, ui = {}) {
+  if (ds.measureColumns?.length > 1) return renderMeasureChart(ds, ui);
   const lc = ds.labelColumn, vc = ds.valueColumn;
   const column = ds.columns.find((c) => c.name === vc);
   const rows = [...ds.rows].sort((a, b) => b[vc] - a[vc]).slice(0, 12);

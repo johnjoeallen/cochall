@@ -31,7 +31,7 @@
 | `docker stats --no-stream` | a bar of CPU use for each container |
 | `ping -c N` | a line of the round-trip time |
 | `lsblk -J` | the block devices as a tree |
-| `ps aux`, `ps -eo pid,user,rss,comm` | a sortable table of processes, which the Chart button turns into bars of memory use. Only these two forms are drawn; `ps -ef` and other columns stay text |
+| `ps aux`, `ps -eo pid,user,rss,comm` | a sortable table of processes. The Chart button shows the top 12 with a bar each for memory (RSS), CPU and virtual size (VSZ), and chips choose which one they are sorted by (`ps -eo ...` has only memory). Only these two forms are drawn; `ps -ef` and other columns stay text |
 | `ip -j` | a sortable table of the interfaces and their addresses |
 | `cat`, `bat`, `head` of one `.md` file | a document: headings, lists, tables, links and pictures ([`/images`](help:images)) |
 | `cat`, `bat`, `head` of one `.json` file | a tree you can fold |

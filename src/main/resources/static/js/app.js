@@ -649,7 +649,7 @@ function renderView(b) {
   const ds = b.dataset;
   b.ui ??= {};
   if (b.view === 'table') return renderTable(ds, b.ui);
-  if (b.view === 'chart') return nativeIsChart(ds) ? renderNative(ds) : renderBarChart(ds);
+  if (b.view === 'chart') return nativeIsChart(ds) ? renderNative(ds) : renderBarChart(ds, b.ui);
   return renderNative(ds, imageLoading(b), b.ui); // native and tree
 }
 
