@@ -103,7 +103,8 @@ Commands with a visualisation today. The match is on the command's first word, t
 | `docker images` | Sortable table of images | Not with `--format`, `-q` or `--digests`. |
 | `ping -c N host` | A line of the round-trip time in milliseconds over the replies | Needs a count, or the command never ends. `-f` and `-q` stay text. |
 | `lsblk -J` | Expandable tree of block devices | Needs the JSON flag. Plain `lsblk` stays text. |
-| `ps -eo pid,user,rss,comm` | Sortable table | Exactly those four columns in that order. Plain `ps aux` stays text. |
+| `ps aux` | Sortable table of processes | The usual eleven columns, the whole command in the last. |
+| `ps -eo pid,user,rss,comm` | Sortable table | Exactly those four columns in that order. Any other column set (`ps -ef`) stays text. |
 | `ip -j addr` (also `link`, `-json`) | Sortable table of interfaces: state, MTU, MAC, first address | Needs the JSON flag. Plain `ip addr` stays text. |
 | `cat`, `bat` / `batcat` or `head -n N` on one `.md` or `.markdown` file | A rendered document: headings, lists, task lists, code, tables, quotes, links | Exactly one file and no other flags (`bat` may have `--plain`, `-p`, `-P`, `--paging=never`, `--color=never`). A pipe, a redirect, several files or `cat -n` stays text, because the text is no longer the file. |
 | the same on a `.json` file | Tree of any JSON that opens and closes: an arrow on every object and list, with Expand all and Collapse all | Must parse as JSON. |
