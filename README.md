@@ -7,7 +7,7 @@
 
 Beyond the command line. Command. Converse. Visualise.
 
-> **Renamed.** This project was called Shellogue. The name in the page, the help and these documents is now Cochall. What other things read is unchanged for now, so an existing install keeps working: the `SHELLOGUE_*` environment variables, the `shellogue.*` settings, the Java package `io.shellogue`, the `shellogue` database and service names, the `shellogue:<user>` tag on managed SSH keys and the `shellogue-authkeys` helper on target hosts.
+> **Renamed.** This project was called Shellogue. The name in the page, the help and these documents is now Cochall. Every `SHELLOGUE_*` environment variable below can also be given as `COCHALL_*` (the same name with the new prefix), and `COCHALL_` wins when both are set, so a deployment can move over one variable at a time. What other things read is unchanged for now, so an existing install keeps working: the `shellogue.*` settings, the Java package `io.shellogue`, the `shellogue` database and service names, the `shellogue:<user>` tag on managed SSH keys and the `shellogue-authkeys` helper on target hosts.
 
 A self-hosted, browser-based SSH workspace that presents shell sessions as conversations rather than continuous terminal screens. You run ordinary shell commands, inspect each result as an independent output block, manage several servers, optionally visualise the data, and call an AI assistant only when you ask.
 
@@ -321,6 +321,8 @@ To try a real shell against the harness, start the app with `SHELLOGUE_ALLOW_LOO
 The integration tests start their own PostgreSQL and the SSH harness through Testcontainers and are skipped where Docker is unavailable.
 
 ## Configuration
+
+Each `SHELLOGUE_` variable in this table is also accepted with the prefix `COCHALL_` (`COCHALL_SECRET`, `COCHALL_AI_API_KEY`, ...). If both are set, `COCHALL_` is used.
 
 | Setting | Environment variable | Default |
 | --- | --- | --- |
