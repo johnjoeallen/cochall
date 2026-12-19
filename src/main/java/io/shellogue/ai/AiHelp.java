@@ -31,6 +31,11 @@ final class AiHelp {
     static final int MAX_BYTES = 7_500;     // the whole block
     static final int COMMANDS_PAGE = 4_200; // the visualisation page keeps its whole table of commands and the exact form each is drawn from
     static final String COMMANDS = "visualisation";
+    static final int KEYS_PAGE = 3_200;     // the shortcuts page keeps its whole table of keys
+    static final String KEYS = "shortcuts";
+
+    /** How much of a page is kept: most are cut at a page's worth, the two that are tables of exact forms keep theirs. */
+    static int capFor(String page) { return page.equals(COMMANDS) ? COMMANDS_PAGE : page.equals(KEYS) ? KEYS_PAGE : MAX_PAGE; }
     static final int SUMMARY = 80;          // characters of a page's line in the list
 
     /** One help page: its name ({@code /help <name>}), a one-line summary, and its tidied text. */
@@ -53,7 +58,8 @@ final class AiHelp {
                     + "|\\b(prettier|nicer|easier to read|more readable) (output|results?)\\b|\\b(output|results?)\\b.{0,12}\\b(prettier|nicer|easier to read|more readable)\\b|\\brender\\b.{0,20}\\b(md|markdown|json|csv|tsv)\\b", "visualisation", "visual"),
             new Rule("\\blive (panel|button|update|refresh)\\w*|\\bmake (it|this|that|the|a)( panel)? live\\b|\\brefresh(es|ing)? (the |a |this |that )?panel\\b|\\bauto-?refresh", "visualisation", "pin"),
             new Rule("\\bai (assistant|panel|mode|context|question)s?\\b|\\b(turn|switch) (on|off) (the )?ai\\b|\\bai (on|off)\\b|\\bchat \\+ shell\\b|\\bchat only\\b|\\bcontext (button|level|mode|setting)\\b|\\bsent to the (ai|assistant)\\b", "ai"),
-            new Rule("\\bkeyboard shortcuts?\\b|\\bshortcuts?\\b|\\bctrl ?\\+|\\bcmd ?\\+|\\bhotkeys?\\b", "shortcuts"),
+            new Rule("\\bkeyboard\\b|\\bshortcuts?\\b|\\bctrl ?\\+|\\bcmd ?\\+|\\bhotkeys?\\b|\\bkey ?bindings?\\b|\\b(up|down) arrow\\b|\\barrow keys?\\b", "shortcuts"),
+            new Rule("\\b(suggested|suggests?|suggestion) commands?\\b|\\bwithout (asking|confirm\\w*)\\b|\\bskip (the )?confirm\\w*", "ai", "shortcuts"),
             new Rule("\\b(fold|collapse|expand)\\b.{0,30}\\bpanels?\\b|\\bpanels?\\b.{0,30}\\b(fold|collapse|expand)", "shortcuts", "visualisation"),
             new Rule("\\b(open|new|another|close|rename|name)\\b.{0,12}\\b(chat|terminal)s?\\b|\\bchats? (tab|and terminal)s?\\b|\\bterminal tabs?\\b", "chats-and-terminals", "chat", "terminal", "title"),
             new Rule("\\bdemo (machine|account|sandbox|host)s?\\b|\\bsandbox\\b", "demo"),
@@ -92,7 +98,7 @@ final class AiHelp {
                 if (file == null || !file.endsWith(".md")) continue;
                 String name = file.substring(0, file.length() - 3);
                 String md = new String(r.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-                pages.put(name, new Page(name, summary(md), compress(md, name.equals(COMMANDS) ? COMMANDS_PAGE : MAX_PAGE)));
+                pages.put(name, new Page(name, summary(md), compress(md, capFor(name))));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);

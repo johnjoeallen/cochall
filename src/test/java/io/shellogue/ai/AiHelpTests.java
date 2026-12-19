@@ -31,7 +31,7 @@ class AiHelpTests {
         String c = AiHelp.compress(md);
         assertThat(c).startsWith("/pin:").contains("`/pin` puts the selected output on the Dashboard.").contains("Key | What").contains("Ctrl+Up | goes up").contains("last");
         assertThat(c).doesNotContain("**", "help:", "---", "![", "\n\n\n").doesNotContain("a.png");
-        for (String name : help.pageNames()) assertThat(help.page(name).text().length()).as(name).isLessThanOrEqualTo((name.equals(AiHelp.COMMANDS) ? AiHelp.COMMANDS_PAGE : AiHelp.MAX_PAGE) + 80);
+        for (String name : help.pageNames()) assertThat(help.page(name).text().length()).as(name).isLessThanOrEqualTo(AiHelp.capFor(name) + 80);
     }
 
     @Test
@@ -81,6 +81,18 @@ class AiHelpTests {
         assertThat(s.text()).contains("top -b -n 1").contains("COLUMNS=512").contains("du").contains("docker stats --no-stream").contains("ping -c N")
                 .doesNotContain("[cut:");
         assertThat(help.page("visualisation").text()).contains("lsblk -J").contains("ip -j").contains("journalctl -o json");
+    }
+
+    @Test
+    void aKeyboardQuestionIsGivenTheWholeTableOfKeys() {
+        for (String q : new String[] { "what keyboard shortcuts are there", "is there a key binding to hop between panels", "how do I run the suggested command without asking",
+                "what do the arrow keys do in the command box", "which shortcut renames a tab" }) {
+            AiHelp.Selection s = help.forQuestion(q);
+            assertThat(s).as(q).isNotNull();
+            assertThat(s.pages()).as(q).contains("shortcuts");
+            assertThat(s.text()).as(q).contains("Ctrl+Up").contains("Ctrl+Shift+click").contains("Shift+Enter").contains("suggested").contains("Esc cancels");
+            assertThat(s.text().substring(s.text().indexOf("== /help shortcuts ==")))   .as(q + " (the keys are not cut)").doesNotContain("[cut:");
+        }
     }
 
     @Test
