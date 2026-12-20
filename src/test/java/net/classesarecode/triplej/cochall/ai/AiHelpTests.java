@@ -76,6 +76,16 @@ class AiHelpTests {
     }
 
     @Test
+    void aQuestionAboutWhichCommandsGetARingIsGivenTheCommandsPage() {
+        for (String q : new String[] { "which visuals support ring style charts", "what commands are drawn as a ring", "which commands get a donut chart",
+                "is there a ring chart for memory", "what is drawn as bars", "which output is shown as a table", "show free as a doughnut" }) {
+            assertThat(help.forQuestion(q)).as(q).isNotNull();
+            assertThat(help.forQuestion(q).pages()).as(q).contains("visualisation");
+        }
+        assertThat(help.forQuestion("how do I make a ring tone on my phone")).isNull();
+    }
+
+    @Test
     void aVisualQuestionIsGivenTheExactCommandFormsThatAreDrawn() {
         AiHelp.Selection s = help.forQuestion("how do I visualise top output");
         assertThat(s.text()).contains("top -b -n 1").contains("COLUMNS=512").contains("du").contains("docker stats --no-stream").contains("ping -c N")
