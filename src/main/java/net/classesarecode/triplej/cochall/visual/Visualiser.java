@@ -42,6 +42,16 @@ public class Visualiser {
         return java.util.Map.of();
     }
 
+    /**
+     * Why a panel for this command cannot be made live, or null when it can (or when no recipe knows the command, so there is
+     * no reason against it). Decided from the command alone, because the server repeats the command, not the output.
+     */
+    public String liveRefusal(String command) {
+        if (command == null) return null;
+        for (Recipe r : registry.all()) if (r.liveRefusal() != null && r.appliesToCommand(command)) return r.liveRefusal();
+        return null;
+    }
+
     /** The command with that environment in front of it, as the shell will run it: {@code COLUMNS=512 top -b -n 1}. */
     public static String withEnvironment(String command, java.util.Map<String, String> env) {
         if (env.isEmpty()) return command;

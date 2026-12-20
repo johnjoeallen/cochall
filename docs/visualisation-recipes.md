@@ -187,3 +187,11 @@ Output comes from a machine Cochall does not control, so a recipe treats it as h
 - Output that is not text or JSON (binary, `-o json` variants that wrap values in strings are fine).
 - Joining two commands, or timing (`/watch`): the recipe sees one command's output.
 - `--si` units (powers of 1000) for `free -h`: the output is read as powers of 1024.
+
+## Whether a panel can be live
+
+A recipe may carry `"live": "a sentence"`. It is the reason a panel for this command cannot be made live, and its presence is what
+refuses it: the page greys out the live button and shows the sentence in its tooltip, and the server refuses `live-start` for a command
+the recipe matches. Say why in a way that helps ("Repeating du reads the whole disk each time, which is slow and heavy."). The sentence
+must be 240 characters or fewer. Without `"live"`, a panel can be live, except that a `tree` or a `document` view is always refused, with
+a standard reason, because a tree cannot stay open or closed across redraws and a document is not a state that changes.

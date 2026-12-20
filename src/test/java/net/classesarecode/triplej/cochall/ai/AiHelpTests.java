@@ -104,6 +104,16 @@ class AiHelpTests {
     }
 
     @Test
+    void aQuestionAboutWhyAPanelCannotBeLiveIsGivenTheLivePages() {
+        for (String q : new String[] { "why is the live button greyed out", "why can't I make du live", "the live button is disabled on pstree" }) {
+            AiHelp.Selection s = help.forQuestion(q);
+            assertThat(s).as(q).isNotNull();
+            assertThat(s.pages()).as(q).contains("pin");
+            assertThat(s.text()).as(q).contains("cannot be live");
+        }
+    }
+
+    @Test
     void aQuestionAboutTheRefreshTimeOfALivePanelIsGivenTheLivePages() {
         for (String q : new String[] { "how do I change the refresh time", "can I set how often a live panel updates", "how fast does the live panel refresh", "what is the refresh interval" }) {
             AiHelp.Selection s = help.forQuestion(q);

@@ -298,6 +298,36 @@ class RecipeTests {
         assertThat(run("ps -eo pid,user,rss,comm", "  PID USER       RSS COMMAND\n")).as("a header and nothing else").isNull();
     }
 
+    // ---------------------------------------------------------------- which panels may be live
+
+    @Test
+    void stateThatChangesMayBeLiveButTreesDocumentsAndSlowOrStaticCommandsMayNot() {
+        for (String ok : new String[] { "df -h", "free -m", "uptime", "top -b -n 1", "ps aux", "ss -tunap", "vmstat 1 5", "docker stats --no-stream", "w", "who" }) {
+            assertThat(visual.liveRefusal(ok)).as(ok).isNull();
+        }
+        for (String no : new String[] { "du -h /var", "pstree", "lsblk", "findmnt", "ping -c 3 example.org", "docker images", "crontab -l", "git log --oneline", "cat notes.md", "git diff", "cat data.json" }) {
+            assertThat(visual.liveRefusal(no)).as(no).isNotNull().isNotBlank();
+        }
+        assertThat(visual.liveRefusal("date")).as("no recipe knows it: nothing is held against it").isNull();
+        assertThat(visual.liveRefusal("pstree")).contains("tree");
+        assertThat(visual.liveRefusal("du -h /var")).contains("slow");
+    }
+
+    @Test
+    void aDatasetCarriesTheReasonSoThePageCanDisableTheLiveButton() {
+        JsonNode tree = run("pstree", "systemd─┬─sshd\n        └─cron\n");
+        if (tree != null) assertThat(tree.get("liveRefusal").asString()).contains("tree");
+        assertThat(run("ps aux", "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND\nroot 1 0.0 0.1 1000 500 ? Ss 10:00 0:01 /sbin/init\n").has("liveRefusal")).isFalse();
+    }
+
+    @Test
+    void aRecipesLiveSettingIsASentenceAndNotEmpty() {
+        String base = "{\"id\":\"x\",\"match\":{\"command\":\"^x$\"},\"steps\":[{\"table\":{\"columns\":[\"A\"]}}],\"view\":{\"type\":\"table\"},\"live\":";
+        assertThat(Recipe.parse(base + "\"Too slow to repeat.\"}").liveRefusal()).isEqualTo("Too slow to repeat.");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Recipe.parse(base + "\"\"}")).hasMessageContaining("live");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Recipe.parse(base + "5}")).hasMessageContaining("live");
+    }
+
     // ---------------------------------------------------------------- ip
 
     private static final String IP = """
