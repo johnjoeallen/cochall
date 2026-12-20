@@ -40,6 +40,8 @@ public class ShellSocketHandler extends TextWebSocketHandler {
 
     /** How often a live panel is refreshed, as far as the page is told; the server holds it to at least {@link #LIVE_MIN_MS}. */
     static final long LIVE_INTERVAL_MS = 5_000;
+    /** The refresh intervals a person may choose for a live panel; anything else is refused, so nobody can ask for a flood. */
+    static final java.util.List<Long> LIVE_INTERVALS_MS = java.util.List.of(2_000L, 5_000L, 10_000L, 30_000L, 60_000L);
     static final long LIVE_MIN_MS = 2_000;
     /** A live panel ends by itself after this long, so one left open in a forgotten tab does not run for ever. */
     static final long LIVE_TTL_MS = 10 * 60_000;
@@ -57,6 +59,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
         final long startedAt = System.currentTimeMillis();
         volatile long lastAt;
         volatile int count;
+        long intervalMs = LIVE_INTERVAL_MS;
         volatile boolean pinned; // a pinned panel is on a dashboard someone is looking at: the time limit does not apply
         Live(String key, String user, String conv, String id, Ran ran, String target, String ip, String socket) {
             this.key = key; this.user = user; this.conv = conv; this.id = id; this.cmd = ran.cmd(); this.cwd = ran.cwd(); this.target = target; this.ip = ip; this.socket = socket;
@@ -180,16 +183,19 @@ public class ShellSocketHandler extends TextWebSocketHandler {
                             }
                         }
                         if (r == null) throw new IllegalArgumentException("That command can no longer be made live. Run it again.");
+                        long every = m.hasNonNull("interval") ? m.path("interval").asLong(-1) : LIVE_INTERVAL_MS;
+                        if (!LIVE_INTERVALS_MS.contains(every)) throw new IllegalArgumentException("Choose a refresh time of 2, 5, 10 or 30 seconds, or a minute.");
                         policy.check(r.cmd());
                         if (!live.containsKey(key) && live.values().stream().filter(l -> l.user.equals(user)).count() >= LIVE_MAX_PER_USER) {
                             throw new IllegalArgumentException("Too many live panels. Stop one first.");
                         }
                         String target = s.account() + "@" + s.host().name();
                         Live l = new Live(key, user, conv, id, r, target, ip, raw.getId());
+                        l.intervalMs = every;
                         if (live.putIfAbsent(key, l) == null) {
-                            audit.record(user, "command.live.start", target, r.cmd() + " (every " + LIVE_INTERVAL_MS / 1000 + "s, for up to " + LIVE_TTL_MS / 60_000 + " min unless pinned" + (fromHistory ? "; the command was read from this chat's kept history" : "") + ")", ip);
+                            audit.record(user, "command.live.start", target, r.cmd() + " (every " + every / 1000 + "s, for up to " + LIVE_TTL_MS / 60_000 + " min unless pinned" + (fromHistory ? "; the command was read from this chat's kept history" : "") + ")", ip);
                         }
-                        send(out, java.util.Map.of("t", "live-started", "conv", conv, "id", id, "interval", LIVE_INTERVAL_MS, "ttl", LIVE_TTL_MS));
+                        send(out, java.util.Map.of("t", "live-started", "conv", conv, "id", id, "interval", live.containsKey(key) ? live.get(key).intervalMs : every, "ttl", LIVE_TTL_MS));
                     }
                     case "live-stop" -> stopLive(user + "|" + conv + "|" + id, "stopped", out);
                     case "refresh" -> refresh(user, conv, id, s, out, m.path("pinned").asBoolean(false), ip);

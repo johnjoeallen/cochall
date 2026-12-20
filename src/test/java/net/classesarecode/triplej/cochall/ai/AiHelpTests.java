@@ -84,6 +84,16 @@ class AiHelpTests {
     }
 
     @Test
+    void aQuestionAboutTheRefreshTimeOfALivePanelIsGivenTheLivePages() {
+        for (String q : new String[] { "how do I change the refresh time", "can I set how often a live panel updates", "how fast does the live panel refresh", "what is the refresh interval" }) {
+            AiHelp.Selection s = help.forQuestion(q);
+            assertThat(s).as(q).isNotNull();
+            assertThat(s.pages()).as(q).contains("visualisation");
+            assertThat(s.text()).as(q).contains("2, 5 (default), 10 or 30 seconds");
+        }
+    }
+
+    @Test
     void aQuestionAboutSwitchingTabsIsGivenTheTabsAndTheKeys() {
         for (String q : new String[] { "how do I switch between chats and terminals", "how can I move to the next terminal", "is there a way to jump between tabs" }) {
             AiHelp.Selection s = help.forQuestion(q);

@@ -1024,10 +1024,38 @@ function exportButton(b) {
  * is redrawn in place with the new output. Only commands that ran on a real shell can be (the server repeats what it
  * recorded, never text from the page). It stops by itself when the panel is closed, after ten minutes, or when the page goes.
  */
+const LIVE_CHOICES = [[2000, '2s'], [5000, '5s'], [10000, '10s'], [30000, '30s'], [60000, '1m']];
+const LIVE_KEY = 'shellogue.liveInterval';
+/** How often this panel refreshes: what was picked on it, else what was last picked anywhere in this tab, else 5 seconds. */
+function liveChoice(b) {
+  const ok = (v) => LIVE_CHOICES.some(([ms]) => ms === v);
+  if (ok(b.liveChoice)) return b.liveChoice;
+  let last = 0;
+  try { last = Number(sessionStorage.getItem(LIVE_KEY)); } catch { /* storage unavailable: the default is used */ }
+  return ok(last) ? last : 5000;
+}
+const liveWords = (ms) => LIVE_CHOICES.find(([v]) => v === ms)?.[1] || `${ms / 1000}s`;
+
+/** The refresh time of a live panel. Changing it on a running panel starts it again at the new rate. */
+function liveInterval(b) {
+  const chosen = liveChoice(b);
+  const can = canGoLive(b);
+  return h('select', {
+    class: 'live-interval', 'aria-label': 'How often this panel refreshes', title: 'How often a live panel runs its command again',
+    disabled: !can && !b.liveOn,
+    onclick: (e) => e.stopPropagation(),
+    onchange: (e) => {
+      b.liveChoice = Number(e.target.value);
+      try { sessionStorage.setItem(LIVE_KEY, String(b.liveChoice)); } catch { /* the choice is just not remembered */ }
+      if (b.liveOn || b.livePending) { stopLive(b, true); startLive(b); } else refreshBlock(b);
+    },
+  }, ...LIVE_CHOICES.map(([ms, text]) => h('option', { value: String(ms), text, ...(ms === chosen ? { selected: true } : {}) })));
+}
+
 function liveButton(b) {
   const can = canGoLive(b);
   const label = b.liveOn ? 'Stop live updates'
-    : can ? 'Make this panel live: run the command again every 5 seconds'
+    : can ? `Make this panel live: run the command again every ${liveWords(liveChoice(b))}`
     : 'Not live: the command for this output was not kept, so the server cannot repeat it. Run the command again to make it live.';
   return iconButton(label, ['M20 12a8 8 0 1 1-2.6-5.9', 'M20 4v5h-5'], {
     className: 'live-btn' + (b.liveOn ? ' running' : ''), on: !!b.liveOn, pressed: !!b.liveOn, disabled: !can && !b.liveOn,
@@ -1045,7 +1073,7 @@ function startLive(b) {
   const conv = ownerOf(b);
   if (!conv || b.liveOn || b.livePending) return;
   b.livePending = true;
-  sendMessage({ t: 'live-start', conv: conv.serverId, id: String(b.id), ...(b.replay && b.entryId != null ? { entry: b.entryId } : {}) }).catch(() => { b.livePending = false; note(conv, 'Not connected', 'Could not reach the Cochall server.', 'error'); });
+  sendMessage({ t: 'live-start', conv: conv.serverId, id: String(b.id), interval: liveChoice(b), ...(b.replay && b.entryId != null ? { entry: b.entryId } : {}) }).catch(() => { b.livePending = false; note(conv, 'Not connected', 'Could not reach the Cochall server.', 'error'); });
 }
 
 /** Stop a panel's live updates (the panel is closed, or the button was pressed). The server is told; it does not matter if it cannot be. */
@@ -1109,7 +1137,7 @@ function outputCard(b) {
     },
   },
   h('div', { class: 'panel-actions' },
-    ...(!b.running && !folded ? [b.dataset ? visualToggle(b) : null, fromRealShell(b) ? liveButton(b) : null, copyButton(b), b.dataset?.kind === 'table' ? exportButton(b) : null, b.dataset ? pinButton(b) : null] : []),
+    ...(!b.running && !folded ? [b.dataset ? visualToggle(b) : null, fromRealShell(b) ? liveButton(b) : null, fromRealShell(b) ? liveInterval(b) : null, copyButton(b), b.dataset?.kind === 'table' ? exportButton(b) : null, b.dataset ? pinButton(b) : null] : []),
     collapseButton(b), b.running ? null : closeButton(b)),
   h('div', { class: 'meta' }, 'Shell output · ', h('span', { class: failed ? 'bad' : '', text: status }), ...ts, dur, b.liveOn ? [' · ', h('span', { class: 'live-note', text: `live, updated ${formatTime(b.refreshedAt || b.started)}` })] : [], folded ? ` · ${lineCount(b)}` : ''),
   showTitle && !folded ? h('h3', { text: b.dataset.title }) : null,
@@ -1954,7 +1982,7 @@ function onServerMessage(m) {
     case 'live-started': {
       const b = conv?.blocks.find((x) => String(x.id) === m.id);
       if (!b) return;
-      b.livePending = false; b.liveOn = true; b.liveMs = m.interval || 5000;
+      b.livePending = false; b.liveOn = true; b.liveMs = m.interval || 5000; b.liveChoice = m.interval || b.liveChoice;
       refreshBlock(b);
       scheduleLive(b);
       break;
