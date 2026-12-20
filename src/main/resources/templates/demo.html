@@ -18,18 +18,54 @@
     <p class="admin-nav"><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/hosts}">Hosts</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
 
-    <p>Each demo person has a named account on every machine below, one machine per distribution. They choose a distribution by choosing a machine. The machines are listed in <code>COCHALL_DEMO_MACHINES</code>.</p>
+    <p>Each demo person has a named account on every machine below, one machine per distribution. They choose a distribution by choosing a machine.</p>
 
     <h2>Machines</h2>
+    <p th:if="${machines.isEmpty()}">There are no machines yet, so nobody can start a demo. Add one below.</p>
     <th:block th:each="mc : ${machines}">
-      <h3 th:text="${mc.label}">Debian 13</h3>
-      <div class="alert ok" th:if="${mc.problem.isEmpty()}">Connected to <code th:text="${mc.target}">127.0.0.1:2200</code>.</div>
+      <h3><span th:text="${mc.label}">Debian 13</span> <span class="muted" th:text="${'(' + mc.key + ')'}">(debian13)</span></h3>
+      <p>Address <code th:text="${mc.target}">127.0.0.1:2200</code> · pinned key <code th:text="${mc.fingerprint}">SHA256:</code></p>
+      <div class="alert ok" th:if="${mc.problem.isEmpty()}">Connected.</div>
       <div class="alert error" th:unless="${mc.problem.isEmpty()}">
-        Cannot use the machine at <code th:text="${mc.target}">127.0.0.1:2200</code>: <span th:text="${mc.problem}">reason</span><br>
-        Visitors are told machines are not available. Check that the VM is running and reachable from this server,
-        that its address and host key are right in <code>COCHALL_DEMO_MACHINES</code>, and that the control key below is installed on it.
+        Cannot use this machine: <span th:text="${mc.problem}">reason</span><br>
+        Visitors are told machines are not available. Check that the VM is running and reachable from this server, that its address and host key are right
+        (use <strong>Fetch host key</strong> below with the same key to pin a new one), and that the control key below is installed on it.
       </div>
+      <form method="post" th:action="@{/admin/demo/machines/{key}/remove(key=${mc.key})}">
+        <button type="submit" title="People can no longer open this machine. Their accounts stay on it, and come back if it is added again.">Remove this machine</button>
+      </form>
     </th:block>
+
+    <div th:if="${pending != null}">
+      <h3>Pin this host key?</h3>
+      <p><strong th:text="${pending.label}">Debian 13</strong> · <code th:text="${pending.host + ':' + pending.port}">host:2200</code></p>
+      <div class="alert warn" th:if="${!pending.known.isEmpty() and pending.known != pending.hostKey}">There is already a machine with this key, and the key it presents now is <strong>different</strong>. Only accept it if you know the machine was rebuilt. Everyone's shells on it will be closed.</div>
+      <p>Fingerprint presented now:</p>
+      <pre><code th:text="${pending.fingerprint}">SHA256:</code></pre>
+      <form method="post" th:action="@{/admin/demo/machines}">
+        <input type="hidden" name="key" th:value="${pending.key}">
+        <input type="hidden" name="label" th:value="${pending.label}">
+        <input type="hidden" name="host" th:value="${pending.host}">
+        <input type="hidden" name="port" th:value="${pending.port}">
+        <input type="hidden" name="hostKey" th:value="${pending.hostKey}">
+        <input type="hidden" name="fingerprint" th:value="${pending.fingerprint}">
+        <button type="submit" th:text="${pending.known.isEmpty()} ? 'Pin this key and add the machine' : 'Pin this key'">Pin</button>
+      </form>
+    </div>
+
+    <h2>Add a machine</h2>
+    <p class="muted">Cochall fetches the key the machine presents. Check its fingerprint against <code>demo-vm/vm.sh host-key</code> before pinning it. Using the key of a machine that is already listed changes it, which is how a rebuilt machine is pinned again.</p>
+    <form method="post" th:action="@{/admin/demo/machines/scan}">
+      <label for="mkey">Key (lower case letters and digits, for example debian13)</label>
+      <input id="mkey" name="key" type="text" autocomplete="off" required maxlength="20" pattern="[a-z0-9]{1,20}">
+      <label for="mlabel">Label people see (for example Debian 13)</label>
+      <input id="mlabel" name="label" type="text" autocomplete="off" required maxlength="40">
+      <label for="mhost">Host name or address</label>
+      <input id="mhost" name="host" type="text" autocomplete="off" required>
+      <label for="mport">SSH port</label>
+      <input id="mport" name="port" type="text" value="2200" autocomplete="off" required>
+      <button type="submit">Fetch host key</button>
+    </form>
 
     <h2>Control key</h2>
     <p>Cochall reaches each machine with this key, and the machine lets it run exactly one command (<code>cochall-accounts</code>), nothing else. Install it on every machine with:</p>

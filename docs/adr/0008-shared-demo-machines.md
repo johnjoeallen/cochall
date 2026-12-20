@@ -20,8 +20,10 @@ reached through the `cochall-accounts` forced command) already did what the invi
 - A demo link is made by an administrator for one named person, and the username is required. Nothing creates a demo account without one.
 - Cochall holds no root credential on any machine: for each it has one SSH key that may run only `cochall-accounts`, which validates every
   argument and only touches accounts it made itself.
-- Machines are listed in `COCHALL_DEMO_MACHINES` (`key|Label|host|port|host key`). With none listed, the single machine of the earlier
-  settings is offered as Debian 13.
+- Machines are rows in the database (`demo_machine`), managed on `/admin/demo`: add (Cochall fetches the host key and the administrator
+  confirms its fingerprint), re-pin by adding again with the same key, remove. A setting would have meant a secret or variable to edit and
+  a restart for every machine added. `COCHALL_DEMO_MACHINES`, or the older single-machine settings, only fill an empty table, once, so a
+  deployment that already named its machines keeps them.
 
 ## Consequences
 

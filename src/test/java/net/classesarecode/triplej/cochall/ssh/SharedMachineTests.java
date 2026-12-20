@@ -403,7 +403,7 @@ class SharedMachineTests {
     @Test
     void theDemoPageUsesTheNewNamesAndExplainsTheKey() throws Exception {
         String page = mvc.perform(get("/admin/demo").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(page).doesNotContain("SHELLOGUE_", "authorize-control").contains("COCHALL_DEMO_MACHINES", "vm.sh authorize-accounts", "Restore all accounts");
+        assertThat(page).doesNotContain("SHELLOGUE_", "authorize-control").contains("Add a machine", "vm.sh authorize-accounts", "Restore all accounts");
     }
 
     @Test

@@ -239,6 +239,16 @@ public class SharedMachineService implements SharedAccountAssigner, DemoHostEnsu
         audit.record(user.username(), "demo.shared.release", a.username(), "account and home removed");
     }
 
+    /**
+     * Stops offering a machine: people's hosts on it are forgotten (so nobody is offered or can open it), and its accounts are left on the
+     * machine itself, which is how it comes back if the machine is added again and "Restore all accounts" is pressed. False if there was none.
+     */
+    public synchronized boolean removeMachine(String key) {
+        if (machines.find(key).isEmpty()) return false;
+        for (Account a : accounts()) hosts.findByName(hostName(a.username(), key)).ifPresent(h -> hosts.deleteDemo(h.id()));
+        return machines.remove(key);
+    }
+
     /** Null if the machine's helper answers; otherwise why not (for the administrator, not for visitors). */
     public String connectionProblem(DemoMachine m) {
         try {
