@@ -466,6 +466,7 @@ function aiComposer(conv) {
     else if (e.key === 'ArrowUp' && cursor > 0 && plain(e) && !input.value.slice(0, input.selectionStart).includes('\n')) { e.preventDefault(); recall(-1); }
     else if (e.key === 'ArrowDown' && cursor < questionHistory().length && plain(e) && !input.value.slice(input.selectionEnd).includes('\n')) { e.preventDefault(); recall(1); }
     else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) { if (hopPanel(e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault(); }
+    else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) { if (cycleTab(e.key === 'ArrowLeft' ? -1 : 1)) e.preventDefault(); }
   });
   input.addEventListener('input', () => { if (hint.textContent) say(''); });
   c = {
@@ -1179,6 +1180,29 @@ document.addEventListener('keydown', (e) => {
   if (hopPanel(e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault();
 });
 
+// Ctrl+Left / Ctrl+Right move to the previous or next tab of this host account: its chats first, then its terminals, wrapping round.
+function cycleTab(direction) {
+  if (state.view !== 'conversation') return false;
+  const c = active();
+  if (!c || !c.live) return false;
+  const ws = workspaceFor(c);
+  const tabs = [...chatsOf(ws).map((x) => ({ chat: x })), ...(hostOf(c.host)?.terminals === false ? [] : ws.terminals.map((t) => ({ t })))];
+  if (tabs.length < 2) return false;
+  const here = terminalOf(c);
+  const i = tabs.findIndex((x) => (here ? x.t === here : x.chat === c));
+  const next = tabs[(Math.max(i, 0) + direction + tabs.length) % tabs.length];
+  if (next.chat) selectChat(next.chat); else selectTab(c, next.t.key);
+  return true;
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  const t = e.target;
+  // Not while typing in some other field or a menu; the command box is fine. (A terminal is a frame: it sends its own message.)
+  if (t.closest?.('select, [contenteditable="true"]') || (t.matches?.('input, textarea') && t.id !== 'input')) return;
+  if (cycleTab(e.key === 'ArrowLeft' ? -1 : 1)) e.preventDefault();
+});
+
 function scrollToEnd() {
   const v = document.getElementById('view');
   if (v) v.scrollTop = v.scrollHeight;
@@ -1471,6 +1495,10 @@ window.addEventListener('message', (e) => {
   const { ws, t } = hit;
   const m = e.data;
   if (!m || typeof m.t !== 'string') return;
+  if (m.t === 'terminal-tab') {
+    if (m.dir === -1 || m.dir === 1) cycleTab(m.dir);
+    return;
+  }
   if (m.t === 'terminal-ready') {
     const chat = chatFor(ws, t.from);
     if (!chat) return;
