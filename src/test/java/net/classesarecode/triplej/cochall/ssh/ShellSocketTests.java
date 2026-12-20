@@ -250,6 +250,33 @@ class ShellSocketTests {
     }
 
     @Test
+    void aLivePanelRunsAtTheRefreshTimeChosenForItAndOnlyOneOfTheOfferedOnes() throws Exception {
+        Fixture f = fixture("lena", "live-host-2");
+        BlockingQueue<JsonNode> in = new LinkedBlockingQueue<>();
+        WebSocket ws = open(f.cookie(), "http://localhost:" + port, in);
+        String conv = f.conv().id().toString();
+        send(ws, java.util.Map.of("t", "attach", "conv", conv));
+        next(in, "attached");
+        send(ws, java.util.Map.of("t", "run", "conv", conv, "id", "1", "cmd", "pwd"));
+        next(in, "end");
+
+        // A client cannot ask for a flood, or for nothing.
+        for (long bad : new long[] { 1, 500, 1999, 7000, 3_600_000, -5, 0 }) {
+            send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "1", "interval", bad));
+            assertThat(next(in, "error").path("message").asString()).as("interval " + bad).contains("Choose a refresh time");
+        }
+        for (long ok : new long[] { 2_000, 5_000, 10_000, 30_000, 60_000 }) {
+            send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "1", "interval", ok));
+            assertThat(next(in, "live-started").path("interval").asLong()).as("the chosen time is the one told back").isEqualTo(ok);
+            send(ws, java.util.Map.of("t", "live-stop", "conv", conv, "id", "1"));
+            next(in, "live-ended");
+        }
+        assertThat(audit.recent(200, null).stream().filter(e -> e.actor().equals("lena") && e.action().equals("command.live.start")).map(e -> e.detail()).toList())
+                .anySatisfy(d -> assertThat(d).contains("every 30s")).anySatisfy(d -> assertThat(d).contains("every 2s"));
+        ws.sendClose(WebSocket.NORMAL_CLOSURE, "done");
+    }
+
+    @Test
     void aLivePanelRepeatsOnlyACommandThatRanAndIsAuditedOnceAtItsStartAndStop() throws Exception {
         Fixture f = fixture("livia", "live-host");
         BlockingQueue<JsonNode> in = new LinkedBlockingQueue<>();
@@ -271,9 +298,14 @@ class ShellSocketTests {
         send(ws, java.util.Map.of("t", "run", "conv", conv, "id", "3", "cmd", "cd /"));
         next(in, "end");
 
+        // Only the offered refresh times are accepted; a client cannot ask for a flood, or for nothing.
+        for (long bad : new long[] { 1, 500, 1999, 7000, 3_600_000, -5, 0 }) {
+            send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "2", "interval", bad));
+            assertThat(next(in, "error").path("message").asString()).as("interval " + bad).contains("Choose a refresh time");
+        }
         send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "2"));
         JsonNode started = next(in, "live-started");
-        assertThat(started.path("interval").asLong()).isEqualTo(5000);
+        assertThat(started.path("interval").asLong()).as("5 seconds when none is named").isEqualTo(5000);
         send(ws, java.util.Map.of("t", "refresh", "conv", conv, "id", "2"));
         JsonNode first = next(in, "refreshed");
         assertThat(first.path("data").asString()).as("run where it first ran, not where the shell is now").isEqualTo("/tmp\n");
