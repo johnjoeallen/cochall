@@ -25,6 +25,8 @@ final class FakeProvider implements AutoCloseable {
     final HttpServer server;
     final List<Seen> seen = new CopyOnWriteArrayList<>();
     final AtomicInteger status = new AtomicInteger(200);
+    /** The body sent with a non-200 status; the default echoes a secret, which must never reach a log or the person. */
+    volatile String errorBody = "{\"error\":{\"message\":\"the key sk-leaky-secret-value was rejected\"}}";
     static final String DEFAULT_ANSWER = "Disk usage is high on /var.\n\n```sh\ndf -h /var\n```\n\nThen:\n\n```sh\ndu -xh /var --max-depth=1\n```";
     volatile String answer = DEFAULT_ANSWER;
     /** Wait this long before answering at all (before the headers). */
@@ -49,7 +51,7 @@ final class FakeProvider implements AutoCloseable {
             sleep(headerDelayMillis);
             int code = status.get();
             if (code != 200) {
-                byte[] out = "{\"error\":{\"message\":\"the key sk-leaky-secret-value was rejected\"}}".getBytes(StandardCharsets.UTF_8);
+                byte[] out = errorBody.getBytes(StandardCharsets.UTF_8);
                 ex.getResponseHeaders().add("Content-Type", "application/json");
                 ex.sendResponseHeaders(code, out.length);
                 ex.getResponseBody().write(out);

@@ -102,14 +102,28 @@ final class OpenAiCompatibleProvider implements AiProvider {
         }
         int status = response.statusCode();
         if (status != 200) {
-            closeQuietly(response.body()); // the body is not read or logged: it can echo the request
-            log.warn("AI service {} answered {}", endpoint, status);
+            String reason = errorCode(response.body()); // only the short identifier: the message can echo the request
+            log.warn("AI service {} answered {}{}", endpoint, status, reason.isEmpty() ? "" : " (" + reason + ")");
             if (status == 401 || status == 403) throw new AiFailure(AiFailure.Kind.PROVIDER, "The AI service refused the server's key. An administrator needs to check it.");
             if (status == 402) throw new AiFailure(AiFailure.Kind.PROVIDER, "The AI service says the account is out of credit.");
             if (status == 429) throw new AiFailure(AiFailure.Kind.BUSY, "The AI service is busy. Try again in a moment.");
-            throw new AiFailure(AiFailure.Kind.PROVIDER, "The AI service could not answer (" + status + ").");
+            throw new AiFailure(AiFailure.Kind.PROVIDER, "The AI service could not answer (" + status + (reason.isEmpty() ? "" : ": " + reason) + ").");
         }
         return read(response, onText);
+    }
+
+    /** A short identifier like {@code unknown_model} from an error body, or empty. The free-text message is never used: it can quote the request, which holds the person's shell output. */
+    private static String errorCode(InputStream in) {
+        try (in) {
+            JsonNode root = JSON.readTree(new String(in.readNBytes(4096), StandardCharsets.UTF_8));
+            JsonNode err = root.path("error");
+            for (JsonNode n : new JsonNode[] { err.path("code"), err.path("type"), root.path("code") }) {
+                String s = n.isString() ? n.asString() : "";
+                if (s.matches("[A-Za-z0-9_.:-]{1,60}")) return s;
+            }
+        } catch (Exception e) { // not JSON, or cut short: there is simply no reason to show
+        }
+        return "";
     }
 
     private String read(HttpResponse<InputStream> response, Consumer<String> onText) throws AiFailure {
