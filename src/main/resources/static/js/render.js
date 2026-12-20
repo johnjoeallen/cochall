@@ -49,14 +49,32 @@ export function renderBars(ds, ui = {}) {
   }));
 }
 
-/** One ring of used against total, with a title above it and a legend of every figure beside it. `rows` are [label, bytes] pairs. */
-function donutBlock(title, used, total, rows, extra = []) {
+/** The colour of a figure's swatch in a legend, and of its slice of the ring: used, shared and buff/cache have their own; free and available are the empty track. */
+const SLICE_COLOURS = [[/^used$/i, 'var(--teal)'], [/^shared$/i, 'var(--blue)'], [/^buff\/cache$/i, 'var(--yellow)'], [/^(available|free)$/i, 'var(--track)']];
+const sliceColour = (label) => SLICE_COLOURS.find(([re]) => re.test(label))?.[1] || null;
+
+/**
+ * One ring of used against total, with a title above it and a legend of every figure beside it. `rows` are [label, bytes] pairs.
+ * With `slices` ([[label, bytes], ...], in order) the ring is drawn in those pieces instead of one arc of used, each in its own colour,
+ * and the pieces are cut off at the total (memory that is shared and cached can add up to more than it): free's ring is used,
+ * shared and buff/cache, with the rest empty.
+ */
+function donutBlock(title, used, total, rows, extra = [], slices = null) {
   const pct = total > 0 ? Math.round((used / total) * 100) : 0;
   const R = 52, C = 2 * Math.PI * R;
-  const svg = s('svg', { viewBox: '0 0 140 140', class: 'donut', role: 'img', 'aria-label': `${title} ${pct}% used` },
+  const pieces = slices || [['Used', used]];
+  const arcs = [];
+  let from = 0;
+  for (const [label, value] of pieces) {
+    const share = total > 0 ? Math.max(0, Math.min(value, total - from)) / total : 0;
+    if (share > 0) arcs.push(s('circle', { cx: 70, cy: 70, r: R, fill: 'none', stroke: sliceColour(label) || 'var(--teal)', 'stroke-width': 18,
+      'stroke-dasharray': `${share * C} ${C}`, 'stroke-dashoffset': String(-(from / total) * C), transform: 'rotate(-90 70 70)' }));
+    from += Math.max(0, value);
+  }
+  const svg = s('svg', { viewBox: '0 0 140 140', class: 'donut', role: 'img',
+    'aria-label': `${title} ${pct}% used` + (slices ? `, of which ${pieces.map(([l, v]) => `${formatBytes(v)} ${l}`).join(', ')}` : '') },
     s('circle', { cx: 70, cy: 70, r: R, fill: 'none', stroke: 'var(--track)', 'stroke-width': 18 }),
-    s('circle', { cx: 70, cy: 70, r: R, fill: 'none', stroke: 'var(--teal)', 'stroke-width': 18,
-      'stroke-dasharray': `${total > 0 ? Math.min(1, used / total) * C : 0} ${C}`, transform: 'rotate(-90 70 70)' }),
+    ...arcs,
     s('text', { x: 70, y: 68, 'text-anchor': 'middle', class: 'donut-pct', text: `${pct}%` }),
     s('text', { x: 70, y: 90, 'text-anchor': 'middle', class: 'donut-sub', text: `of ${formatBytes(total)}` }),
   );
@@ -64,8 +82,7 @@ function donutBlock(title, used, total, rows, extra = []) {
     h('span', { class: 'swatch', style: swatch ? { background: swatch } : { visibility: 'hidden' } }), h('span', { text: label }), h('span', { class: 'legend-val', text }));
   return h('div', { class: 'donut-block' }, title ? h('div', { class: 'donut-title', text: title }) : null,
     h('div', { class: 'donut-wrap' }, svg, h('div', { class: 'legend' },
-      ...rows.map(([label, value]) => line(label, formatBytes(value),
-        /^used$/i.test(label) ? 'var(--teal)' : /^(available|free)$/i.test(label) ? 'var(--track)' : null)),
+      ...rows.map(([label, value]) => line(label, formatBytes(value), sliceColour(label))),
       ...extra.map(([label, text]) => line(label, String(text), null)))));
 }
 
@@ -97,7 +114,10 @@ export function renderDonut(ds) {
       const total = get(v.total), used = get(v.used);
       if (!(total > 0) || used === undefined) return null; // no swap: no ring
       const name = String(k).replace(/:$/, '');
-      return donutBlock(KIND_NAMES[name] || name, used, total, rows.map((r) => [String(r[v.label]), r[v.value]]));
+      // Memory is drawn in pieces: used, then shared (tmpfs, which free counts inside buff/cache), then the rest of buff/cache. Swap is just used.
+      const shared = get('shared') || 0, cache = get('buff/cache');
+      const slices = cache !== undefined ? [['Used', used], ['shared', shared], ['buff/cache', Math.max(0, cache - shared)]] : null;
+      return donutBlock(KIND_NAMES[name] || name, used, total, rows.map((r) => [String(r[v.label]), r[v.value]]), [], slices);
     }).filter(Boolean);
     return h('div', { class: 'donut-set' }, ...blocks);
   }
