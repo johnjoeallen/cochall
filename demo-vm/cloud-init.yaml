@@ -1,5 +1,5 @@
 #cloud-config
-# First-boot configuration for the Cochall sandbox VM (Debian 13). vm.sh build fills in the @…@ values.
+# First-boot configuration for a Cochall shared demo machine (Debian or Ubuntu: anything with apt and cloud-init). vm.sh build fills in the @…@ values.
 hostname: shellogue-sandbox
 ssh_pwauth: false
 disable_root: true
@@ -36,21 +36,13 @@ mounts:
 
 package_update: true
 packages:
-  - podman
-  - uidmap
-  - passt
-  - crun
-  - netavark
-  - aardvark-dns
-  - dbus-user-session
   - nftables
-  - fuse-overlayfs
   - iproute2
   - sudo
 
 write_files:
   # What a new demo account starts with in its home folder: useradd copies /etc/skel when it makes a home, and never touches
-  # one that is kept from before a rebuild. The same two data files as the container demos; the README is about this machine.
+  # one that is kept from before a rebuild. The two sample data files and a README about this machine.
   - path: /etc/skel/README.md
     owner: root:root
     permissions: "0644"
@@ -107,6 +99,7 @@ write_files:
     owner: root:root
     permissions: "0440"
     content: |
+      # The operator (not Cochall) may install the account helper and Cochall's control key, so changes reach a running VM without a rebuild.
       sandbox ALL=(root) NOPASSWD: /usr/local/sbin/cochall-install accounts-helper, /usr/local/sbin/cochall-install control-key
       # sudo resets the environment; the request travels in SSH_ORIGINAL_COMMAND, which cochall-accounts parses and never evaluates.
       Defaults:cochall-admin env_keep += "SSH_ORIGINAL_COMMAND"
@@ -127,44 +120,7 @@ write_files:
           AllowTcpForwarding no
           AllowAgentForwarding no
           X11Forwarding no
-  - path: /usr/local/bin/shellogue-sandbox
-    owner: root:root
-    permissions: "0755"
-    encoding: b64
-    content: @WRAPPER_B64@
-  # The one thing the operator (not Cochall) may do as root: replace the wrapper above, so a change to demo-vm/shellogue-sandbox
-  # reaches a running VM without rebuilding it (demo-vm/vm.sh update). The new wrapper arrives on stdin, never from a path the
-  # sandbox user could change while it is being checked; it must be a bash script that parses, and it replaces the old one
-  # atomically. Cochall's control key is restricted to the wrapper and cannot run sudo at all.
-  - path: /usr/local/sbin/shellogue-install-wrapper
-    owner: root:root
-    permissions: "0755"
-    content: |
-      #!/bin/sh
-      set -eu
-      umask 077
-      tmp="$(mktemp /run/shellogue-wrapper.XXXXXX)"
-      new=/usr/local/bin/.shellogue-sandbox.new
-      trap 'rm -f "$tmp" "$new"' EXIT
-      head -c 65537 > "$tmp"
-      [ "$(wc -c < "$tmp")" -le 65536 ] || { echo "the wrapper is larger than 64 KiB" >&2; exit 1; }
-      [ "$(head -n 1 "$tmp")" = '#!/usr/bin/env bash' ] || { echo "the wrapper must start with #!/usr/bin/env bash" >&2; exit 1; }
-      bash -n "$tmp" || { echo "the wrapper does not parse" >&2; exit 1; }
-      install -m 0755 -o root -g root "$tmp" "$new"
-      mv -f "$new" /usr/local/bin/shellogue-sandbox
-      echo installed
-  - path: /etc/sudoers.d/shellogue-install-wrapper
-    owner: root:root
-    permissions: "0440"
-    content: |
-      sandbox ALL=(root) NOPASSWD: /usr/local/sbin/shellogue-install-wrapper ""
-  - path: /etc/shellogue-sandbox.conf
-    owner: root:root
-    permissions: "0644"
-    encoding: b64
-    content: @CONF_B64@
-  # The sandbox user may not start new outbound connections, so a container cannot reach the network from here either.
-  # Replies to inbound connections (the published sshd ports) are established, so they still flow.
+  # The operator account may not start new outbound connections. Replies to inbound connections (SSH) are established, so they still flow.
   - path: /etc/nftables.conf
     owner: root:root
     permissions: "0644"
@@ -200,60 +156,19 @@ write_files:
       ExecStart=/bin/sh -c 'ip route replace "$(cat /etc/shellogue-return-route)" via 10.0.2.2'
       [Install]
       WantedBy=multi-user.target
-  - path: /etc/sysctl.d/90-shellogue-sandbox.conf
-    owner: root:root
-    permissions: "0644"
-    content: |
-      net.ipv4.ping_group_range = 0 2147483647
-      user.max_user_namespaces = 15000
-  # Rootless containers get cpu, memory and pids limits only if cgroup v2 controllers are delegated to the user.
-  - path: /etc/systemd/system/user@.service.d/delegate.conf
-    owner: root:root
-    permissions: "0644"
-    content: |
-      [Service]
-      Delegate=cpu cpuset io memory pids
-  - path: /etc/systemd/system/shellogue-sandbox-reap.service
-    owner: root:root
-    permissions: "0644"
-    content: |
-      [Unit]
-      Description=Remove Cochall sandboxes past their absolute lifetime
-      [Service]
-      Type=oneshot
-      User=sandbox
-      Environment=XDG_RUNTIME_DIR=/run/user/1000
-      Environment=SSH_ORIGINAL_COMMAND=reap
-      ExecStart=/usr/local/bin/shellogue-sandbox
-  - path: /etc/systemd/system/shellogue-sandbox-reap.timer
-    owner: root:root
-    permissions: "0644"
-    content: |
-      [Unit]
-      Description=Reap old Cochall sandboxes every five minutes
-      [Timer]
-      OnBootSec=5min
-      OnUnitActiveSec=5min
-      [Install]
-      WantedBy=timers.target
 
 runcmd:
-  # useradd may already have allocated a range; only add one if it did not (a duplicate breaks newuidmap).
-  - grep -q '^sandbox:' /etc/subuid || echo 'sandbox:100000:65536' >> /etc/subuid
-  - grep -q '^sandbox:' /etc/subgid || echo 'sandbox:100000:65536' >> /etc/subgid
-  - sysctl --system
   - mount -o remount,hidepid=2 /proc
   - mkdir -p /srv/homes /etc/ssh/authorized
   - chmod 0711 /srv/homes
   - touch /etc/cochall-admin.keys
   - chmod 0644 /etc/cochall-admin.keys
-  - loginctl enable-linger sandbox
   - systemctl daemon-reload
-  - systemctl enable nftables shellogue-sandbox-reap.timer shellogue-return-route.service
+  - systemctl enable nftables shellogue-return-route.service
   - passwd -l root || true
 
 power_state:
   mode: poweroff
-  message: Cochall sandbox VM built
+  message: Cochall shared demo machine built
   timeout: 30
   condition: true

@@ -19,14 +19,10 @@ public class AccountController {
     private final AppUserRepository users;
     private final AccountService accounts;
     private final AuditService audit;
-    private final boolean demoSignup;
     private final boolean imageProxy;
 
     public AccountController(AppUserRepository users, AccountService accounts, AuditService audit,
-                             @org.springframework.beans.factory.annotation.Value("${shellogue.demo.enabled:false}") boolean demoEnabled,
-                             @org.springframework.beans.factory.annotation.Value("${shellogue.demo.signup:false}") boolean demoSignup,
                              @org.springframework.beans.factory.annotation.Value("${shellogue.images.proxy:false}") boolean imageProxy) {
-        this.demoSignup = demoEnabled && demoSignup;
         this.imageProxy = imageProxy;
         this.users = users;
         this.accounts = accounts;
@@ -35,7 +31,6 @@ public class AccountController {
 
     @GetMapping("/login")
     String login(Model m) {
-        m.addAttribute("demoSignup", demoSignup);
         return "login";
     }
 

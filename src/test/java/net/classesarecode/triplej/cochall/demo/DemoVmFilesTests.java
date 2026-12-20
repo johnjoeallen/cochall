@@ -7,7 +7,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The shared machine's new accounts start with the sample files, as the container demos do. */
+/** The shared machine's new accounts start with the sample files, from the skeleton. */
 class DemoVmFilesTests {
     private static String read(String p) throws Exception { return Files.readString(Path.of(p)); }
 

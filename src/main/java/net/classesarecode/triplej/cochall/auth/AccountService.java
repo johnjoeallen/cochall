@@ -72,18 +72,6 @@ public class AccountService {
 
     public record Created(AppUser user, String temporaryPassword) { }
 
-    /**
-     * A self-service demo account: no one knows its password (it signs in through emailed links), it never has to change
-     * it, and it ends at {@code expiresAt}.
-     */
-    @Transactional
-    public AppUser createSelfServiceDemo(String email, java.time.Instant expiresAt) {
-        String mail = normaliseEmail(email);
-        if (!validEmail(mail)) throw new IllegalArgumentException("Enter a valid email address.");
-        if (users.existsByEmailIgnoreCase(mail)) throw new IllegalArgumentException("That email address is already in use.");
-        return newDemo(mail, expiresAt);
-    }
-
     /** A demo account for someone who opened a link an administrator made: there is no email address, so it gets a placeholder that can never receive mail. */
     @Transactional
     public AppUser createInviteDemo(java.time.Instant expiresAt) { return newDemo(null, expiresAt); }

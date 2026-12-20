@@ -140,6 +140,8 @@ The first usable release. Keep the interface plain: commands and output blocks, 
 
 ## Stage 4A: demo sandbox machines
 
+**Update (2026-12-20): superseded.** Demos are now named accounts on shared machines, one per distribution, reached by demo links an administrator makes; there is no public sign-up and there are no per-user containers (see [ADR 0008](adr/0008-shared-demo-machines.md)). The rest of this section is the earlier design, kept for the record.
+
 **Status (2026-12-17): built for development, with self-service signup switched on for the PR preview.** The sandbox VM (`demo-vm/`), the images (`demo-images/`), the wrapper, `DemoSandboxService`, the demo-user flag, the `host.kind` bypass rules and the UI section exist, with wrapper, service and real-VM tests passing. Still to do for a server deployment: the bridged VM variant and firewall, and the stage 3 approval flow once it exists (the bypass then branches on `kind` there).
 
 Optional and off by default. It follows Stage 4 because it needs the shell, hosts and per-user keys, and it is how Cochall is demonstrated before the rest exists. Full requirements: [docs/demo-sandboxes.md](demo-sandboxes.md); decision: ADR 0007.

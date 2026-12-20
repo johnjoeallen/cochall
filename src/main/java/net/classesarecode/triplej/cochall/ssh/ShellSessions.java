@@ -30,12 +30,12 @@ public class ShellSessions {
     private final HostAccessRepository access;
     private final AppUserRepository users;
     private final SshConnector connector;
-    private final org.springframework.beans.factory.ObjectProvider<SandboxEnsurer> sandboxes;
+    private final org.springframework.beans.factory.ObjectProvider<DemoHostEnsurer> sandboxes;
     private final WorkspaceLimits limits;
 
     ShellSessions(ConversationRepository conversations, HostRepository hosts, HostAccessRepository access,
                   AppUserRepository users, SshConnector connector,
-                  org.springframework.beans.factory.ObjectProvider<SandboxEnsurer> sandboxes, WorkspaceLimits limits) {
+                  org.springframework.beans.factory.ObjectProvider<DemoHostEnsurer> sandboxes, WorkspaceLimits limits) {
         this.sandboxes = sandboxes;
         this.limits = limits;
         this.conversations = conversations;
@@ -62,7 +62,7 @@ public class ShellSessions {
         }
         // A sandbox may have been reaped since the last visit: bring it back before opening a shell on it.
         if (host.isDemo() && !byConversation.containsKey(c.id())) {
-            SandboxEnsurer ensurer = sandboxes.getIfAvailable();
+            DemoHostEnsurer ensurer = sandboxes.getIfAvailable();
             if (ensurer == null) throw new SshFailure(SshFailure.Kind.UNREACHABLE, "Demo sandboxes are not enabled.");
             ensurer.ensure(host, user.id());
         }

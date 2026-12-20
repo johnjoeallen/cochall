@@ -69,14 +69,12 @@ class SharedMachineVmIntegrationTests {
         r.add("shellogue.bootstrap.default-admin", () -> "false");
         r.add("shellogue.ssh.allow-loopback", () -> "true");
         r.add("shellogue.demo.enabled", () -> "true");
-        r.add("shellogue.demo.shared.enabled", () -> "true");
-        r.add("shellogue.demo.reap-interval", () -> "1h");
         r.add("shellogue.demo.control-port", () -> port);
-        r.add("shellogue.demo.shared.port", () -> port);
         r.add("shellogue.demo.control-host-key", () -> vmHostKey);
     }
 
     @Autowired SharedMachineService shared;
+    @Autowired DemoMachines machines;
     @Autowired SshConnector connector;
     @Autowired AccountService accounts;
 
@@ -94,8 +92,8 @@ class SharedMachineVmIntegrationTests {
         shared.assign(a, ann);
         shared.assign(b, ben);
         try {
-            Host ha = shared.provision(a);
-            Host hb = shared.provision(b);
+            Host ha = shared.provision(a, machines.all().get(0));
+            Host hb = shared.provision(b, machines.all().get(0));
             try (ClientSession s = connector.connect(ha, ann, a.id())) {
                 assertThat(s.executeRemoteCommand("id -un").strip()).isEqualTo(ann);
                 assertThat(s.executeRemoteCommand("stat -c %a ~").strip()).isEqualTo("700");
@@ -108,7 +106,7 @@ class SharedMachineVmIntegrationTests {
                 assertThat(s.executeRemoteCommand("ls /srv/homes 2>&1 || true")).contains("Permission denied");
             }
             // Providing it again (a reconnect, or a restore after a rebuild) keeps the same account and the same files.
-            shared.provision(a);
+            shared.provisionAll(a);
             try (ClientSession s = connector.connect(ha, ann, a.id())) {
                 assertThat(s.executeRemoteCommand("cat ~/note.txt").strip()).isEqualTo("mine");
             }

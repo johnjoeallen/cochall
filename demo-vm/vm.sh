@@ -1,29 +1,33 @@
 #!/usr/bin/env bash
-# The Cochall sandbox VM on this machine: plain QEMU/KVM, no libvirt, no root, no bridge.
+# A Cochall shared demo machine on this machine: plain QEMU/KVM, no libvirt, no root, no bridge. Every demo person has a named
+# account on it. Run one per distribution, each with its own COCHALL_VM_DIR, COCHALL_VM_SSH_PORT and COCHALL_VM_IMAGE_URL.
 #
-#   demo-vm/vm.sh build                  download Debian 13, install rootless Podman, set the VM up (needs internet, once)
+#   demo-vm/vm.sh build                  download the cloud image (Debian 13 by default), set the machine up (needs internet, once)
 #   demo-vm/vm.sh start                  boot it with NO network access for the guest (QEMU "restrict=yes")
-#   demo-vm/vm.sh load-images            build the demo images here and copy them into the VM
-#   demo-vm/vm.sh update                 install this checkout's demo-vm/shellogue-sandbox and cochall-accounts in the running VM (no rebuild)
-#   demo-vm/vm.sh host-key               print the VM's SSH host key (set it as COCHALL_DEMO_CONTROL_HOST_KEY)
-#   demo-vm/vm.sh authorize-control KEY  allow Cochall's control key to run ONLY shellogue-sandbox
-#   demo-vm/vm.sh authorize-accounts KEY  allow Cochall's key to run ONLY cochall-accounts (the shared machine's accounts)
+#   demo-vm/vm.sh update                 install this checkout's cochall-accounts in the running VM (no rebuild)
+#   demo-vm/vm.sh host-key               print the VM's SSH host key (it goes in COCHALL_DEMO_MACHINES)
+#   demo-vm/vm.sh authorize-accounts KEY  allow Cochall's key to run ONLY cochall-accounts (it makes and removes the accounts)
 #   demo-vm/vm.sh status | stop | ssh [args] | destroy
+#
+# Another distribution (one that uses apt and cloud-init, such as Ubuntu 24.04), on another port and in its own directory:
+#   COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu24 COCHALL_VM_SSH_PORT=2201 \
+#   COCHALL_VM_IMAGE_URL=https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img demo-vm/vm.sh build
+# The same environment must then be given to every later vm.sh command for that machine. Cochall lists the machines in
+# COCHALL_DEMO_MACHINES (see docs/running-a-demo.md).
 #
 # The people's home directories are on a second disk, $STATE/home.qcow2 (COCHALL_VM_HOME_DISK, default 20G). It is made
 # once and `destroy` keeps it, so a rebuilt VM gets the same files back. Delete it yourself to wipe everyone's homes.
 #
 # The VM's SSH host key is made once, on this machine ($STATE/host_ed25519), and put into every VM built here: destroying
-# and rebuilding the VM does not change it, so COCHALL_DEMO_CONTROL_HOST_KEY stays valid.
+# and rebuilding the VM does not change it, so the host key in COCHALL_DEMO_MACHINES stays valid.
 #
 # The guest reaches nothing: user-mode networking with restrict=yes drops every outbound connection. The host reaches
-# the guest on 127.0.0.1 (SSH on 2200, sandboxes on 22000-22039), which is where a Cochall on this machine connects.
+# the guest on 127.0.0.1 (SSH on COCHALL_VM_SSH_PORT, 2200 by default), which is where a Cochall on this machine connects.
 # To let a Cochall on ANOTHER machine use it, also listen on this machine's LAN address:
 #   COCHALL_VM_BIND=10.0.0.160 demo-vm/vm.sh start
 # which also needs the VM built with a route back to that network (once, when you build it):
 #   COCHALL_VM_CLIENT_NET=10.0.0.0/24 demo-vm/vm.sh build
-# and allow only that Cochall to reach those ports (see docs/running-a-demo.md); the guest itself still reaches nothing. Cochall's egress policy blocks loopback by default, so run it with COCHALL_ALLOW_LOOPBACK=true.
-# On a server, use a bridge instead (see docs/running-a-demo.md).
+# and allow only that Cochall to reach that port (see docs/running-a-demo.md); the guest itself still reaches nothing. Cochall's egress policy blocks loopback by default, so run it with COCHALL_ALLOW_LOOPBACK=true.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -34,9 +38,7 @@ CPUS="${COCHALL_VM_CPUS:-4}"
 DISK="${COCHALL_VM_DISK:-24G}"
 HOME_DISK="${COCHALL_VM_HOME_DISK:-20G}"
 SSH_PORT="${COCHALL_VM_SSH_PORT:-2200}"
-PORT_MIN="${COCHALL_VM_PORT_MIN:-22000}"   # the ports are only worth changing to run a second VM beside the first, for testing
-PORT_MAX="${COCHALL_VM_PORT_MAX:-22039}"
-[[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$PORT_MIN" =~ ^[0-9]{1,5}$ && "$PORT_MAX" =~ ^[0-9]{1,5}$ && "$PORT_MIN" -le "$PORT_MAX" ]] || { echo "error: bad COCHALL_VM_SSH_PORT or port range" >&2; exit 1; }
+[[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] || { echo "error: bad COCHALL_VM_SSH_PORT" >&2; exit 1; }
 GUEST_IP=10.0.2.15   # the fixed address QEMU's user-mode network gives the guest
 CLIENT_NET="${COCHALL_VM_CLIENT_NET:-}"   # build time: the network a remote Cochall connects from, e.g. 10.0.0.0/24
 BIND="${COCHALL_VM_BIND:-}"   # optional extra address (this machine's LAN address) the forwarded ports also listen on
@@ -54,11 +56,10 @@ vm_ssh() { ssh $(ssh_opts) sandbox@127.0.0.1 "$@"; }
 running() { [ -f "$STATE/qemu.pid" ] && kill -0 "$(cat "$STATE/qemu.pid")" 2>/dev/null; }
 
 forwards() {
-    local addr p
+    local addr
     for addr in 127.0.0.1 ${BIND:+"$BIND"}; do
         [ "$addr" = 127.0.0.1 ] || printf ','
         printf 'hostfwd=tcp:%s:%s-:22' "$addr" "$SSH_PORT"
-        for ((p = PORT_MIN; p <= PORT_MAX; p++)); do printf ',hostfwd=tcp:%s:%s-%s:%s' "$addr" "$p" "$GUEST_IP" "$p"; done
     done
 }
 
@@ -88,16 +89,14 @@ cmd_build() {
 
     [[ -z "$CLIENT_NET" || "$CLIENT_NET" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}/[0-9]{1,2}$ ]] \
         || die "COCHALL_VM_CLIENT_NET must look like 10.0.0.0/24"
-    local pub wrapper conf accounts
+    local pub accounts
     pub="$(cat "$STATE/operator.pub")"
-    wrapper="$(base64 -w0 "$HERE/shellogue-sandbox")"
     accounts="$(base64 -w0 "$HERE/cochall-accounts")"
     local skel_readme skel_servers skel_metrics
     skel_readme="$(base64 -w0 "$HERE/skel/README.md")"
     skel_servers="$(base64 -w0 "$HERE/../demo-images/files/servers.csv")"
     skel_metrics="$(base64 -w0 "$HERE/../demo-images/files/metrics.json")"
-    conf="$(printf 'BIND=%s\nPORT_MIN=%s\nPORT_MAX=%s\nMAX_CONTAINERS=20\nMAX_LIFETIME_SECONDS=14400\nIMAGE_debian13=localhost/shellogue-demo:debian13\nIMAGE_ubuntu24=localhost/shellogue-demo:ubuntu24\nIMAGE_rocky9=localhost/shellogue-demo:rocky9\n' "$GUEST_IP" "$PORT_MIN" "$PORT_MAX" | base64 -w0)"
-    sed -e "s|@OPERATOR_KEY@|$pub|" -e "s|@WRAPPER_B64@|$wrapper|" -e "s|@CONF_B64@|$conf|" -e "s|@ACCOUNTS_B64@|$accounts|" -e "s|@SKEL_README_B64@|$skel_readme|" -e "s|@SKEL_SERVERS_B64@|$skel_servers|" -e "s|@SKEL_METRICS_B64@|$skel_metrics|" -e "s|@RETURN_ROUTE@|$CLIENT_NET|" \
+    sed -e "s|@OPERATOR_KEY@|$pub|" -e "s|@ACCOUNTS_B64@|$accounts|" -e "s|@SKEL_README_B64@|$skel_readme|" -e "s|@SKEL_SERVERS_B64@|$skel_servers|" -e "s|@SKEL_METRICS_B64@|$skel_metrics|" -e "s|@RETURN_ROUTE@|$CLIENT_NET|" \
         "$HERE/cloud-init.yaml" > "$STATE/user-data"
     {
         echo
@@ -112,7 +111,7 @@ cmd_build() {
     echo "==> first boot (this is the only time the guest has network access; it installs packages, then powers off)"
     # shellcheck disable=SC2046
     timeout 1500 qemu-system-x86_64 $(qemu_common) -no-reboot -netdev user,id=n0 -device virtio-net-pci,netdev=n0
-    echo "==> built. Next: $0 start && $0 load-images"
+    echo "==> built. Next: $0 start, then $0 host-key and $0 authorize-accounts KEY"
 }
 
 cmd_start() {
@@ -154,38 +153,16 @@ PY
 
 cmd_status() {
     if running; then
-        echo "running (pid $(cat "$STATE/qemu.pid")); ssh: $0 ssh; control host: 127.0.0.1:$SSH_PORT; sandboxes: 127.0.0.1:$PORT_MIN-$PORT_MAX"
+        echo "running (pid $(cat "$STATE/qemu.pid")); ssh: $0 ssh; machine: 127.0.0.1:$SSH_PORT"
         ss -ltn 2>/dev/null | awk -v p=":$SSH_PORT" '$4 ~ p"$" && $4 !~ /^127\./ {print "also listening on " $4 " (for a Cochall on another machine)"}'
     else echo "stopped"; fi
 }
 
-cmd_load_images() {
-    running || die "start the VM first"
-    local ssh_cmd
-    ssh_cmd="ssh $(ssh_opts) sandbox@127.0.0.1"
-    SANDBOX_SSH="$ssh_cmd" "$HERE/../demo-images/build.sh" --load
-}
-
 cmd_update() {
     running || die "start the VM first"
-    vm_ssh 'sudo -n /usr/local/sbin/shellogue-install-wrapper' < "$HERE/shellogue-sandbox" >/dev/null 2>&1 \
-        || die "the VM could not install the wrapper. A VM built before 'update' existed has no installer: rebuild it once ($0 stop && $0 destroy && $0 build). If it has one, the wrapper may not parse: run 'bash -n $HERE/shellogue-sandbox'"
     vm_ssh 'sudo -n /usr/local/sbin/cochall-install accounts-helper' < "$HERE/cochall-accounts" >/dev/null 2>&1 \
-        || die "the VM could not install cochall-accounts. A VM built before the shared machine existed has no installer: rebuild it once ($0 stop && $0 destroy && $0 build); the homes' disk is kept"
-    local want have
-    want="$(sha256sum "$HERE/shellogue-sandbox" | cut -d' ' -f1)"
-    have="$(vm_ssh 'sha256sum /usr/local/bin/shellogue-sandbox' | cut -d' ' -f1)"
-    [ "$want" = "$have" ] || die "the installed wrapper is not the one in this checkout"
-    echo "wrapper updated (sha256 ${want:0:12}). Sandboxes already running keep their old layout until they are reset."
-}
-
-cmd_authorize() {
-    local key="${1:-}"
-    [[ "$key" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]{1,200}(\ [A-Za-z0-9@._:-]{1,64})?$ ]] || die "give the control key as one ssh-ed25519 public key line"
-    running || die "start the VM first"
-    local b64
-    b64="$(printf '%s' "$key" | base64 -w0)"
-    vm_ssh "k=\$(printf %s '$b64' | base64 -d); f=\$HOME/.ssh/authorized_keys; grep -qF \"\$k\" \$f || printf 'restrict,command=\"/usr/local/bin/shellogue-sandbox\" %s\n' \"\$k\" >> \$f; echo authorized"
+        || die "the VM could not install cochall-accounts. A VM built before it had an installer has none: rebuild it once ($0 stop && $0 destroy && $0 build); the homes' disk is kept"
+    echo "account helper updated (sha256 $(sha256sum "$HERE/cochall-accounts" | cut -c1-12))"
 }
 
 cmd_authorize_accounts() {
@@ -213,11 +190,9 @@ case "${1:-}" in
     stop) cmd_stop ;;
     status) cmd_status ;;
     ssh) shift; vm_ssh "$@" ;;
-    load-images) cmd_load_images ;;
     update) cmd_update ;;
     host-key) cmd_host_key ;;
-    authorize-control) cmd_authorize "${2:-}" ;;
     authorize-accounts) cmd_authorize_accounts "${2:-}" ;;
     destroy) cmd_destroy ;;
-    *) sed -n '2,19p' "$0"; exit 1 ;;
+    *) sed -n '2,21p' "$0"; exit 1 ;;
 esac

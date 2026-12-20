@@ -40,18 +40,17 @@
     </table>
     <th:block th:if="${demoLinks}">
       <h2>Demo links</h2>
-      <p>Make a link to send to anyone. Whoever opens it gets a demo of their own, and can come back to it with the same link while the demo runs. If the demo has ended but the link is still good, opening it starts a new one. Each link is for one person, so send one link per person.</p>
+      <p>Make a link for one person. Whoever opens it gets their own account on the shared demo machine, and can come back to it with the same link while the demo runs. If the demo has ended but the link is still good, opening it starts a new one. Send one link per person.</p>
       <form method="post" th:action="@{/admin/users/demo-links}">
         <label for="note">Who is it for? (only you see this)</label>
         <input id="note" name="note" type="text" maxlength="80" autocomplete="off">
-        <th:block th:if="${sharedMachine}">
-          <label for="username">Username on the shared demo machine (optional)</label>
-          <input id="username" name="username" type="text" maxlength="31" pattern="[a-z][a-z0-9_\-]{2,30}" autocomplete="off" placeholder="leave empty for a container of their own">
-          <p>With a username, this person gets a named account on the shared machine, and keeps it, and their files, for as long as the link is good.</p>
-        </th:block>
+        <label for="username">Username on the shared demo machine</label>
+        <input id="username" name="username" type="text" maxlength="31" pattern="[a-z][a-z0-9_\-]{2,30}" autocomplete="off" required th:disabled="${!sharedMachine}">
+        <p class="muted">This person gets a named account on the shared machine, and keeps it, and their files, for as long as the link is good. Lower case letters, digits, <code>_</code> and <code>-</code>, 3 to 31 characters, starting with a letter.</p>
+        <div class="alert warn" th:unless="${sharedMachine}">The shared demo machine is not switched on for this server, so demo links cannot be made.</div>
         <label for="days">Good for (days, 1 to 30)</label>
         <input id="days" name="days" type="number" min="1" max="30" value="7" required>
-        <button type="submit">Make a demo link</button>
+        <button type="submit" th:disabled="${!sharedMachine}">Make a demo link</button>
       </form>
       <table th:if="${!invites.isEmpty()}">
         <thead><tr><th>For</th><th>Made by</th><th>Made</th><th>State</th><th>Link works until</th><th>Demo account</th><th></th></tr></thead>

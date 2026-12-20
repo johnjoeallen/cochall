@@ -1,6 +1,6 @@
 # Feature: demo sandbox machines
 
-Status: built for development (plan stage 4A); see [Running a demo](running-a-demo.md). Off by default. Revised 2026-12-17: sandboxes run
+Status: **historical: superseded by [ADR 0008](adr/0008-shared-demo-machines.md)**, which replaced the per-user containers described here with named accounts on shared demo machines. Was built for development (plan stage 4A); see [Running a demo](running-a-demo.md). Off by default. Revised 2026-12-17: sandboxes run
 in rootless Podman on a dedicated virtual machine, driven through a forced-command wrapper, instead of a Docker-in-Docker
 daemon the web app controls (see [ADR 0007](adr/0007-demo-sandboxes.md)).
 
