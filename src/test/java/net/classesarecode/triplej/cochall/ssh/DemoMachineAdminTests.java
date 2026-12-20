@@ -128,8 +128,17 @@ class DemoMachineAdminTests {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Fedora 42")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("10.0.0.7:2202")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(SshConnector.fingerprintOf(KEY_B))))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Add a machine")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Add a machine")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-fedora COCHALL_VM_SSH_PORT=2202 demo-vm/vm.sh authorize-accounts")));
         mvc.perform(admin(post("/admin/demo/machines/fedora/remove")));
+    }
+
+    @Test
+    void eachMachineGetsTheCommandThatInstallsTheControlKeyOnIt() {
+        assertThat(DemoAdminController.authorizeCommand(new DemoMachine("debian13", "Debian 13", "h", 2200, KEY_A), "ssh-ed25519 AAAA"))
+                .isEqualTo("demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA'");
+        assertThat(DemoAdminController.authorizeCommand(new DemoMachine("ubuntu24", "Ubuntu 24.04", "h", 2201, KEY_A), "ssh-ed25519 AAAA"))
+                .isEqualTo("COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu24 COCHALL_VM_SSH_PORT=2201 demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA'");
     }
 
     @Test

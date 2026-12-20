@@ -85,10 +85,20 @@ class DemoAdminController {
         return render(m, failed.isEmpty() ? null : "Some accounts could not be made: " + String.join("; ", failed));
     }
 
+    /**
+     * The command, run on the machine that hosts the VM, that installs the control key on this one. The first VM lives in the default
+     * directory on port 2200; any other is built in its own directory (cochall-demo-vm-KEY) on its own port, so its commands say so.
+     */
+    static String authorizeCommand(DemoMachine x, String controlKey) {
+        String prefix = x.port() == 2200 ? "" : "COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-" + x.key() + " COCHALL_VM_SSH_PORT=" + x.port() + " ";
+        return prefix + "demo-vm/vm.sh authorize-accounts '" + controlKey + "'";
+    }
+
     private String render(Model m, String error) {
         List<Map<String, String>> rows = machines.all().stream().map(x -> {
             String problem = shared.connectionProblem(x);
-            return Map.of("key", x.key(), "label", x.label(), "target", x.host() + ":" + x.port(), "fingerprint", SshConnector.fingerprintOf(x.hostKey()), "problem", problem == null ? "" : problem);
+            return Map.of("key", x.key(), "label", x.label(), "target", x.host() + ":" + x.port(), "fingerprint", SshConnector.fingerprintOf(x.hostKey()), "problem", problem == null ? "" : problem,
+                    "authorize", authorizeCommand(x, connector.controlPublicKey()));
         }).toList();
         m.addAttribute("machines", rows);
         m.addAttribute("sharedAccounts", shared.accounts());
