@@ -4,6 +4,8 @@
 
 ## What is recognised
 
+A table with more rows than fit is drawn from its first rows, with a note saying so.
+
 | Command | Drawn as |
 | --- | --- |
 | `df` | a bar for each filesystem, coloured as it fills, with the exact figures one click away |

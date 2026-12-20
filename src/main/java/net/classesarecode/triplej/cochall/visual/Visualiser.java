@@ -60,6 +60,44 @@ public class Visualiser {
         return b + command.stripLeading();
     }
 
+    /**
+     * For output that was longer than is kept: what was kept, cut at its last whole line, drawn as far as it goes. Only a table can be
+     * (the first rows of a list are still a list); the dataset says it is partial and has no total, as nobody counted the rest.
+     */
+    public ObjectNode visualisePrefix(String command, String prefix) {
+        int cut = prefix == null ? -1 : prefix.lastIndexOf('\n');
+        if (cut <= 0) return null;
+        ObjectNode ds = visualise(command, prefix.substring(0, cut + 1));
+        if (ds == null || !"table".equals(ds.path("view").path("type").asString())) return null;
+        ds.put("partial", true);
+        ds.remove("rowsTotal");
+        ds.put("rowsShown", ds.path("rows").size());
+        return ds;
+    }
+
+    /**
+     * A dataset that would be too big to send, cut down to the first rows that fit and marked partial; unchanged if it fits already.
+     * Null when it is too big and is not a table (a chart of some of the data would mislead).
+     */
+    public static ObjectNode fit(ObjectNode ds, int maxChars) {
+        if (ds == null) return null;
+        int length = ds.toString().length();
+        if (length <= maxChars) return ds;
+        if (!"table".equals(ds.path("view").path("type").asString()) || !(ds.get("rows") instanceof tools.jackson.databind.node.ArrayNode rows) || rows.size() < 2) return null;
+        int total = ds.has("rowsTotal") ? ds.get("rowsTotal").asInt() : rows.size();
+        boolean countKnown = ds.has("rowsTotal") || !ds.path("partial").asBoolean(false);
+        while (length > maxChars && rows.size() > 1) {
+            int keep = Math.max(1, (int) Math.min(rows.size() - 1L, (long) rows.size() * maxChars / length * 9 / 10));
+            while (rows.size() > keep) rows.remove(rows.size() - 1);
+            length = ds.toString().length();
+        }
+        if (length > maxChars) return null;
+        ds.put("partial", true);
+        ds.put("rowsShown", rows.size());
+        if (countKnown) ds.put("rowsTotal", total); else ds.remove("rowsTotal");
+        return ds;
+    }
+
     /** {@code output} must already be sanitised (see {@link OutputSanitizer}). Returns null when no recipe fits. */
     public ObjectNode visualise(String command, String output) {
         if (command == null || output == null || output.isBlank() || output.length() > MAX_OUTPUT) return null;

@@ -28,8 +28,8 @@ final class AiHelp {
 
     static final int MAX_PAGE = 1_800;      // characters of one page
     static final int MAX_PAGES = 3;         // pages sent with one question
-    static final int MAX_BYTES = 7_500;     // the whole block
-    static final int COMMANDS_PAGE = 4_200; // the visualisation page keeps its whole table of commands and the exact form each is drawn from
+    static final int MAX_BYTES = 9_500;     // the whole block
+    static final int COMMANDS_PAGE = 5_000; // the visualisation page keeps its whole table of commands and the exact form each is drawn from
     static final String COMMANDS = "visualisation";
     static final int KEYS_PAGE = 3_200;     // the shortcuts page keeps its whole table of keys
     static final String KEYS = "shortcuts";

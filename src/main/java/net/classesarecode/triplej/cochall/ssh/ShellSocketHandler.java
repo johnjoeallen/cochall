@@ -157,7 +157,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
                             var end = new java.util.LinkedHashMap<String, Object>();
                             end.put("t", "end"); end.put("conv", conv); end.put("id", id); end.put("exit", exit);
                             end.put("cwd", cwd); end.put("ms", millis); end.put("note", note == null ? "" : note);
-                            var dataset = tooLong[0] ? null : dataset(cmd, captured.toString());
+                            var dataset = tooLong[0] ? datasetOfPrefix(cmd, captured.toString()) : dataset(cmd, captured.toString());
                             if (dataset != null) end.put("dataset", dataset);
                             if (!tooLong[0]) needsTerminal(cmd, exit, captured.toString(), s, user, ip).ifPresent(n -> end.put("needsTerminal", n));
                             // Recorded before the page is told, so it can say which kept entry a panel is when it saves how the panel was left.
@@ -244,10 +244,24 @@ public class ShellSocketHandler extends TextWebSocketHandler {
     /** What a recipe makes of this command's output, or null: then the page just shows the text. Never fails the command. */
     private JsonNode dataset(String cmd, String output) {
         try {
-            JsonNode ds = visualiser.visualise(cmd, net.classesarecode.triplej.cochall.visual.OutputSanitizer.clean(output));
-            return ds != null && ds.toString().length() < 700_000 ? ds : null;
+            var ds = visualiser.visualise(cmd, net.classesarecode.triplej.cochall.visual.OutputSanitizer.clean(output));
+            return net.classesarecode.triplej.cochall.visual.Visualiser.fit(ds, DATASET_MAX_CHARS); // too big: its first rows, said to be only that
         } catch (RuntimeException e) {
             log.debug("visualisation failed: {}", e.toString());
+            return null;
+        }
+    }
+
+    /** The most of a dataset that is sent to the page in one message; a bigger table is cut to its first rows. */
+    static final int DATASET_MAX_CHARS = 700_000;
+
+    /** The dataset for output that was longer than is kept: its first whole lines, if they are a table; else nothing. */
+    private JsonNode datasetOfPrefix(String cmd, String kept) {
+        try {
+            var ds = visualiser.visualisePrefix(cmd, net.classesarecode.triplej.cochall.visual.OutputSanitizer.clean(kept));
+            return net.classesarecode.triplej.cochall.visual.Visualiser.fit(ds, DATASET_MAX_CHARS);
+        } catch (RuntimeException e) {
+            log.debug("visualisation of a long output failed: {}", e.toString());
             return null;
         }
     }
@@ -288,7 +302,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
                     end.put("t", "refreshed"); end.put("conv", conv); end.put("id", id); end.put("exit", exit); end.put("ms", millis);
                     end.put("at", System.currentTimeMillis()); end.put("truncated", tooLong[0]);
                     end.put("data", tooLong[0] ? "" : captured.toString());
-                    var dataset = tooLong[0] ? null : dataset(l.cmd, captured.toString());
+                    var dataset = tooLong[0] ? datasetOfPrefix(l.cmd, captured.toString()) : dataset(l.cmd, captured.toString());
                     if (dataset != null) end.put("dataset", dataset);
                     send(out, end);
                 }
