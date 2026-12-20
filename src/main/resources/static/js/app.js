@@ -34,9 +34,8 @@ const state = {
   paletteIndex: 0,
   me: null,
   demoImages: [], // the demo machines a demo user may start: { key, label, host }
-  demoBusy: null, // key of the sandbox being started
+  demoBusy: null, // key of the machine being opened
   demoError: '',
-  demoWait: null, // { position, message } while waiting for a free machine
   imagesAuto: false, // /images on: fetch the remote images of every document (until the page is reloaded)
   visualPrefs: {}, // recipe id -> 'table' | 'chart', this user's last choice, loaded after sign-in
   live: false, // true when the user has real hosts; otherwise the simulated demo is shown
@@ -1513,15 +1512,11 @@ function renderKeys() {
 function renderDemoMachines() {
   clear(document.getElementById('view')).append(h('div', { class: 'blocks' }, h('div', { class: 'card' },
     h('h3', { text: 'Demo machines' }),
-    h('p', { text: 'Pick a machine to start. It is created for you in a few seconds, you can do anything you like on it, and it is thrown away after it has sat idle for a while.' }),
-    state.demoWait ? h('div', { class: 'alert warn', role: 'status' },
-      h('strong', { text: 'We are at capacity. ' }), 'Please wait: we will connect you as soon as a machine is free. ',
-      h('span', { text: `You are number ${state.demoWait.position} in the queue.` }), ' ',
-      h('button', { class: 'link', type: 'button', text: 'Cancel', onclick: cancelWaiting })) : null,
+    h('p', { text: 'Pick a distribution. You have your own account on each machine, with a home folder that is kept for as long as your demo lasts.' }),
     ...state.demoImages.map((i) => h('p', {}, h('button', { class: 'nav-item host', disabled: !!state.demoBusy, onclick: () => startSandbox(i.key) },
       state.demoBusy === i.key ? busyLabel(i) : i.label))),
     state.demoError ? h('p', { class: 'error', role: 'alert', text: state.demoError }) : '',
-    h('p', { class: 'muted', text: 'Demo machines have no internet access and nothing on them is kept.' }))));
+    h('p', { class: 'muted', text: 'Demo machines have no internet access. Your files are removed when your demo ends.' }))));
 }
 
 function render() {
@@ -1647,18 +1642,9 @@ function renderNav() {
     ...(state.demoImages.length ? [
       h('div', { class: 'nav-title', text: 'Demo machines' }),
       ...state.demoImages.map((i) => h('button', {
-        class: 'nav-item host', disabled: !!state.demoBusy, title: i.host ? 'Open your sandbox' : 'Create a temporary sandbox',
+        class: 'nav-item host', disabled: !!state.demoBusy, title: `Open your account on ${i.label}`,
         onclick: () => startSandbox(i.key),
       }, h('span', { class: 'dot ' + (i.host ? 'up' : 'down') }), state.demoBusy === i.key ? busyLabel(i) : i.label)),
-      ...(state.demoWait ? [
-        h('div', { class: 'hint', text: `At capacity: you are number ${state.demoWait.position} in the queue.` }),
-        h('button', { class: 'nav-item conv', onclick: cancelWaiting, text: 'Cancel waiting' }),
-      ] : []),
-      ...(state.demoImages.some((i) => i.key === SHARED_KEY) ? [] : [h('div', { class: 'hint', text: 'Temporary. Removed after a while idle.' })]),
-      ...state.demoImages.filter((i) => i.host && i.key !== SHARED_KEY).map((i) => h('button', {
-        class: 'nav-item conv', disabled: !!state.demoBusy, title: 'Throw this sandbox away and start a fresh one',
-        onclick: () => startSandbox(i.key, true),
-      }, `Reset ${i.label}`)),
     ] : []),
     // Live chats are tabs on their host account, so only the simulated demo's conversations are listed here.
     ...(state.conversations.some((c) => !c.live) ? [
@@ -1986,80 +1972,37 @@ async function loadDemoImages() {
   state.demoImages = r && r.ok ? (await r.json()).images || [] : [];
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Opens the person's account on this machine (the server makes it first if it is not there), then opens a shell on it. */
+const busyLabel = () => 'Opening your account…';
 
-/**
- * Creates (or reuses, or with reset replaces) the user's sandbox, then opens a shell on it. When every machine is in
- * use the server answers 202 with a place in the queue; this asks again every few seconds and connects as soon as it is
- * this user's turn and a machine is free.
- */
-const SHARED_KEY = 'shared'; // the person's own account on the shared machine, offered in place of the containers
-/** What the machine's button says while it is being got ready: an account on the shared machine is opened, a container is started. */
-const busyLabel = (i) => (state.demoWait ? 'Waiting for a free machine…' : i.key === SHARED_KEY ? 'Opening your account…' : 'Starting your sandbox…');
-
-async function startSandbox(key, reset = false) {
+async function startSandbox(key) {
   if (state.demoBusy) return;
   state.demoBusy = key;
   state.demoError = '';
-  state.demoWait = null;
   render();
   try {
-    let first = true;
-    for (;;) {
-      const r = await fetch(`/api/demo/${encodeURIComponent(key)}/${reset && first ? 'reset' : 'start'}`, { method: 'POST', headers: csrfHeaders() });
-      first = false;
-      if (state.demoBusy !== key) return; // cancelled while the request was in flight
-      if (r.status === 202) {
-        state.demoWait = await r.json();
-        render();
-        await sleep(4000);
-        if (state.demoBusy !== key) return;
-        continue;
-      }
-      if (!r.ok) {
-        const j = await r.json().catch(() => ({}));
-        throw new Error(j.message || 'The sandbox could not be started. Please try again in a moment.');
-      }
-      const j = await r.json();
-      await loadDemoImages();
-      const hosts = await fetch('/api/hosts', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : []));
-      for (const x of hosts) {
-        if (!state.hosts.some((k) => k.live && k.name === x.name)) state.hosts.push({ name: x.name, hostname: x.hostname, accounts: x.accounts || [], account: (x.accounts || [])[0] || '', state: 'connected', live: true });
-      }
-      if (reset) {
-        // A new container has a new shell: forget the old conversation's attachment so it reconnects.
-        for (const c of state.conversations) if (c.live && c.host === j.host) c.status = 'disconnected';
-        for (const ws of workspaces.values()) {
-          if (ws.host !== j.host) continue;
-          [...ws.terminals, ...ws.dismissed].forEach((x) => x.frame?.remove());
-          ws.terminals = [];
-          ws.dismissed = [];
-          ws.tab = 'chat';
-        }
-      }
-      state.demoBusy = null;
-      state.demoWait = null;
-      state.view = 'conversation';
-      // The account to open is one the host really lists for this person: if the answer names another, the host's own is used.
-      const listed = hostOf(j.host)?.accounts || [];
-      openHost(j.host, listed.includes(j.account) ? j.account : listed[0] || j.account);
-      return;
+    const r = await fetch(`/api/demo/${encodeURIComponent(key)}/start`, { method: 'POST', headers: csrfHeaders() });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      throw new Error(j.message || 'The machine could not be opened. Please try again in a moment.');
     }
+    const j = await r.json();
+    await loadDemoImages();
+    const hosts = await fetch('/api/hosts', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : []));
+    for (const x of hosts) {
+      if (!state.hosts.some((k) => k.live && k.name === x.name)) state.hosts.push({ name: x.name, hostname: x.hostname, accounts: x.accounts || [], account: (x.accounts || [])[0] || '', state: 'connected', live: true });
+    }
+    state.demoBusy = null;
+    state.view = 'conversation';
+    // The account to open is one the host really lists for this person: if the answer names another, the host's own is used.
+    const listed = hostOf(j.host)?.accounts || [];
+    openHost(j.host, listed.includes(j.account) ? j.account : listed[0] || j.account);
   } catch (e) {
     state.demoBusy = null;
-    state.demoWait = null;
     state.demoError = e.message;
     if (!state.conversations.length) state.view = 'demo';
     render();
   }
-}
-
-/** Leaves the queue. */
-function cancelWaiting() {
-  state.demoBusy = null;
-  state.demoWait = null;
-  fetch('/api/demo/cancel', { method: 'POST', headers: csrfHeaders() }).catch(() => {});
-  render();
 }
 
 /** Creates a conversation on a live host (server side), or throws. */

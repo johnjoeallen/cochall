@@ -54,8 +54,8 @@ class SharedMachineTests {
     /** Stands in for the VM's account helper: records every command and answers from a script. */
     static class FakeAccounts implements AccountControl {
         final List<String> commands = new ArrayList<>();
-        Function<String, SandboxControl.Result> script = c -> new SandboxControl.Result(0, "state=created\n", "");
-        @Override public synchronized SandboxControl.Result run(String command) { commands.add(command); return script.apply(command); }
+        Function<String, AccountControl.Result> script = c -> new AccountControl.Result(0, "state=created\n", "");
+        @Override public synchronized AccountControl.Result run(DemoMachine machine, String command) { commands.add(command); return script.apply(command); }
         List<String> starting(String verb) { return commands.stream().filter(c -> c.startsWith(verb + " ")).toList(); }
     }
 
@@ -93,7 +93,6 @@ class SharedMachineTests {
     }
 
     @Autowired SharedMachineService shared;
-    @Autowired DemoSandboxService demo;
     @Autowired FakeAccounts control;
     @Autowired HostService hosts;
     @Autowired SshConnector connector;
@@ -107,7 +106,7 @@ class SharedMachineTests {
     @BeforeEach
     void reset() {
         control.commands.clear();
-        control.script = c -> new SandboxControl.Result(0, "state=created\n", "");
+        control.script = c -> new AccountControl.Result(0, "state=created\n", "");
         jdbc.update("delete from shared_account");
     }
 
@@ -124,7 +123,7 @@ class SharedMachineTests {
         String who = name();
         shared.assign(a, who);
 
-        Host h = hosts.findByName("shared-" + who).orElseThrow();
+        Host h = hosts.findByName("shared-" + who + "-debian13").orElseThrow();
         assertThat(h.kind()).isEqualTo(Host.Kind.DEMO);
         assertThat(h.hostKey()).isEqualTo(VM_KEY);
         assertThat(hosts.canUse(a.id(), h.id(), who)).isTrue();
@@ -168,8 +167,8 @@ class SharedMachineTests {
         assertThatThrownBy(() -> shared.assign(a, who)).isInstanceOf(SshFailure.class);
         assertThat(shared.accountOf(a.id())).isPresent();
 
-        control.script = c -> new SandboxControl.Result(0, "state=created\n", "");
-        shared.provision(a);
+        control.script = c -> new AccountControl.Result(0, "state=created\n", "");
+        shared.provisionAll(a);
         assertThat(control.starting("create").get(0)).startsWith("create " + who + " ");
     }
 
@@ -195,12 +194,12 @@ class SharedMachineTests {
         String x = name(), y = name();
         shared.assign(a, x);
         shared.assign(b, y);
-        control.script = c -> c.startsWith("create " + x + " ") ? new SandboxControl.Result(3, "", "error: uid taken") : new SandboxControl.Result(0, "state=created\n", "");
+        control.script = c -> c.startsWith("create " + x + " ") ? new AccountControl.Result(3, "", "error: uid taken") : new AccountControl.Result(0, "state=created\n", "");
 
         List<String> failed = shared.restoreAll();
 
         assertThat(failed).hasSize(1);
-        assertThat(failed.get(0)).startsWith(x + ":");
+        assertThat(failed.get(0)).startsWith(x + " on ");
         assertThat(control.starting("create")).hasSize(2 + 2);
     }
 
@@ -209,13 +208,13 @@ class SharedMachineTests {
         AppUser a = person();
         String who = name();
         shared.assign(a, who);
-        Host h = hosts.findByName("shared-" + who).orElseThrow();
+        Host h = hosts.findByName("shared-" + who + "-debian13").orElseThrow();
         control.commands.clear();
 
-        demo.ensure(h, a.id());
+        shared.ensure(h, a.id());
 
         assertThat(control.starting("create")).hasSize(1);
-        assertThatThrownBy(() -> demo.ensure(h, person().id())).isInstanceOf(SshFailure.class);
+        assertThatThrownBy(() -> shared.ensure(h, person().id())).isInstanceOf(SshFailure.class);
     }
 
     @Test
@@ -228,7 +227,7 @@ class SharedMachineTests {
 
         assertThat(control.commands).contains("delete " + who);
         assertThat(shared.accountOf(a.id())).isEmpty();
-        assertThat(hosts.findByName("shared-" + who)).isEmpty();
+        assertThat(hosts.findByName("shared-" + who + "-debian13")).isEmpty();
         shared.assign(person(), who); // the name is free again
     }
 
@@ -236,19 +235,9 @@ class SharedMachineTests {
     void aMachineThatCannotBeReachedKeepsTheRecordWhenReleasing() {
         AppUser a = person();
         shared.assign(a, name());
-        control.script = c -> new SandboxControl.Result(255, "", "");
-        assertThatThrownBy(() -> shared.release(a)).isInstanceOf(DemoSandboxService.SandboxUnavailable.class);
+        control.script = c -> new AccountControl.Result(255, "", "");
+        assertThatThrownBy(() -> shared.release(a)).isInstanceOf(SharedMachineService.Unavailable.class);
         assertThat(shared.accountOf(a.id())).isPresent();
-    }
-
-    @Test
-    void retiringAUserRemovesTheirSharedAccountToo() {
-        AppUser a = person();
-        String who = name();
-        shared.assign(a, who);
-        demo.retire(a);
-        assertThat(control.commands).contains("delete " + who);
-        assertThat(shared.accountOf(a.id())).isEmpty();
     }
 
     @Test
@@ -270,7 +259,7 @@ class SharedMachineTests {
     }
 
     @Test
-    void aPersonWithASharedAccountIsOfferedThatAccountAndOpeningItGivesBackTheirOwnName() throws Exception {
+    void aPersonWithAnAccountIsOfferedTheMachineAndOpeningItGivesBackTheirOwnName() throws Exception {
         AppUser a = person();
         a.setChosenPassword("{noop}x", null); // a new account must change its password before the API answers
         users.save(a);
@@ -278,14 +267,16 @@ class SharedMachineTests {
         shared.assign(a, who);
         mvc.perform(get("/api/demo").with(user(a.username()))).andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.images.length()").value(1))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.images[0].key").value("shared"))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.images[0].host").value("shared-" + who));
-        // Whatever image is asked for, there is no container: the account on the shared machine is made if needed and opened by its own name.
-        for (String path : new String[] { "/api/demo/shared/start", "/api/demo/debian/start", "/api/demo/debian/reset" }) {
-            mvc.perform(post(path).with(user(a.username())).with(csrf())).andExpect(status().isOk())
-                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.host").value("shared-" + who))
-                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.account").value(who));
-        }
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.images[0].key").value("debian13"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.images[0].host").value("shared-" + who + "-debian13"));
+        // The account on the machine is made if needed and opened by its own name.
+        mvc.perform(post("/api/demo/debian13/start").with(user(a.username())).with(csrf())).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.host").value("shared-" + who + "-debian13"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.account").value(who));
+        // There is no per-person container to start or reset, and no other machine to ask for.
+        for (String path : new String[] { "/api/demo/debian/start", "/api/demo/shared/start" })
+            mvc.perform(post(path).with(user(a.username())).with(csrf())).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/demo/debian13/reset").with(user(a.username())).with(csrf())).andExpect(status().is4xxClientError());
     }
 
     @Test
@@ -406,16 +397,16 @@ class SharedMachineTests {
         assertThat(users.findById(d.id())).as("kept, so the Linux account and its files are not forgotten").isPresent();
         assertThat(shared.accountOf(d.id())).isPresent();
 
-        control.script = c -> new SandboxControl.Result(0, "ok\n", "");
+        control.script = c -> new AccountControl.Result(0, "ok\n", "");
         sweeper.sweep();
         assertThat(users.findById(d.id())).isEmpty();
         assertThat(control.commands).contains("delete " + who);
     }
 
     @Test
-    void theDemoPageUsesTheNewNamesAndExplainsBothKeys() throws Exception {
+    void theDemoPageUsesTheNewNamesAndExplainsTheKey() throws Exception {
         String page = mvc.perform(get("/admin/demo").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(page).doesNotContain("SHELLOGUE_").contains("COCHALL_DEMO_HOST", "vm.sh authorize-control", "vm.sh authorize-accounts", "Restore all accounts");
+        assertThat(page).doesNotContain("SHELLOGUE_", "authorize-control").contains("COCHALL_DEMO_MACHINES", "vm.sh authorize-accounts", "Restore all accounts");
     }
 
     @Test

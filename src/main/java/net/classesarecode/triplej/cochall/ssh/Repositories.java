@@ -40,8 +40,3 @@ interface ConversationRepository extends JpaRepository<Conversation, UUID> {
 }
 
 interface ServiceKeyRepository extends JpaRepository<ServiceKey, String> { }
-
-interface DemoSandboxRepository extends JpaRepository<DemoSandbox, DemoSandbox.Key> {
-    List<DemoSandbox> findAllById_UserId(UUID userId);
-    java.util.Optional<DemoSandbox> findByHostId(UUID hostId);
-}

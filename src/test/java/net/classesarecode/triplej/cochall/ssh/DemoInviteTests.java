@@ -46,7 +46,7 @@ class DemoInviteTests {
 
     /** Stands in for the VM's account helper: every command works. */
     static class FakeAccounts implements AccountControl {
-        @Override public synchronized SandboxControl.Result run(String command) { return new SandboxControl.Result(0, "state=created\n", ""); }
+        @Override public synchronized AccountControl.Result run(DemoMachine machine, String command) { return new AccountControl.Result(0, "state=created\n", ""); }
     }
 
     @TestConfiguration

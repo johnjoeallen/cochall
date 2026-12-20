@@ -11,20 +11,20 @@ import net.classesarecode.triplej.cochall.auth.AppUserRepository;
 import net.classesarecode.triplej.cochall.auth.AuditService;
 
 /**
- * Ends self-service demo accounts when their time is up: their shells are closed, their sandboxes are destroyed and
- * the account is deleted. An account is also unusable the moment it expires, so a late sweep never extends a demo.
+ * Ends demo accounts when their time is up: their shells are closed, their accounts and homes on the shared machines are removed and
+ * the Cochall account is deleted. An account is also unusable the moment it expires, so a late sweep never extends a demo.
  */
 @Component
 @ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
 class DemoAccountSweeper {
 
     private final AppUserRepository users;
-    private final DemoSandboxService demo;
+    private final SharedMachineService machines;
     private final AuditService audit;
 
-    DemoAccountSweeper(AppUserRepository users, DemoSandboxService demo, AuditService audit) {
+    DemoAccountSweeper(AppUserRepository users, SharedMachineService machines, AuditService audit) {
         this.users = users;
-        this.demo = demo;
+        this.machines = machines;
         this.audit = audit;
     }
 
@@ -32,7 +32,7 @@ class DemoAccountSweeper {
     void sweep() {
         for (AppUser u : users.findAllByDemoTrueAndExpiresAtBefore(Instant.now())) {
             try {
-                demo.retire(u);
+                machines.release(u);
             } catch (RuntimeException e) {
                 // The machine could not be cleaned up (the VM is down). Keep the account and try again next time: deleting it now
                 // would forget a Linux account and its files that nothing could then remove, and its name would be stuck.
