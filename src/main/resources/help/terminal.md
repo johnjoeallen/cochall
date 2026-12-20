@@ -6,4 +6,6 @@ It starts in the directory your chat is in at that moment, and then lives on its
 
 You do not have to open one yourself. If you run a program that needs a terminal in a chat, Cochall offers **Open in terminal**, and for a program opened that way the terminal closes by itself when the program finishes (if it failed, the terminal stays so you can read the error).
 
+**Full screen:** the button in a terminal's corner (or Ctrl+click on **+ Terminal**) shows it full screen, and **Restore** or Esc brings it back. Browsers keep Ctrl+W (close tab), Ctrl+T and Ctrl+N for themselves. In full screen, Chrome and Edge hand them to the terminal, so Ctrl+W cuts a word as in bash. Elsewhere the browser asks "Leave this page?" when you press Ctrl+W on a terminal; answer Stay.
+
 See [chats and terminals](help:chats-and-terminals), and [`/title`](help:title) to name one.

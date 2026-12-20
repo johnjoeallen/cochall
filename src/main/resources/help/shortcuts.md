@@ -15,6 +15,8 @@
 | Ctrl+Shift+click | anywhere in an output panel | the same for every output panel in the chat, set to what this one is going to |
 | Ctrl+Up | anywhere (also in the command box and the AI panel's box), on the conversation or the Dashboard | go to the top of the output panel above: the top of the panel you are in, if it starts above the screen, and on the next press the one before it. The panel is selected, so [`/pin`](help:pin) and the like act on it. |
 | Alt+Left, Alt+Right (or Alt+PageUp, Alt+PageDown) | anywhere on a host account (also in the command box, the AI panel's box and a terminal) | move to the previous or next tab: its chats first, then its terminals, and round again at the end. They are not the browser's Back and Forward here. |
+| Ctrl+click | **+ Terminal** | open the terminal full screen (the **Full screen** button in a terminal does the same; Esc leaves). In Chrome and Edge, Ctrl+W then reaches the shell. |
+| Ctrl+W | a terminal | the browser closes the tab, which a page cannot stop, so it asks "Leave this page?" first. Answer Stay. |
 | Ctrl+Down | the same | go to the bottom of the output panel that runs below the screen, and on the next press the top of the one after it |
 | Ctrl+click (Cmd+click on a Mac) | **Run** under a command the assistant suggested ([`/ai`](help:ai)) | run it straight away, without the confirmation |
 | click, Enter or Space | a heading in a table, a branch in a tree | sort the table by that column (again to reverse it), or open or close the branch. The heading and the branch arrows can be reached with Tab. |

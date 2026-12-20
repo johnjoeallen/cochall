@@ -1490,17 +1490,63 @@ function renderTabs(c) {
     title: 'Double-click to rename', closeLabel: `Close ${terminalName(t)}`,
     onSelect: () => selectTab(c, t.key), onClose: lastTerminal ? null : () => closeTerminalTab(ws, t),
     onRename: t.id ? (label) => editLabel(label, terminalName(t), (name) => renameTerminal(ws, t, name), 40) : null,
-  })) : [tabItem({ on: false, text: 'Terminal', title: 'Open a terminal on this host', onSelect: () => openTerminal(c) })];
+  })) : [tabItem({ on: false, text: 'Terminal', title: 'Open a terminal on this host', onSelect: (e) => { openTerminal(c); if (e && (e.ctrlKey || e.metaKey)) enterTerminalFullscreen(); } })];
 
   bar.append(h('div', { class: 'tablist', role: 'tablist' },
     h('div', { class: 'tab-group', role: 'group', 'aria-label': 'Chats' }, ...chatTabs,
       h('button', { class: 'tab add', title: 'Open another chat on this host', onclick: () => newChat(c) }, '+ Chat')),
     ...(terminalsAllowed ? [h('span', { class: 'tab-sep', 'aria-hidden': 'true' }),
       h('div', { class: 'tab-group', role: 'group', 'aria-label': 'Terminals' }, ...terminalTabs,
-        h('button', { class: 'tab add', title: 'Open another terminal on this host', onclick: () => openTerminal(c) }, '+ Terminal'))] : [])));
+        h('button', { class: 'tab add', title: 'Open another terminal on this host. Ctrl+click opens it full screen.', onclick: (e) => { openTerminal(c); if (e.ctrlKey || e.metaKey) enterTerminalFullscreen(); } }, '+ Terminal'))] : [])));
 }
 
 let shownTerminal = null;
+
+// ---------- full screen for terminals, and not losing one to a stray Ctrl+W ----------
+// A page cannot take Ctrl+W (or Ctrl+T, Ctrl+N) from the browser. In full screen, Chrome and Edge let it ask for those keys with the
+// Keyboard Lock API, so they reach the shell (Ctrl+W cuts a word, as in bash). Everywhere else the best it can do is have the browser ask
+// "Leave this page?" while a terminal is on screen, so a press does not close the tab by accident.
+const terminalLayer = () => document.getElementById('terminal-layer');
+const terminalIsFull = () => document.fullscreenElement === terminalLayer();
+
+/** Must be called straight from a click or key press: the browser refuses full screen otherwise. */
+async function enterTerminalFullscreen() {
+  const el = terminalLayer();
+  if (!el || el.hidden || !el.requestFullscreen) return false;
+  try { await el.requestFullscreen(); } catch { return false; }
+  try { await navigator.keyboard?.lock?.(['KeyW', 'KeyT', 'KeyN']); } catch { /* no keyboard lock here: the browser keeps those keys */ }
+  focusShownTerminal();
+  return true;
+}
+function leaveTerminalFullscreen() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+const toggleTerminalFullscreen = () => (terminalIsFull() ? leaveTerminalFullscreen() : enterTerminalFullscreen());
+function focusShownTerminal() { setTimeout(() => shownTerminal?.frame?.contentWindow?.focus(), 0); }
+
+function fullscreenButton() {
+  let b = document.getElementById('terminal-fs');
+  if (!b) {
+    b = h('button', { id: 'terminal-fs', class: 'terminal-fs', type: 'button', onclick: toggleTerminalFullscreen });
+    terminalLayer().append(b);
+  }
+  const full = terminalIsFull();
+  b.textContent = full ? 'Restore' : 'Full screen';
+  b.title = full ? 'Leave full screen (Esc does the same)' : 'Show this terminal full screen. In Chrome and Edge Ctrl+W then reaches the shell instead of closing the tab.';
+  b.setAttribute('aria-pressed', String(full));
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement) { try { navigator.keyboard?.unlock?.(); } catch { /* nothing was locked */ } }
+  if (document.getElementById('terminal-fs')) fullscreenButton();
+  focusShownTerminal();
+});
+
+let leavingOnPurpose = false; // a reload or sign out that Cochall does itself needs no question
+window.addEventListener('beforeunload', (e) => {
+  const c = state.view === 'conversation' ? active() : null;
+  const t = c && c.live ? terminalOf(c) : null;
+  if (leavingOnPurpose || !t || t.state === 'closed' || terminalIsFull()) return;
+  e.preventDefault();
+  e.returnValue = ''; // the browser words the question itself
+});
 
 /** Shows the chat or the picked terminal, and the tab bar. Frames are only ever shown and hidden, never moved. */
 function applyTabs() {
@@ -1510,7 +1556,7 @@ function applyTabs() {
   document.getElementById('tabs').hidden = !live;
   document.getElementById('view').hidden = !!t || state.view === 'admin';
   document.getElementById('terminal-layer').hidden = !t;
-  if (t) ensureFrame(c, t);
+  if (t) { ensureFrame(c, t); fullscreenButton(); }
   for (const { t: x } of allTerminals()) if (x.frame && !x.dismissed) x.frame.hidden = x !== t;
   if (live) renderTabs(c);
   if (t !== shownTerminal) { shownTerminal = t; if (t) setTimeout(() => t.frame?.contentWindow?.focus(), 0); }
@@ -2215,6 +2261,7 @@ function checkVersion() {
 document.getElementById('updGo').addEventListener('click', () => {
   const busy = state.conversations.some((c) => c.blocks.some((b) => (b.type === 'out' && b.running) || (b.type === 'watch' && b.running)));
   if (busy && !confirm('Commands or watches are still running in this demo. Refreshing discards them. Refresh anyway?')) return;
+  leavingOnPurpose = true;
   location.reload();
 });
 checkVersion();
@@ -2261,7 +2308,7 @@ meReady.then((me) => {
       who.append(left);
     }
     who.append(h('button', { type: 'button', text: 'Sign out', onclick: () => {
-      fetch('/logout', { method: 'POST', headers: { [me.csrf.header]: me.csrf.token } }).finally(() => { location.href = '/login?out'; });
+      fetch('/logout', { method: 'POST', headers: { [me.csrf.header]: me.csrf.token } }).finally(() => { leavingOnPurpose = true; location.href = '/login?out'; });
     } }));
     document.getElementById('notice').hidden = !me.warnings.includes('single-admin');
     document.getElementById('noticeUsers').addEventListener('click', (e) => { e.preventDefault(); openAdmin('/admin/users'); });
