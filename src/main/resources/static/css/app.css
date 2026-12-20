@@ -105,6 +105,7 @@ body.nowrap pre.raw { white-space: pre; overflow-x: auto; }
 .bar-row:has(.bar-value.wide) { grid-template-columns: 20px 110px 1fr 80px; }
 
 .donut-wrap { display: flex; align-items: center; gap: 36px; flex-wrap: wrap; }
+.partial-note { color: var(--yellow); font-size: 12px; padding: 4px 8px 6px; }
 .donut-set { display: flex; flex-wrap: wrap; gap: 24px 48px; }
 .donut-title { font-weight: 600; margin: 0 0 6px 4px; }
 .donut { width: 150px; height: 150px; }

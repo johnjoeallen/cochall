@@ -31,7 +31,16 @@ final class Steps {
     private Steps() { }
 
     /** What a step can see while it runs. */
-    record Run(Map<String, Object> vars, Guard guard) { }
+    record Run(Map<String, Object> vars, Guard guard, Partial partial) {
+        Run(Map<String, Object> vars, Guard guard) { this(vars, guard, new Partial()); }
+    }
+
+    /** Set by a step that kept only the first rows of more: the page then says how many it shows. */
+    static final class Partial {
+        int shown;
+        int total;
+        boolean set() { return total > shown; }
+    }
 
     interface Step { Data apply(Data in, Run run); }
 
@@ -97,16 +106,18 @@ final class Steps {
         @Override public Data apply(Data in, Run run) {
             String text = need(in, Data.Text.class, "jsonlines").value();
             tools.jackson.databind.node.ArrayNode out = MAPPER.createArrayNode();
+            int seen = 0;
             for (String line : text.split("\n")) {
                 if (line.isBlank()) continue;
                 run.guard().check();
+                if (out.size() >= MAX_ROWS) { seen++; continue; } // more than fit: keep the first ones and count the rest
                 JsonNode n;
                 try { n = MAPPER.readTree(line); } catch (RuntimeException e) { throw new RecipeFailure("a line is not JSON"); }
                 if (!n.isObject()) throw new RecipeFailure("a line is not a JSON object");
                 out.add(n);
-                if (out.size() > MAX_ROWS) throw new RecipeFailure("more than " + MAX_ROWS + " lines");
             }
             if (out.size() == 0) throw new RecipeFailure("no lines");
+            if (seen > 0) { run.partial().shown = out.size(); run.partial().total = out.size() + seen; }
             return new Data.Json(out);
         }
     }
@@ -201,8 +212,10 @@ final class Steps {
             if (leadingLabel != null) cols.add(new Data.Col(leadingLabel, "string", null));
             for (String n : names) cols.add(new Data.Col(n, null, null));
             List<Map<String, Object>> rows = new ArrayList<>();
+            int seen = 0;
             for (int i = first; i < lines.size(); i++) {
                 run.guard().check();
+                if (rows.size() >= maxRows) { if (!lines.get(i).isBlank()) seen++; continue; } // more than fit: keep the first ones and count the rest
                 // With tabs, the fields keep their own spaces, so a path with two spaces in a row comes through as it was.
                 if (aligned) {
                     String line = lines.get(i);
@@ -214,7 +227,6 @@ final class Steps {
                         row.put(names.get(c), cell.isEmpty() ? null : cell);
                     }
                     rows.add(row);
-                    if (rows.size() > maxRows) throw new RecipeFailure("more than " + maxRows + " rows");
                     continue;
                 }
                 String[] f = tabs ? lines.get(i).split("\t", names.size() + (leadingLabel != null ? 1 : 0)) : lines.get(i).trim().split("\\s+");
@@ -229,9 +241,9 @@ final class Steps {
                 }
                 for (String n : names) row.putIfAbsent(n, null);
                 rows.add(row);
-                if (rows.size() > maxRows) throw new RecipeFailure("more than " + maxRows + " rows");
             }
             if (rows.isEmpty()) throw new RecipeFailure("no rows");
+            if (seen > 0) { run.partial().shown = rows.size(); run.partial().total = rows.size() + seen; }
             return new Data.Table(cols, rows);
         }
     }
@@ -253,11 +265,11 @@ final class Steps {
         @Override public Data apply(Data in, Run run) {
             JsonNode arr = need(in, Data.Json.class, "rows").node();
             if (!arr.isArray() || arr.size() == 0) throw new RecipeFailure("expected a non-empty list");
-            if (arr.size() > MAX_ROWS) throw new RecipeFailure("more than " + MAX_ROWS + " rows");
             List<Data.Col> cols = columns.keySet().stream().map(n -> new Data.Col(n, null, null)).toList();
             List<Map<String, Object>> rows = new ArrayList<>();
             for (JsonNode el : arr) {
                 run.guard().check();
+                if (rows.size() >= MAX_ROWS) break; // more than fit: the first ones are kept and the page says how many there were
                 if (!el.isObject()) throw new RecipeFailure("expected a list of objects");
                 Map<String, Object> row = new LinkedHashMap<>();
                 boolean any = false;
@@ -274,6 +286,7 @@ final class Steps {
                 if (!any) throw new RecipeFailure("an entry has none of the columns, so this is not the output the recipe is for");
                 rows.add(row);
             }
+            if (arr.size() > rows.size()) { run.partial().shown = rows.size(); run.partial().total = arr.size(); }
             return new Data.Table(cols, rows);
         }
     }
@@ -585,16 +598,18 @@ final class Steps {
             String text = need(in, Data.Text.class, "extract").value();
             List<Data.Col> cols = columns.stream().map(n -> new Data.Col(n, null, null)).toList();
             List<Map<String, Object>> rows = new ArrayList<>();
+            int seen = 0;
             for (String line : text.split("\n")) {
                 run.guard().check();
                 Matcher m = run.guard().matcher(pattern, line);
                 if (!m.find()) continue;
+                if (rows.size() >= MAX_ROWS) { seen++; continue; } // more than fit: the first ones are kept and the rest counted
                 Map<String, Object> row = new LinkedHashMap<>();
                 for (int i = 0; i < columns.size(); i++) row.put(columns.get(i), m.group(i + 1));
                 rows.add(row);
-                if (rows.size() > MAX_ROWS) throw new RecipeFailure("more than " + MAX_ROWS + " rows");
             }
             if (rows.isEmpty()) throw new RecipeFailure("no line matched");
+            if (seen > 0) { run.partial().shown = rows.size(); run.partial().total = rows.size() + seen; }
             return new Data.Table(cols, rows);
         }
     }

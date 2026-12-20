@@ -182,6 +182,19 @@ function fmtCell(value, column) {
   return String(value);
 }
 
+/**
+ * When the output had more rows than were drawn (or more than Cochall keeps), the table is the first rows only. Says so, and what that
+ * means for sorting and for the top-rows chart, which can only order the rows it has.
+ */
+function partialNote(ds) {
+  if (!ds.partial) return null;
+  const shown = ds.rowsShown ?? ds.rows.length;
+  const text = ds.rowsTotal
+    ? `Showing the first ${shown.toLocaleString()} of ${ds.rowsTotal.toLocaleString()} rows. Sorting and the chart only order these rows; the raw view has the output.`
+    : `Showing the first ${shown.toLocaleString()} rows: the output was longer than Cochall keeps. Sorting and the chart only order these rows.`;
+  return h('div', { class: 'partial-note', role: 'note', text });
+}
+
 export function renderTable(ds, ui = {}) {
   const state = ui.sort ??= { key: null, dir: 1 }; // kept by the page between redraws of a live panel
   const body = h('tbody');
@@ -202,7 +215,7 @@ export function renderTable(ds, ui = {}) {
     }));
   }
   draw();
-  return h('div', { class: 'table-wrap' }, h('table', { class: 'data' }, h('thead', {}, head), body));
+  return h('div', { class: 'table-wrap' }, partialNote(ds), h('table', { class: 'data' }, h('thead', {}, head), body));
 }
 
 /**
@@ -216,6 +229,8 @@ function renderMeasureChart(ds, ui) {
   const box = h('div', { class: 'measure-chart' });
   const draw = () => {
     clear(box);
+    const note = partialNote(ds);
+    if (note) box.append(note);
     const rows = [...ds.rows].sort((a, b) => b[state.by] - a[state.by]).slice(0, 12);
     const cols = names.map((n) => ds.columns.find((c) => c.name === n));
     const max = names.map((n) => Math.max(...rows.map((r) => r[n]), 1));

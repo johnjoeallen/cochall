@@ -221,7 +221,7 @@ final class Recipe {
             Steps.Run run = new Steps.Run(values, guard);
             Data data = new Data.Text(output);
             for (Steps.Step s : steps) data = s.apply(data, run);
-            return assemble(cmd, data);
+            return assemble(cmd, data, run.partial());
         } catch (RecipeFailure e) {
             return null;
         } catch (RuntimeException e) {
@@ -229,7 +229,7 @@ final class Recipe {
         }
     }
 
-    private ObjectNode assemble(String cmd, Data data) {
+    private ObjectNode assemble(String cmd, Data data, Steps.Partial partial) {
         String type = view.get("type").asString();
         ObjectNode ds = MAPPER.createObjectNode();
         ds.put("adapter", id);
@@ -273,6 +273,13 @@ final class Recipe {
             throw new RecipeFailure("the steps did not end with a table or a tree");
         }
         ds.set("view", view);
+        if (partial.set()) {
+            // Only a list of rows can be drawn from some of them: a chart or a ring of part of the data would be wrong, not partial.
+            if (!type.equals("table")) throw new RecipeFailure("too many rows to draw a " + type);
+            ds.put("partial", true);
+            ds.put("rowsShown", partial.shown);
+            ds.put("rowsTotal", partial.total);
+        }
         if (defaultView != null) ds.put("defaultView", defaultView); // parse() refused it for a tree or a document
         return ds;
     }

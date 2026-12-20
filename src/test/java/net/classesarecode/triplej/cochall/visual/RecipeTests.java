@@ -309,6 +309,50 @@ class RecipeTests {
         assertThat(run("ps -eo pid,user,rss,comm", "  PID USER       RSS COMMAND\n")).as("a header and nothing else").isNull();
     }
 
+    // ---------------------------------------------------------------- output with too many rows
+
+    private static String psRows(int n) {
+        StringBuilder sb = new StringBuilder("USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\n");
+        for (int i = 0; i < n; i++) sb.append("jallen    ").append(1000 + i).append("  1.5  2.5 4096000 204800 pts/0    Sl+  10:05   1:02 /usr/lib/firefox-esr/firefox-esr -contentproc ").append(i).append("\n");
+        return sb.toString();
+    }
+
+    @Test
+    void aTableWithMoreRowsThanFitIsDrawnFromTheFirstOnesAndSaysSo() {
+        JsonNode ds = run("ps aux", psRows(8000));
+        assertThat(ds).as("the old limit of 5000 rows drew nothing").isNotNull();
+        assertThat(ds.get("rows")).hasSize(5000);
+        assertThat(ds.get("partial").asBoolean()).isTrue();
+        assertThat(ds.get("rowsShown").asInt()).isEqualTo(5000);
+        assertThat(ds.get("rowsTotal").asInt()).isEqualTo(8000);
+        assertThat(ds.get("rows").get(0).get("PID").asInt()).as("the first rows, in order").isEqualTo(1000);
+        assertThat(run("ps aux", psRows(100)).has("partial")).as("a table that fits is not marked").isFalse();
+    }
+
+    @Test
+    void aTooBigDatasetIsCutToTheFirstRowsThatFitAndMarkedPartial() {
+        tools.jackson.databind.node.ObjectNode ds = visual.visualise("ps aux", OutputSanitizer.clean(psRows(4900)));
+        assertThat(ds.toString().length()).as("this one is over what is sent in a message").isGreaterThan(700_000);
+        tools.jackson.databind.node.ObjectNode fit = Visualiser.fit(ds, 700_000);
+        assertThat(fit).isNotNull();
+        assertThat(fit.toString().length()).isLessThanOrEqualTo(700_000);
+        assertThat(fit.get("partial").asBoolean()).isTrue();
+        assertThat(fit.get("rowsTotal").asInt()).isEqualTo(4900);
+        assertThat(fit.get("rowsShown").asInt()).isEqualTo(fit.get("rows").size()).isLessThan(4900).isGreaterThan(2000);
+        assertThat(Visualiser.fit(visual.visualise("ps aux", OutputSanitizer.clean(psRows(50))), 700_000).has("partial")).as("one that fits is left alone").isFalse();
+    }
+
+    @Test
+    void outputLongerThanIsKeptIsDrawnFromItsFirstWholeLinesIfItIsATable() {
+        String cutMidLine = psRows(300) + "jallen    9999  1.5  2.5 40960";
+        JsonNode ds = visual.visualisePrefix("ps aux", OutputSanitizer.clean(cutMidLine));
+        assertThat(ds).isNotNull();
+        assertThat(ds.get("rows")).as("the half line is not a row").hasSize(300);
+        assertThat(ds.get("partial").asBoolean()).isTrue();
+        assertThat(ds.has("rowsTotal")).as("nobody counted the rest").isFalse();
+        assertThat(visual.visualisePrefix("df -h", "Filesystem Size Used Avail Use% Mounted on\n/dev/sda1 10G 5G 5G 50% /\n")).as("bars of part of the disks would mislead").isNull();
+    }
+
     // ---------------------------------------------------------------- which panels may be live
 
     @Test
@@ -810,11 +854,17 @@ class RecipeTests {
     }
 
     @Test
-    void tooManyRowsIsRefused() {
+    void tooManyRowsForATableAreCutToTheFirstOnesButNeverDrawnAsABarChart() {
         String many = "  PID USER       RSS COMMAND\n" + "    1 root     1 init\n".repeat(Steps.MAX_ROWS + 1);
-        assertThat(run("ps -eo pid,user,rss,comm", many)).isNull();
+        JsonNode ds = run("ps -eo pid,user,rss,comm", many);
+        assertThat(ds).as("a table of the first rows").isNotNull();
+        assertThat(ds.get("rows")).hasSize(Steps.MAX_ROWS);
+        assertThat(ds.get("rowsTotal").asInt()).isEqualTo(Steps.MAX_ROWS + 1);
         String fine = "  PID USER       RSS COMMAND\n" + "    1 root     1 init\n".repeat(Steps.MAX_ROWS);
-        assertThat(run("ps -eo pid,user,rss,comm", fine)).isNotNull();
+        assertThat(run("ps -eo pid,user,rss,comm", fine).has("partial")).isFalse();
+        // Bars of some of the filesystems would be wrong, not partial: that still draws nothing.
+        String disks = "Filesystem      Size  Used Avail Use% Mounted on\n" + "/dev/sdb1       100G   96G  4.0G  96% /mnt/x\n".repeat(Steps.MAX_ROWS + 1);
+        assertThat(run("df -h", disks)).isNull();
     }
 
     // ---------------------------------------------------------------- recipes are checked when they load

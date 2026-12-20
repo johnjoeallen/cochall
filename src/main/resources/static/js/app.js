@@ -2083,7 +2083,7 @@ function onServerMessage(m) {
       block.durationMs = m.ms;
       if (m.cwd) conv.shell.cwd = m.cwd;
       block.entryId = m.entry ?? null; // the kept copy of this output, which is where the view it is left in is saved
-      block.dataset = block.truncated || block.plain ? null : (m.dataset || null); // made on the server by a recipe, from the same output; none for a \\command
+      block.dataset = (block.truncated && !m.dataset?.partial) || block.plain ? null : (m.dataset || null); // output cut off: only a partial table is drawn; // made on the server by a recipe, from the same output; none for a \\command
       block.view = conv.visual && block.dataset ? initialView(block.dataset) : 'raw';
       refreshBlock(block);
       if (block.truncated) note(conv, 'Output truncated in the page', 'Only the first 1 MiB is shown, and it is not stored anywhere else yet.');

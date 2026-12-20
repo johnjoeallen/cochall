@@ -176,7 +176,7 @@ Output comes from a machine Cochall does not control, so a recipe treats it as h
 - Recipes are data. They cannot run code, read files, open connections or call anything. The steps are the whole language.
 - Every recipe ends: there are no loops, and a run has a time limit (1.5 seconds, enforced inside every regular expression
   match, so a pattern that backtracks badly is cut off) and size limits (1 MiB of output, 5000 rows, 5000 tree nodes, 16
-  levels deep). Hitting a limit means the raw text is shown.
+  levels deep). Hitting a limit means the raw text is shown, except for a table: see below.
 - A view can only name columns and rows that exist. Datasets are plain data; the page draws them with fixed components
   and inserts every value as text, never as HTML.
 - Recipes are added by whoever runs Cochall (a file on the server), not by users of it, and not by command output.
@@ -195,3 +195,13 @@ refuses it: the page greys out the live button and shows the sentence in its too
 the recipe matches. Say why in a way that helps ("Repeating du reads the whole disk each time, which is slow and heavy."). The sentence
 must be 240 characters or fewer. Without `"live"`, a panel can be live, except that a `tree` or a `document` view is always refused, with
 a standard reason, because a tree cannot stay open or closed across redraws and a document is not a state that changes.
+
+## Output with more rows than fit
+
+A recipe whose view is a `table` is not refused when there is more than will fit; it is drawn from the first rows, and says so. This
+applies to three limits: more than 5000 rows (or the recipe's `maxRows`), a dataset over about 700 KB (the most sent to the page in one
+message, roughly 3,000 `ps aux` rows), and output longer than the 1 MiB that is kept, which is drawn from its first whole lines. The
+dataset carries `partial: true`, `rowsShown` and, when the rest was counted, `rowsTotal`. The page shows "Showing the first N of M
+rows" above the table, and sorting and the top-rows chart only order the rows it has; the raw view is unchanged. A chart, a ring, a
+tree or a document is never drawn from part of the data (a bar chart of some of the disks would be wrong, not partial), so for those
+a limit still means the raw text is shown.
