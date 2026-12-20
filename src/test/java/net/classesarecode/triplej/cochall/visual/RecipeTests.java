@@ -79,11 +79,22 @@ class RecipeTests {
                 """);
         assertThat(ds).isNotNull();
         assertThat(ds.get("view").get("type").asString()).isEqualTo("donut");
-        assertThat(ds.get("rows")).extracting(r -> r.get("Metric").asString()).containsExactly("total", "used", "free", "shared", "buff/cache", "available");
+        assertThat(ds.get("rows")).extracting(r -> r.get("Kind").asString() + " " + r.get("Metric").asString()).containsExactly(
+                "Mem: total", "Mem: used", "Mem: free", "Mem: shared", "Mem: buff/cache", "Mem: available", "Swap: total", "Swap: used", "Swap: free");
+        assertThat(ds.get("view").get("group").asString()).isEqualTo("Kind");
         assertThat(ds.get("rows").get(0).get("Bytes").asLong()).isEqualTo(15872L * 1024 * 1024);
         assertThat(ds.get("rows").get(5).get("Bytes").asLong()).isEqualTo(10501L * 1024 * 1024);
         assertThat(ds.get("labelColumn").asString()).isEqualTo("Metric");
         assertThat(ds.get("valueColumn").asString()).isEqualTo("Bytes");
+    }
+
+    @Test
+    void freeWithNoSwapStillHasTheSwapLineWithZeroSoThePageDrawsOnlyMemory() {
+        JsonNode ds = run("free -m", "               total        used        free      shared  buff/cache   available\nMem:           15872        4821        2210         312        9120       10501\nSwap:              0           0           0\n");
+        assertThat(ds).isNotNull();
+        assertThat(ds.get("rows").size()).isEqualTo(9);
+        assertThat(ds.get("rows").get(6).get("Bytes").asLong()).as("Swap total: the page skips a ring with no total").isZero();
+        assertThat(run("free -m", "               total        used        free      shared  buff/cache   available\nMem:           15872        4821        2210         312        9120       10501\n").get("rows").size()).as("no Swap line at all").isEqualTo(6);
     }
 
     @Test
@@ -377,6 +388,10 @@ class RecipeTests {
     void swaponShowAndGitLogOnelineBecomeTables() {
         JsonNode swap = run("swapon --show", "NAME      TYPE      SIZE   USED PRIO\n/dev/sda2 partition   2G 512.5M   -2\n/swapfile file        4G     0B   -3\n");
         assertThat(swap.get("adapter").asString()).isEqualTo("swapon");
+        assertThat(swap.get("view").get("type").asString()).as("a ring for all swap and one for each device").isEqualTo("donut");
+        assertThat(swap.get("view").get("each").asString()).isEqualTo("NAME");
+        assertThat(run("swapon --show", "NAME      TYPE      SIZE   USED PRIO\n/swapfile file        4G     0B   -3\n")).as("one device is still a dataset: the page draws one ring").isNotNull();
+        assertThat(run("swapon --show", "NAME TYPE SIZE USED PRIO\n/swapfile file 0B 0B -3\n")).as("every total is zero: nothing to draw").isNull();
         assertThat(swap.get("rows").get(0).get("SIZE").asLong()).isEqualTo(2L * 1024 * 1024 * 1024);
         assertThat(swap.get("rows").get(0).get("USED").asLong()).isEqualTo(Math.round(512.5 * 1024 * 1024));
         assertThat(swap.get("rows").get(1).get("PRIO").asInt()).isEqualTo(-3);
