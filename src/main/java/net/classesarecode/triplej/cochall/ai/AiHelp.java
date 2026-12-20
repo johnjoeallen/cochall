@@ -53,8 +53,13 @@ final class AiHelp {
             new Rule("\\bdashboard\\b|\\bpin(ned|ning)? (it|this|that|a|the|my|panel|output|icon|button)\\b|\\bpin (icon|button)\\b|\\bpinned panels?\\b", "pin"),
             new Rule("\\bvisuali[sz]ation (mode|setting|is (on|off))\\b|\\b(turn|switch) (on|off) (the )?visuali[sz]\\w*|\\bvisual (mode|view)\\b|\\braw (view|output|mode)\\b|\\brecipes?\\b.*\\b(output|command|visual)|\\b(output|command|visual)\\b.*\\brecipes?\\b", "visualisation", "visual"),
             new Rule("\\bvisuali[sz](e|es|ed|ing|ation|ations|er|ers)\\b|(?<![\\w-])graph(s|ical|ically)?\\b|\\bgraphics?\\b", "visualisation", "visual"),
-            new Rule("\\b(chart|graph|plot|draw|render|diagram|bars?|donut|pie)\\b.{0,30}\\b(output|results?|panel)\\b"
-                    + "|\\b(output|results?|panel)\\b.{0,30}\\b(as|in|into|like|with) (a |an )?(chart|graph|table|tree|bars?|donut|pie|diagram|picture|colou?rs?)\\b"
+            new Rule("\\b(which|what|any)\\b.{0,40}\\b(visuals?|charts?|graphs?|rings?|donuts?|doughnuts?)\\b"
+                    + "|\\b(which|what)\\b.{0,30}\\b(drawn|shown|displayed|rendered)\\b.{0,8}\\b(as|in|with)\\b.{0,3}\\b(an? )?(rings?|donuts?|bars?|tables?|trees?|charts?|graphs?)\\b"
+                    + "|\\b(rings?|donuts?|doughnuts?|pie)\\b.{0,12}\\b(style |type |shaped? )?(charts?|graphs?|visuals?|views?)\\b"
+                    + "|\\b(charts?|graphs?|visuals?)\\b.{0,20}\\b(rings?|donuts?|doughnuts?|pie)\\b"
+                    + "|\\b(as|in) (an? )?(rings?|donuts?|doughnuts?|pie)\\b(?! (buffer|tone|road|finger))"
+                    + "|\\b(chart|graph|plot|draw|render|diagram|bars?|rings?|donut|doughnut|pie)\\b.{0,30}\\b(output|results?|panel)\\b"
+                    + "|\\b(output|results?|panel)\\b.{0,30}\\b(as|in|into|like|with) (a |an )?(chart|graph|table|tree|bars?|rings?|donut|pie|diagram|picture|colou?rs?)\\b"
                     + "|\\b(prettier|nicer|easier to read|more readable) (output|results?)\\b|\\b(output|results?)\\b.{0,12}\\b(prettier|nicer|easier to read|more readable)\\b|\\brender\\b.{0,20}\\b(md|markdown|json|csv|tsv)\\b", "visualisation", "visual"),
             new Rule("\\blive (panel|button|update|refresh)\\w*|\\bmake (it|this|that|the|a)( panel)? live\\b|\\brefresh(es|ing)? (the |a |this |that )?panel\\b|\\bauto-?refresh|\\blive\\b.{0,40}\\b(grey|gray|disabled|not available|unavailable|can'?t|cannot|won'?t)\\b|\\b(can'?t|cannot|why)\\b.{0,40}\\blive\\b|\\b(refresh|live|update)\\w* (time|interval|rate|speed|frequency)\\b|\\bhow (often|fast|quickly)\\b.{0,30}\\b(refresh|update|live|re-?run)|\\b(change|set|choose|pick|slow|speed)\\b.{0,25}\\b(refresh|update|live)\\b", "visualisation", "pin"),
             new Rule("\\bai (assistant|panel|mode|context|question)s?\\b|\\b(turn|switch) (on|off) (the )?ai\\b|\\bai (on|off)\\b|\\bchat \\+ shell\\b|\\bchat only\\b|\\bcontext (button|level|mode|setting)\\b|\\bsent to the (ai|assistant)\\b", "ai"),
