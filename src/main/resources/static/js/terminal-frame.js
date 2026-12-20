@@ -57,10 +57,13 @@
     ws.onclose = () => end('The connection to Cochall was lost. Click the tab to reconnect.', true, known ? 'lost' : 'closed');
   }
 
-  // Ctrl+Left / Ctrl+Right move to the neighbouring tab instead of jumping a word; the app owns the tabs, so it is told.
+  // Alt+Left / Alt+Right and Alt+PageUp / Alt+PageDown move to the neighbouring tab instead of being keys for the shell; the app owns the
+  // tabs, so it is told. They are also the browser's Back and Forward, which must not fire from in here.
+  const TAB_KEYS = { ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 };
   term.attachCustomKeyEventHandler((e) => {
-    if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      if (e.type === 'keydown') tell({ t: 'terminal-tab', dir: e.key === 'ArrowLeft' ? -1 : 1 });
+    if (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && TAB_KEYS[e.key]) {
+      e.preventDefault();
+      if (e.type === 'keydown') tell({ t: 'terminal-tab', dir: TAB_KEYS[e.key] });
       return false;
     }
     return true;

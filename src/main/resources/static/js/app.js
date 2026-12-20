@@ -466,7 +466,7 @@ function aiComposer(conv) {
     else if (e.key === 'ArrowUp' && cursor > 0 && plain(e) && !input.value.slice(0, input.selectionStart).includes('\n')) { e.preventDefault(); recall(-1); }
     else if (e.key === 'ArrowDown' && cursor < questionHistory().length && plain(e) && !input.value.slice(input.selectionEnd).includes('\n')) { e.preventDefault(); recall(1); }
     else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) { if (hopPanel(e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault(); }
-    else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey) { if (cycleTab(e.key === 'ArrowLeft' ? -1 : 1)) e.preventDefault(); }
+    else if (tabDirection(e)) { e.preventDefault(); cycleTab(tabDirection(e)); }
   });
   input.addEventListener('input', () => { if (hint.textContent) say(''); });
   c = {
@@ -1208,7 +1208,11 @@ document.addEventListener('keydown', (e) => {
   if (hopPanel(e.key === 'ArrowUp' ? -1 : 1)) e.preventDefault();
 });
 
-// Ctrl+Left / Ctrl+Right move to the previous or next tab of this host account: its chats first, then its terminals, wrapping round.
+// Alt+Left / Alt+Right, or Alt+PageUp / Alt+PageDown (for keyboards where the arrows are taken, such as a Mac's), move to the previous or next
+// tab of this host account: its chats first, then its terminals, wrapping round. Alt+Left and Alt+Right are also the browser's Back and
+// Forward, so the page always takes them (even with one tab) rather than let a stray press leave Cochall.
+const tabDirection = (e) => (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey
+  ? ({ ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1 })[e.key] || 0 : 0);
 function cycleTab(direction) {
   if (state.view !== 'conversation') return false;
   const c = active();
@@ -1224,11 +1228,13 @@ function cycleTab(direction) {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  const dir = tabDirection(e);
+  if (e.defaultPrevented || !dir) return;
   const t = e.target;
   // Not while typing in some other field or a menu; the command box is fine. (A terminal is a frame: it sends its own message.)
   if (t.closest?.('select, [contenteditable="true"]') || (t.matches?.('input, textarea') && t.id !== 'input')) return;
-  if (cycleTab(e.key === 'ArrowLeft' ? -1 : 1)) e.preventDefault();
+  if (state.view === 'conversation') e.preventDefault(); // not the browser's Back or Forward
+  cycleTab(dir);
 });
 
 function scrollToEnd() {

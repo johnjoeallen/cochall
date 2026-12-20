@@ -84,6 +84,16 @@ class AiHelpTests {
     }
 
     @Test
+    void aQuestionNamingAnAltKeyIsGivenTheTableOfKeys() {
+        for (String q : new String[] { "what does alt+left do", "what is Alt + PageDown for", "what does option+left do" }) {
+            AiHelp.Selection s = help.forQuestion(q);
+            assertThat(s).as(q).isNotNull();
+            assertThat(s.pages()).as(q).contains("shortcuts");
+            assertThat(s.text()).as(q).contains("Alt+Left").contains("Alt+PageUp");
+        }
+    }
+
+    @Test
     void aQuestionAboutTheRefreshTimeOfALivePanelIsGivenTheLivePages() {
         for (String q : new String[] { "how do I change the refresh time", "can I set how often a live panel updates", "how fast does the live panel refresh", "what is the refresh interval" }) {
             AiHelp.Selection s = help.forQuestion(q);
@@ -99,7 +109,7 @@ class AiHelpTests {
             AiHelp.Selection s = help.forQuestion(q);
             assertThat(s).as(q).isNotNull();
             assertThat(s.pages()).as(q).contains("chats-and-terminals", "shortcuts");
-            assertThat(s.text()).as(q).contains("Ctrl+Left");
+            assertThat(s.text()).as(q).contains("Alt+Left");
         }
     }
 
