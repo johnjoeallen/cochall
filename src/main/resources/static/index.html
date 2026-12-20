@@ -18,7 +18,7 @@
   </div>
   <div id="notice" class="upd notice" role="status" hidden>
     <span>Only one administrator account exists. Create a second administrator so access can be recovered if this one is lost.</span>
-    <a class="button-link" href="/admin/users">Manage users</a>
+    <a id="noticeUsers" class="button-link" href="/admin/users">Manage users</a>
   </div>
   <div id="app" class="app">
     <aside class="sidebar" aria-label="Navigation">
@@ -43,6 +43,8 @@
       <!-- Terminal frames live here for as long as their terminals do. A frame that is moved in the page is reloaded,
            which would drop its connection, so frames are only ever shown and hidden, never re-inserted. -->
       <section id="terminal-layer" class="terminal-layer" hidden></section>
+      <!-- An administration page, shown beside the sidebar in place of the chat. One frame, shown and hidden. -->
+      <iframe id="admin-frame" class="admin-frame" title="Administration" hidden></iframe>
       <footer id="composer" class="composer"></footer>
     </main>
     <aside id="ai" class="ai-panel" aria-label="AI assistant" hidden></aside>

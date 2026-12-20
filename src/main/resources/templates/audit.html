@@ -10,12 +10,13 @@
   <link rel="manifest" th:href="@{/site.webmanifest}">
   <meta name="theme-color" content="#0f1722">
   <link rel="stylesheet" th:href="@{/css/pages.css}">
+  <script th:src="@{/js/embedded.js}"></script>
   <style>main.audit { max-width: 1100px; } td.d { max-width: 380px; overflow-wrap: anywhere; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; white-space: pre-wrap; } td, th { vertical-align: top; font-size: 12.5px; }</style>
 </head>
 <body>
   <main class="wide audit">
     <h1>Audit log</h1>
-    <p><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/hosts}">Hosts</a></p>
+    <p class="admin-nav"><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/hosts}">Hosts</a></p>
     <div class="alert ok" th:if="${verification.ok()}">Chain verified: <span th:text="${verification.events()}">0</span> events, none altered or removed.</div>
     <div class="alert error" th:unless="${verification.ok()}">The chain is broken at event <strong th:text="${verification.brokenAt()}">0</strong>: that row, or one before it, was altered or removed.</div>
     <p class="muted">Append-only: the database refuses edits and deletes. Newest first.</p>

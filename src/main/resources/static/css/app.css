@@ -164,6 +164,7 @@ table.data th.sortable:hover, table.data th.sortable:focus-visible { color: var(
 .terminal-layer { flex: 1 1 auto; min-height: 0; display: flex; padding: 10px 22px 14px; }
 .terminal-layer[hidden] { display: none; }
 .view[hidden] { display: none; }
+.topbar[hidden] { display: none; }
 .tabs { flex: none; padding: 8px 22px 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .tabs[hidden] { display: none; }
 .tablist { display: flex; align-items: flex-end; gap: 4px; }
@@ -333,3 +334,9 @@ th.doc-cell { background: var(--panel-2); }
 .block.pinned { margin-bottom: 14px; }
 .icon-btn.disabled { opacity: .4; cursor: not-allowed; }
 .icon-btn.disabled:hover, .icon-btn.disabled:focus-visible { color: var(--muted); background: none; }
+
+/* Administration: a page in a frame in place of the chat, and the sidebar branch that opens it. */
+.admin-frame { flex: 1 1 auto; min-height: 0; width: 100%; border: 0; background: var(--bg); }
+.nav-group { font-weight: 600; }
+.nav-group .chev { display: inline-block; width: 12px; color: var(--muted); font-size: 11px; }
+.nav-item.sub { padding-left: 30px; font-size: 13px; }

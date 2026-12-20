@@ -10,11 +10,12 @@
   <link rel="manifest" th:href="@{/site.webmanifest}">
   <meta name="theme-color" content="#0f1722">
   <link rel="stylesheet" th:href="@{/css/pages.css}">
+  <script th:src="@{/js/embedded.js}"></script>
 </head>
 <body>
   <main class="wide">
     <h1>Hosts</h1>
-    <p><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
+    <p class="admin-nav"><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
     <table>
       <thead><tr><th>Name</th><th>Address</th><th>Management account</th><th>Pinned key</th></tr></thead>

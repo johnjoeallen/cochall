@@ -20,8 +20,12 @@ public class SecurityConfig {
             + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     static final String TERMINAL_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
             + "base-uri 'self'; form-action 'none'; frame-ancestors 'self'";
+    /** The strict policy, except that the app itself (same origin) may show an administration page beside its sidebar. */
+    static final String ADMIN_CSP = STRICT_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
     static final org.springframework.security.web.util.matcher.RequestMatcher TERMINAL_PAGE =
             PathPatternRequestMatcher.withDefaults().matcher("/terminal.html");
+    static final org.springframework.security.web.util.matcher.RequestMatcher ADMIN_PAGE =
+            PathPatternRequestMatcher.withDefaults().matcher("/admin/**");
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, AppUserRepository users, LoginEvents events, LoginThrottle throttle) throws Exception {
@@ -44,7 +48,8 @@ public class SecurityConfig {
                         // terminal page, which holds nothing but xterm.js, also lets it add the <style> elements it builds itself.
                         // Scripts stay 'self' only, and the page is framed by the app (same origin) so the app's own policy stays strict.
                         .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(TERMINAL_PAGE, new ContentSecurityPolicyHeaderWriter(TERMINAL_CSP)))
-                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(TERMINAL_PAGE), new ContentSecurityPolicyHeaderWriter(STRICT_CSP)))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(ADMIN_PAGE, new ContentSecurityPolicyHeaderWriter(ADMIN_CSP)))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(new org.springframework.security.web.util.matcher.OrRequestMatcher(TERMINAL_PAGE, ADMIN_PAGE)), new ContentSecurityPolicyHeaderWriter(STRICT_CSP)))
                         .frameOptions(f -> f.sameOrigin())
                         // same-origin, not no-referrer: nothing is sent to other sites, but a form post to this site still carries its Origin,
                         // which is how a mailed link learns the public address (no-referrer makes browsers send "Origin: null").

@@ -6,7 +6,7 @@ Status: accepted as a temporary measure
 
 The plan has a separate signer process holding per-user, per-host keys, signing only for approved grants.
 That does not exist yet. For now the web app generates one Ed25519 key per (user, host), stores the private
-key in `user_host_key` encrypted with AES-256-GCM under a key derived from `SHELLOGUE_SECRET`, and uses it
+key in `user_host_key` encrypted with AES-256-GCM under a key derived from `COCHALL_SECRET`, and uses it
 directly. A grant is (Cochall user, host, target account) (`host_access`), and only accounts on the host's
 list (`host_account`) can be granted.
 
@@ -27,7 +27,7 @@ What this does not give you, and the plan requires: a compromised web app can us
 holds the secret), there is no request and approval flow, and the administrator's key is a standing credential for the management account. Removing a
 user's access ends their live shells and stops new ones; the key is removed from the target too when the host has a management account, and stays there otherwise.
 
-If `SHELLOGUE_SECRET` is unset a random key is made at startup: stored keys become unreadable after a
+If `COCHALL_SECRET` is unset a random key is made at startup: stored keys become unreadable after a
 restart and are replaced, so the public keys must be installed again. Replace all of this with the signer.
 
 ## Host keys and egress
