@@ -257,7 +257,7 @@ Not built yet: tools the model can call, running commands on its own, and approv
 
 ## Security model
 
-Cochall is remote code execution as a service, so access control comes first.
+Cochall is a secured, web-based remote shell access service, so access control comes first.
 
 ![Browser to gateway over HTTPS, then authorisation policy, a per-user SSH identity, and SSH public-key authentication to hosts iris, fury and tornado](docs/images/diagram-access-path.png)
 

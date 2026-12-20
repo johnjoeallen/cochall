@@ -4,7 +4,7 @@
 
 ## Approach
 
-Build the security-critical core first and the visible features after it: Stages 0 to 3 produce no shell at all, and Stage 4 delivers the first usable release. Cochall is remote code execution as a service, so access control, the signer and the audit trail are far cheaper to build in than to retrofit.
+Build the security-critical core first and the visible features after it: Stages 0 to 3 produce no shell at all, and Stage 4 delivers the first usable release. Cochall is a secured, web-based remote shell access service, so access control, the signer and the audit trail are far cheaper to build in than to retrofit.
 
 - **Order:** identity, then host inventory and trust, then the signer and approvals, then the shell, then visualisation, monitoring and files, then multi-host, then optional AI, then hardening. AI comes last because it consumes everything else.
 - **First usable release:** the end of Stage 4. A passkey-authenticated user requests access to a host, an admin approves it, and the user works in a persistent conversational shell. Everything after that adds capability to something already safe.

@@ -25,7 +25,7 @@ Cochall (formerly Shellogue) is a **self-hosted, browser-based SSH workspace** t
 
 The product thesis: a shell is the primary tool; visualisation appears when output benefits from it; an AI assistant exists only when asked. Cochall is fully functional with no AI provider, no API key, and no agent installed on the remote host — hosts need only standard SSH.
 
-The system's defining property is that it is **remote code execution as a service**. Every architectural decision below is downstream of that.
+The system's defining property is that it is a **secured, web-based remote shell access service**. Every architectural decision below is downstream of that.
 
 ## Architectural drivers
 
