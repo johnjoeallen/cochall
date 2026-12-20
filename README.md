@@ -79,7 +79,7 @@ Visualisation is off by default, independent of AI, and toggled per conversation
 - Trees (device lists, JSON files) open and close: click an arrow or its row, or tab to it and press Enter or Space; Expand all and Collapse all sit above. A tree of up to 60 nodes opens fully; a larger one opens two levels, so a big file is not a wall of rows.
 - Any compatible earlier block can be converted without re-running the command, using the Raw, Table, Chart, Tree and Document buttons or `/chart`, `/table`, `/tree` and `/render`.
 
-Commands with a visualisation today. The match is on the command's first word, then the output must have the expected shape; otherwise it stays raw text.
+Commands with a visualisation today. The match is on the command's first word (a leading `sudo`, with or without options such as `-n` or `-u root`, is ignored, so `sudo swapon --show` is drawn like `swapon --show`), then the output must have the expected shape; otherwise it stays raw text. The width Cochall sets for `top` and `ps` is dropped by `sudo`, so those two may still come out as text under `sudo`.
 
 | Command | Shown as | Requirements |
 | --- | --- | --- |

@@ -184,7 +184,16 @@ final class Recipe {
     Map<String, String> env() { return env; }
 
     /** True if the command is one this recipe is for, before it has run (the output is not known yet). */
-    boolean appliesToCommand(String cmd) { return command.matcher(cmd.strip()).find(); }
+    boolean appliesToCommand(String cmd) { return command.matcher(withoutSudo(cmd)).find(); }
+
+    /** {@code sudo}, {@code sudo -n} or {@code sudo -u root} in front of a command. The command is what a recipe is for, whoever runs it. */
+    private static final Pattern SUDO = Pattern.compile("^(?:sudo|doas)(?:\\s+(?:-[ugCDhpRrT]\\s+\\S+|-\\S+))*\\s+(?=\\S)");
+
+    /** The command without a leading sudo (and its options), so {@code sudo swapon --show} is read as {@code swapon --show}. */
+    static String withoutSudo(String cmd) {
+        String c = cmd.strip();
+        return SUDO.matcher(c).replaceFirst("").strip();
+    }
 
     /** Why a panel for this recipe cannot be live, or null. */
     String liveRefusal() { return liveRefusal; }
@@ -195,7 +204,7 @@ final class Recipe {
     Set<String> names() { return names; }
 
     boolean applies(String cmd, String output) {
-        if (!command.matcher(cmd.strip()).find()) return false;
+        if (!command.matcher(withoutSudo(cmd)).find()) return false;
         if (firstLine == null) return true;
         for (String l : output.split("\n", 50)) {
             if (!l.isBlank()) return firstLine.matcher(l).find();
@@ -208,7 +217,7 @@ final class Recipe {
         Guard guard = new Guard(BUDGET_MILLIS);
         try {
             Map<String, Object> values = new LinkedHashMap<>();
-            String[] args = cmd.strip().split("\\s+");
+            String[] args = withoutSudo(cmd).split("\\s+");
             for (var e : vars.entrySet()) {
                 Object value = e.getValue().fallback();
                 for (int i = 1; i < args.length; i++) {
