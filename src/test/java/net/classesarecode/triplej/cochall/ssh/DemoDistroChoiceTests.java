@@ -234,4 +234,28 @@ class DemoDistroChoiceTests {
         sweeper.sweep();
         assertThat(users.findById(a.id())).isEmpty();
     }
+
+    @Test
+    void anOldOneMachineHostIsReplacedByTheNewOnesAndExplainsWhy() {
+        AppUser a = person();
+        String who = name();
+        shared.assign(a, who);
+        Host old = hosts.demoHost("shared-" + who, "10.0.0.5");
+        hosts.grantDemo(old.id(), a.id(), who);
+
+        assertThatThrownBy(() -> shared.ensure(old, a.id())).isInstanceOf(SshFailure.class).hasMessageContaining("one per distribution");
+        assertThat(hosts.findByName("shared-" + who)).as("the old host is gone").isEmpty();
+        assertThat(hosts.findByName("shared-" + who + "-debian13")).isPresent();
+
+        // Opening a machine also clears one that is still there, and never touches a host that is not theirs.
+        Host again = hosts.demoHost("shared-" + who, "10.0.0.5");
+        hosts.grantDemo(again.id(), a.id(), who);
+        shared.provision(a, machines.all().get(0));
+        assertThat(hosts.findByName("shared-" + who)).isEmpty();
+        AppUser other = person();
+        shared.assign(other, name());
+        Host notTheirs = hosts.demoHost("shared-" + who, "10.0.0.5");
+        assertThatThrownBy(() -> shared.ensure(notTheirs, other.id())).isInstanceOf(SshFailure.class).hasMessageContaining("not yours");
+        assertThat(hosts.findByName("shared-" + who)).isPresent();
+    }
 }
