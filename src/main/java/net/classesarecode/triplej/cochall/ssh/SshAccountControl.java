@@ -35,7 +35,7 @@ class SshAccountControl implements AccountControl {
     public Result run(DemoMachine machine, String command) {
         if (machine.hostKey().isEmpty()) {
             throw new SshFailure(SshFailure.Kind.UNREACHABLE,
-                    "The host key of " + machine.label() + " is not configured (COCHALL_DEMO_MACHINES, or COCHALL_DEMO_CONTROL_HOST_KEY for a single machine). Run: demo-vm/vm.sh host-key");
+                    machine.label() + " has no pinned host key. Add the machine again on /admin/demo to pin it.");
         }
         Host control = new Host("demo-control", machine.host(), machine.port(), null, machine.hostKey(), SshConnector.fingerprintOf(machine.hostKey()));
         try (ClientSession session = connector.connectControl(control, user);

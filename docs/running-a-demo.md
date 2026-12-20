@@ -57,23 +57,29 @@ into every VM `vm.sh build` makes there, so rebuilding does not change what Coch
 
 ## Turn it on
 
-1. Start Cochall with the feature enabled and loopback allowed (development only; the egress policy blocks loopback by default),
-   and list the machines. For one machine, `COCHALL_DEMO_HOST`, `COCHALL_DEMO_CONTROL_PORT` and `COCHALL_DEMO_CONTROL_HOST_KEY` are
-   enough and it is offered as Debian 13. For several, give each as `key|Label|host|port|host key`, separated by `;`:
+1. Start Cochall with the feature enabled and loopback allowed (development only; the egress policy blocks loopback by default):
 
    ```
-   COCHALL_DEMO_ENABLED=true \
-   COCHALL_ALLOW_LOOPBACK=true \
-   COCHALL_DEMO_MACHINES="debian13|Debian 13|127.0.0.1|2200|$(demo-vm/vm.sh host-key);ubuntu24|Ubuntu 24.04|127.0.0.1|2201|ssh-ed25519 AAAA…" \
-   mvn spring-boot:run
+   COCHALL_DEMO_ENABLED=true COCHALL_ALLOW_LOOPBACK=true mvn spring-boot:run
    ```
 
-2. Sign in as an administrator and open `/admin/demo`. It shows Cochall's control key, the exact command that installs it, and whether
-   each machine answers. Install the key on every machine, restricted to the one helper:
+2. Sign in as an administrator and open `/admin/demo`. **Add a machine** for each VM: a key (`debian13`), the label people see
+   (`Debian 13`), the address and the SSH port. Cochall fetches the host key the machine presents and shows its fingerprint; check it
+   against `demo-vm/vm.sh host-key` and press **Pin this key**. The page also shows Cochall's control key, the exact command that installs it,
+   and whether each machine answers. Install the key on every machine, restricted to the one helper:
 
    ```
    demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA…'
    ```
+
+   A machine that was rebuilt has a new host key if its host-key files were lost: add it again with the same key to pin the new one.
+   **Remove this machine** stops offering it; people's accounts stay on the machine itself, and come back if it is added again and you
+   press **Restore all accounts**.
+
+   The machines are rows in the database, so there is nothing to put in a setting. A deployment that already names them in
+   `COCHALL_DEMO_MACHINES` (`key|Label|host|port|host key`, separated by `;`) or in `COCHALL_DEMO_HOST`, `COCHALL_DEMO_CONTROL_PORT` and
+   `COCHALL_DEMO_CONTROL_HOST_KEY` has them copied into the database the first time it starts with an empty list; after that those
+   settings are not read, and the page is where machines change.
 
 3. On the Users page, make a **demo link** for a named person and send it to them (below). When they open it and press the button,
    they have an account on every machine, and the sidebar offers one button per distribution.
@@ -110,7 +116,7 @@ address and let only that Cochall in:
    demo-vm/vm.sh destroy
    COCHALL_VM_CLIENT_NET=10.0.0.0/24 demo-vm/vm.sh build
    COCHALL_VM_BIND=10.0.0.160 demo-vm/vm.sh start     # tornado's address
-   demo-vm/vm.sh host-key                                # copy it into COCHALL_DEMO_MACHINES (it does not change on a rebuild)
+   demo-vm/vm.sh host-key                                # pin it on /admin/demo (it does not change on a rebuild)
    demo-vm/vm.sh status                                  # shows "also listening on 10.0.0.160:2200"
    ```
 
@@ -135,7 +141,7 @@ address and let only that Cochall in:
    drop-in with `sudo nft -f /etc/nftables.d/shellogue-vm.nft`). Check with `sudo nft list table inet shellogue_vm`; from any
    machine other than spitfire, `nc -vz 10.0.0.160 2200` should time out.
 
-3. Point the deployment at it: `COCHALL_DEMO_MACHINES` in `.env` (host keys are public keys, not secrets).
+3. Add the machines on `/admin/demo` with their LAN address (`10.0.0.160`) and port.
 
 4. Once the deployment is up, open `/admin/demo` on it. It shows the deployment's own control key and whether each machine can be
    reached. Install the key on every machine, from this machine, with `demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA…'`
@@ -145,12 +151,13 @@ address and let only that Cochall in:
 ## On a server
 
 Use a real VM with an isolated bridge instead of QEMU user networking: give the guest a private address that only Cochall can
-reach, block its outbound traffic at the host firewall, and put its address in `COCHALL_DEMO_MACHINES`. Do not put it on a network
+reach, block its outbound traffic at the host firewall, and add its address on `/admin/demo`. Do not put it on a network
 with anything else you care about. The machine holds nothing of value except people's demo files, and can be rebuilt from
 `demo-vm/cloud-init.yaml` at any time.
 
 ## Tests
 
+- `DemoMachineAdminTests` covers the machines as database rows: adding, changing a pinned key, removing, refusing a bad one, administrators only, and the settings filling an empty list once.
 - `DemoDistroChoiceTests` covers two machines: the same name and uid on both, one button per distribution, only the chosen machine
   touched, a machine that is down not stopping the other, and the sweeper removing an account from every machine.
 - `SharedMachineTests` covers names, uids, rebuild and restore, the demo links and the admin page against a scripted helper.
