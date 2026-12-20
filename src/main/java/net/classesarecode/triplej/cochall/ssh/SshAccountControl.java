@@ -35,7 +35,7 @@ class SshAccountControl implements AccountControl {
     public Result run(DemoMachine machine, String command) {
         if (machine.hostKey().isEmpty()) {
             throw new SshFailure(SshFailure.Kind.UNREACHABLE,
-                    "The host key of " + machine.label() + " has no pinned host key. Add the machine again on /admin/demo to pin it.");
+                    machine.label() + " has no pinned host key. Add the machine again on /admin/demo to pin it.");
         }
         Host control = new Host("demo-control", machine.host(), machine.port(), null, machine.hostKey(), SshConnector.fingerprintOf(machine.hostKey()));
         try (ClientSession session = connector.connectControl(control, user);
