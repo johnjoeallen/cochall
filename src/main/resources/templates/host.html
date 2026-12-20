@@ -74,12 +74,16 @@
       <p>Management account: <code th:text="${host.managementAccount()}">account</code>. Cochall installs keys when you grant or remove access, or on demand:</p>
       <form method="post" th:action="@{/admin/hosts/{id}/install(id=${host.id()})}"><button type="submit">Install keys now</button></form>
       <p>One-off setup on the host, as root. Download the script for this host, read it, and run it there:</p>
-      <p><a th:href="@{/admin/hosts/{id}/enable-management.sh(id=${host.id()})}">Download the setup script</a>, then <code th:text="'sudo sh ' + 'shellogue-enable-management-' + ${host.name()} + '.sh'">sudo sh script.sh</code></p>
-      <p class="muted">It creates <code th:text="${host.managementAccount()}">account</code> only if it does not already exist, installs <code th:text="${helper}">helper</code>, lets that account run only that helper through sudo, and authorises <strong>your</strong> admin key. It is safe to run again, and each administrator downloads their own copy. Prefer to do it by hand? The pieces are <a th:href="@{/admin/provisioner/shellogue-authkeys}">the helper</a>, the sudoers line <code th:text="${host.managementAccount() + ' ALL=(root) NOPASSWD: ' + helper + ' *'}">sudoers</code>, and your key: <code th:text="${adminKey}">ssh-ed25519 AAAA…</code></p>
+      <p><a th:href="@{/admin/hosts/{id}/enable-management.sh(id=${host.id()})}">Download the setup script</a>, then run it on the host:</p>
+      <pre><code th:text="'sudo sh ' + 'shellogue-enable-management-' + ${host.name()} + '.sh'">sudo sh script.sh</code></pre>
+      <p class="muted">It creates <code th:text="${host.managementAccount()}">account</code> only if it does not already exist, installs <code th:text="${helper}">helper</code>, lets that account run only that helper through sudo, and authorises <strong>your</strong> admin key. It is safe to run again, and each administrator downloads their own copy. Prefer to do it by hand? The pieces are <a th:href="@{/admin/provisioner/shellogue-authkeys}">the helper</a>, the sudoers line and your key:</p>
+      <pre><code th:text="${host.managementAccount() + ' ALL=(root) NOPASSWD: ' + helper + ' *'}">sudoers</code></pre>
+      <pre><code th:text="${adminKey}">ssh-ed25519 AAAA…</code></pre>
     </div>
     <div th:if="${host.managementAccount() == null}">
       <p>This host has no management account, so install each line below yourself.</p>
-      <p th:each="g : ${grants}"><span th:text="${g.user().username() + ' as ' + g.account()}">user as account</span><br><code th:text="${g.authorizedKey()}">ssh-ed25519 AAAA…</code></p>
+      <th:block th:each="g : ${grants}"><p th:text="${g.user().username() + ' as ' + g.account()}">user as account</p>
+      <pre><code th:text="${g.authorizedKey()}">ssh-ed25519 AAAA…</code></pre></th:block>
     </div>
     <form method="post" th:action="@{/admin/hosts/{id}/management(id=${host.id()})}">
       <label for="mgmt">Management account</label>

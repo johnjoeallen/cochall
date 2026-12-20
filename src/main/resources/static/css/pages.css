@@ -18,6 +18,10 @@ button, .button { display: inline-block; margin-top: 16px; width: 100%; backgrou
 .alert.ok { border: 1px solid #2f6b60; color: var(--teal); }
 .alert.warn { border: 1px solid #6b5a2f; color: #e5b55d; }
 code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--bg); padding: 2px 6px; border-radius: 6px; user-select: all; }
+code { overflow-wrap: anywhere; }
+/* A command or key to copy: a boxed block, one click selects all of it. */
+pre { margin: 10px 0; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; font: 12.5px/1.6 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre code { display: block; padding: 0; background: none; border-radius: 0; font: inherit; }
 table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 600; }
