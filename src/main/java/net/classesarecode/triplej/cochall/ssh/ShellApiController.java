@@ -197,6 +197,15 @@ public class ShellApiController {
         return transcript.setView(c.id(), entry, body.view()) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
+    /** Forgets one kept command and its output, because its panel was closed. */
+    @org.springframework.web.bind.annotation.DeleteMapping("/api/conversations/{conversation}/transcript/{entry}")
+    ResponseEntity<Void> removeEntry(Principal p, @org.springframework.web.bind.annotation.PathVariable String conversation,
+                                     @org.springframework.web.bind.annotation.PathVariable long entry) {
+        Conversation c = mine(p, conversation);
+        if (c == null) return ResponseEntity.notFound().build();
+        return transcript.remove(c.id(), entry) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    }
+
     /** Forgets what was kept of this chat (the chat itself, and its live shell, are untouched). */
     @org.springframework.web.bind.annotation.DeleteMapping("/api/conversations/{conversation}/transcript")
     ResponseEntity<Void> clearTranscript(Principal p, @org.springframework.web.bind.annotation.PathVariable String conversation) {

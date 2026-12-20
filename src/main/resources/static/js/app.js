@@ -734,6 +734,13 @@ function saveView(b) {
   fetch(`/api/conversations/${encodeURIComponent(c.serverId)}/transcript/${b.entryId}/view`, { method: 'PUT', headers: csrfHeaders(), body: JSON.stringify({ view: b.view }) }).catch(() => {});
 }
 
+/** The panel was closed: forget what was kept of it, so it does not come back at the next sign-in. Not while another panel still shows the same kept command (a copy brought back with /last). */
+function forgetEntry(b, owner) {
+  if (b.entryId == null || !owner?.serverId) return;
+  if (state.conversations.some((c) => c.blocks.some((x) => x !== b && x.entryId === b.entryId))) return;
+  fetch(`/api/conversations/${encodeURIComponent(owner.serverId)}/transcript/${b.entryId}`, { method: 'DELETE', headers: csrfHeaders() }).catch(() => {});
+}
+
 /** The view a restored panel opens with: the one it was left in, if that still fits its output, else the way a new output would open. */
 function restoredView(c, e) {
   if (e.view === 'raw') return 'raw';
@@ -983,6 +990,7 @@ function closeOutput(b) {
     mounted.get(cmd.id)?.remove();
     mounted.delete(cmd.id);
   }
+  forgetEntry(b, owner);
 }
 
 function exportButton(b) {

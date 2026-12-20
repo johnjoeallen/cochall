@@ -92,8 +92,12 @@ cmd_build() {
     pub="$(cat "$STATE/operator.pub")"
     wrapper="$(base64 -w0 "$HERE/shellogue-sandbox")"
     accounts="$(base64 -w0 "$HERE/cochall-accounts")"
+    local skel_readme skel_servers skel_metrics
+    skel_readme="$(base64 -w0 "$HERE/skel/README.md")"
+    skel_servers="$(base64 -w0 "$HERE/../demo-images/files/servers.csv")"
+    skel_metrics="$(base64 -w0 "$HERE/../demo-images/files/metrics.json")"
     conf="$(printf 'BIND=%s\nPORT_MIN=%s\nPORT_MAX=%s\nMAX_CONTAINERS=20\nMAX_LIFETIME_SECONDS=14400\nIMAGE_debian13=localhost/shellogue-demo:debian13\nIMAGE_ubuntu24=localhost/shellogue-demo:ubuntu24\nIMAGE_rocky9=localhost/shellogue-demo:rocky9\n' "$GUEST_IP" "$PORT_MIN" "$PORT_MAX" | base64 -w0)"
-    sed -e "s|@OPERATOR_KEY@|$pub|" -e "s|@WRAPPER_B64@|$wrapper|" -e "s|@CONF_B64@|$conf|" -e "s|@ACCOUNTS_B64@|$accounts|" -e "s|@RETURN_ROUTE@|$CLIENT_NET|" \
+    sed -e "s|@OPERATOR_KEY@|$pub|" -e "s|@WRAPPER_B64@|$wrapper|" -e "s|@CONF_B64@|$conf|" -e "s|@ACCOUNTS_B64@|$accounts|" -e "s|@SKEL_README_B64@|$skel_readme|" -e "s|@SKEL_SERVERS_B64@|$skel_servers|" -e "s|@SKEL_METRICS_B64@|$skel_metrics|" -e "s|@RETURN_ROUTE@|$CLIENT_NET|" \
         "$HERE/cloud-init.yaml" > "$STATE/user-data"
     {
         echo
