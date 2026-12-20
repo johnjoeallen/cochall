@@ -15,7 +15,7 @@
 
 The product thesis, stated early and never abandoned: *a shell is the primary tool; visualisation appears when output benefits from it; an AI assistant exists only when you ask.* Cochall is fully functional with no AI provider, no API key, and no agent installed on the remote host — hosts need only standard SSH.
 
-Underneath that is one hard truth that has shaped every decision since the first day: **Cochall is remote code execution as a service.** Access control comes before function, because a compromise of the web app would otherwise be remote code execution on every registered host.
+Underneath that is one hard truth that has shaped every decision since the first day: **Cochall is a secured, web-based remote shell access service.** Access control comes before function, because a compromise of the web app would otherwise be remote code execution on every registered host.
 
 ---
 

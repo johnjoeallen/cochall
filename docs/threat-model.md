@@ -5,7 +5,7 @@ Status: Stage 0 draft. Update whenever a stage adds a trust boundary or a new wa
 ## Assets
 
 - Per-user, per-host private keys (or the SSH CA key) held by the signer.
-- Interactive access to target hosts: Cochall is remote code execution as a service.
+- Interactive access to target hosts: Cochall is a secured, web-based remote shell access service.
 - The audit log.
 - Command output, which may contain secrets.
 
