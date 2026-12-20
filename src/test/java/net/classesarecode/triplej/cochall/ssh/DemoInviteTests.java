@@ -20,7 +20,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -32,13 +35,24 @@ import net.classesarecode.triplej.cochall.auth.AppUser;
 import net.classesarecode.triplej.cochall.auth.AppUserRepository;
 import net.classesarecode.triplej.cochall.auth.DemoSignupService;
 
-/** Demo links an administrator makes to send to anyone: they work without public signup, go back to a running demo, and start a new one when it has ended. */
+/** Demo links an administrator makes, each for a named person on the shared demo machine: they go back to a running demo, and start a new one when it has ended. There is no public signup. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class DemoInviteTests {
 
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+    static final String VM_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJYfuFbKb/fGXt9FR8B7iFdZERXKEBt1zXEB38F+wgH7";
     static final Pattern LINK = Pattern.compile("/demo/activate\\?token=([A-Za-z0-9_-]+)");
+
+    /** Stands in for the VM's account helper: every command works. */
+    static class FakeAccounts implements AccountControl {
+        @Override public synchronized SandboxControl.Result run(String command) { return new SandboxControl.Result(0, "state=created\n", ""); }
+    }
+
+    @TestConfiguration
+    static class Config {
+        @Bean @Primary FakeAccounts fakeAccounts() { return new FakeAccounts(); }
+    }
 
     @BeforeAll
     static void start() {
@@ -60,7 +74,8 @@ class DemoInviteTests {
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("shellogue.bootstrap.default-admin", () -> "false");
         r.add("shellogue.demo.enabled", () -> "true");
-        r.add("shellogue.demo.signup", () -> "false"); // public signup is off: administrator links must not need it
+        r.add("shellogue.demo.shared.enabled", () -> "true");
+        r.add("shellogue.demo.control-host-key", () -> VM_KEY);
         r.add("shellogue.demo.reap-interval", () -> "1h");
         r.add("shellogue.demo.sweep-interval", () -> "1h");
         r.add("shellogue.public-url", () -> "https://public.example.test");
@@ -73,7 +88,8 @@ class DemoInviteTests {
 
     /** Makes a link as an administrator and reads it back the way the Copy button does: from the list, newest first. */
     private String makeLink(int days) throws Exception {
-        mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("note", "Dana from Acme").param("days", String.valueOf(days)))
+        String who = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("note", "Dana from Acme").param("days", String.valueOf(days)).param("username", who))
                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/users"));
         String page = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         Matcher m = LINK.matcher(page);
@@ -100,7 +116,7 @@ class DemoInviteTests {
         AppUser first = press(token);
         assertThat(first.demo()).isTrue();
         assertThat(first.email()).endsWith("@invite.invalid");
-        assertThat(first.expiresAt()).isAfter(java.time.Instant.now().plusSeconds(23 * 3600));
+        assertThat(first.expiresAt()).as("the account lasts as long as the link").isAfter(java.time.Instant.now().plusSeconds(6 * 86400));
         assertThat(demoAccounts()).isEqualTo(before + 1);
 
         mvc.perform(get("/demo/activate").param("token", token)).andExpect(content().string(org.hamcrest.Matchers.containsString("Back to my demo")));
@@ -116,11 +132,11 @@ class DemoInviteTests {
         String page = mvc.perform(get("/demo/activate").param("token", token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String ends = java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", java.util.Locale.ENGLISH).withZone(java.time.ZoneOffset.UTC)
                 .format(java.time.Instant.now().plus(java.time.Duration.ofDays(30)));
-        assertThat(page).contains("Each demo lasts").contains("24").contains("This link works until").contains(ends);
-        // Starting a demo does not shorten the link: it still says when it ends.
+        assertThat(page).contains("shared demo machine").contains("kept for as long as this link is good").contains(ends).doesNotContain("Each demo lasts");
+        // Starting a demo does not shorten the link: the page still says when it ends.
         press(token);
         String after = mvc.perform(get("/demo/activate").param("token", token)).andReturn().getResponse().getContentAsString();
-        assertThat(after).contains("This link works until").contains(ends);
+        assertThat(after).contains(ends);
     }
 
     @Test
@@ -128,13 +144,15 @@ class DemoInviteTests {
         String token = makeLink(7);
         AppUser first = press(token);
         jdbc.update("update app_user set expires_at = now() - interval '1 minute' where id = ?", first.id());
+        jdbc.update("delete from shared_account where user_id = ?", first.id()); // the sweeper has removed the account, which frees its name
         mvc.perform(get("/demo/activate").param("token", token)).andExpect(content().string(org.hamcrest.Matchers.containsString("Start my demo")));
         AppUser second = press(token);
         assertThat(second.id()).isNotEqualTo(first.id());
-        assertThat(second.expiresAt()).isAfter(java.time.Instant.now().plusSeconds(23 * 3600));
+        assertThat(second.expiresAt()).isAfter(java.time.Instant.now().plusSeconds(6 * 86400));
         assertThat(press(token).id()).as("and that one is then returned to").isEqualTo(second.id());
 
         // The same when the ended demo has already been swept away.
+        jdbc.update("delete from shared_account where user_id = ?", second.id());
         users.deleteById(second.id());
         AppUser third = press(token);
         assertThat(third.id()).isNotIn(first.id(), second.id());
@@ -146,7 +164,7 @@ class DemoInviteTests {
         AppUser first = press(token);
         jdbc.update("update demo_request set expires_at = now() - interval '1 minute' where invite and user_id = ?", first.id());
         String page = mvc.perform(get("/demo/activate").param("token", token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(page).contains("Ask whoever sent you this link for a new one").doesNotContain("Send me a new link");
+        assertThat(page).contains("Ask whoever sent you this link for a new one").doesNotContain("Send me a new link").doesNotContain("Email me");
         int before = demoAccounts();
         mvc.perform(post("/demo/activate").param("token", token).with(csrf())).andExpect(status().isOk());
         assertThat(demoAccounts()).isEqualTo(before);
@@ -156,7 +174,7 @@ class DemoInviteTests {
     void revokingStopsTheLinkButNotADemoItAlreadyStarted() throws Exception {
         String token = makeLink(7);
         AppUser first = press(token);
-        UUID id = signup.invites().stream().filter(i -> first.username().equals(i.demoUser())).findFirst().orElseThrow().id();
+        UUID id = signup.invites().stream().filter(i -> token.equals(i.token())).findFirst().orElseThrow().id();
         mvc.perform(post("/admin/users/demo-links/" + id + "/revoke").with(user("boss").roles("ADMIN")).with(csrf())).andExpect(status().is3xxRedirection());
         assertThat(users.findById(first.id())).as("the running demo is left alone").isPresent();
         int before = demoAccounts();
@@ -179,10 +197,20 @@ class DemoInviteTests {
     }
 
     @Test
-    void thePublicRequestPagesStayClosedWhileSignupIsOff() throws Exception {
-        mvc.perform(get("/demo")).andExpect(status().isNotFound());
-        mvc.perform(post("/demo").param("email", "someone@example.com").with(csrf())).andExpect(status().isNotFound());
-        mvc.perform(post("/demo/resend").param("token", "x").with(csrf())).andExpect(status().isNotFound());
+    void thereIsNoPublicWayToAskForADemo() throws Exception {
+        mvc.perform(get("/login")).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Try a demo"))));
+        mvc.perform(get("/demo")).andExpect(status().is3xxRedirection()); // not a public page: sign-in is asked for
+        mvc.perform(post("/demo").param("email", "someone@example.com").with(csrf())).andExpect(status().is3xxRedirection());
+        mvc.perform(post("/demo/resend").param("token", "x").with(csrf())).andExpect(status().is3xxRedirection());
+        assertThat(jdbc.queryForObject("select count(*) from demo_request where not invite", Integer.class)).isZero();
+    }
+
+    @Test
+    void aLinkNeedsAUsername() throws Exception {
+        mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("note", "x").param("days", "7"))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Give the username")));
+        mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("note", "x").param("days", "7").param("username", "  "))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Give the username")));
     }
 
     @Test

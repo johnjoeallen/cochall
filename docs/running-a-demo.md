@@ -77,25 +77,6 @@ key, delete the two `host_ed25519` files and rebuild, then update `SHELLOGUE_DEM
 A demo user can use nothing but demo sandboxes, and an administrator cannot grant them anything else or be one. Sandbox
 hosts are created and granted only by the demo service, never through the add-host pages, and are not listed there.
 
-## Letting anyone ask for a demo
-
-Set `SHELLOGUE_DEMO_SIGNUP=true` (it needs the sandboxes above and working SMTP). The sign-in page then links to `/demo`:
-
-1. A visitor enters an email address. The answer is always "a link is on its way", whatever the address.
-2. The emailed link opens a page with a button. The first press creates a demo account with a random name
-   (`demo-1a2b3c4d`) and signs the visitor in; the demo lasts 24 hours from then. The link stays valid for the whole demo:
-   pressing it again later signs in to the same account (it never makes a second one and never extends the 24 hours), and
-   it stops working when the demo ends. A link that is never used is good for 24 hours from the request. There is no
-   password. Asking again with the same address, or using the sign-in page's "email me a link" with that address or the demo's
-   name, emails a fresh link of the same kind, good until the demo ends; it never sends a short sign-in link or a password
-   reset to a running demo. Treat the link like a password for the demo: anyone
-   who has it can open that demo until it ends. An expired link (or one whose demo has ended) offers "Send me a new link", which
-   emails a fresh one to the address the old one went to, shown masked (`j***@example.com`), with no typing and the same
-   rate limits as asking from scratch. A link we no longer have (records are kept for a day after expiry) or never had just
-   asks for an email address; it never points at the sign-in or password-reset pages.
-3. The account ends 24 hours after activation. It stops working at that moment, and within a minute the sweeper closes its
-   shells, destroys its sandboxes and deletes the account. The address can then ask for a new demo.
-
 **As many demo accounts as you like, 20 machines at a time.** Accounts cost almost nothing; the limit is the sandbox cap on
 the VM (20 by default). A demo user picks a distribution and gets a machine in a few seconds. If all are in use, picking one shows "We are at
 capacity. Please wait: we will connect you as soon as a machine is free" and their place in the queue, and are connected
@@ -104,15 +85,9 @@ machine, and anyone who closes the tab drops out after 30 seconds so they never 
 idle sandboxes are removed (30 minutes by default). `/admin/demo` shows how many are waiting. The queue is kept in
 memory, so it assumes one Cochall instance and is emptied by a restart (people simply ask again).
 
-The limits that keep a public form safe: one live demo per address (asking again sends a sign-in link to it, not a second
-account), an address that belongs to a real account never gets mail or a demo, 3 requests per address per hour, 5 per IP
-per hour, a daily cap on mail sent overall, and an optional cap on live demo accounts (off by default). Everything is
-in the audit log (`demo.request.*`, `demo.activate`, `demo.expire`). The sandbox cap and the idle reaper still apply, so
-a demo user cannot hold more than a few machines or keep one idle.
-
 ## Demo links to send to anyone
 
-An administrator can make a link on the Users page (Demo links) and send it however they like. It needs `SHELLOGUE_DEMO_ENABLED=true` but **not** public signup or email: the pages that ask for a demo by address stay closed (404) while `SHELLOGUE_DEMO_SIGNUP` is off.
+An administrator can make a link on the Users page (Demo links) and send it however they like. It needs `SHELLOGUE_DEMO_ENABLED=true` and the shared demo machine. There is no public "try a demo" page: the only way in is a link an administrator makes, and every link is for a named person, so a username is required when making one.
 
 - **One person per link.** The first press of "Start my demo" (opening the link only shows the button, so chat and mail scanners cannot start a demo) creates a demo account with the usual 24 hours, sandboxes and AI allowance, and signs them in. The account has a placeholder address (`demo-xxxx@invite.invalid`) that can never receive mail.
 - **Going back.** Pressing the same link again signs in to that same demo while it runs, without extending it. If the demo has ended but the link is still good, the next press starts a new one.

@@ -199,7 +199,7 @@ Each terminal is a separate shell on its own SSH connection, started in the curr
 - **A terminal outlives the page.** Reload, or lose the connection, and the terminal and its program keep running. A reloaded page lists the running terminals as tabs; pick one to reattach, and you see its recent output again (the last 64 KiB of text, kept in memory only) and carry on. A full-screen program redraws itself. A tab marked *disconnected* reconnects when clicked.
 - **One window at a time.** Opening a terminal in a second window takes it from the first, which shows *moved*; click the tab there to take it back.
 - **When a terminal ends:** you close it, its program exits, your access to the host account is blocked or revoked (every terminal of that host account closes at once), the session has had no typing for 30 minutes, or nobody has looked at it for 15 minutes.
-- **Limits** (settings, see below): 4 terminals per host account and 8 per user, 6 chats per host account, and 2 of each for a self-service demo account, so a runaway page cannot flood a host. A connection the host refuses or does not answer is retried twice before the tab reports it.
+- **Limits** (settings, see below): 4 terminals per host account and 8 per user, 6 chats per host account, and 2 of each for a demo account, so a runaway page cannot flood a host. A connection the host refuses or does not answer is retried twice before the tab reports it.
 
 Access is checked on every message, so removing a user's access closes every terminal at once.
 
@@ -280,7 +280,7 @@ The threat model is in [docs/threat-model.md](docs/threat-model.md) and the deci
 - **Terminal mode.** `/terminal` opens a real PTY on its own SSH connection for `vim`, `htop` and the like, and offers it when a command needs one ([ADR 0008](docs/adr/0008-terminal.md)).
 - **Manual pages.** `/man` and `/info` show the host's manual pages and Info nodes beside the conversation, with cross-references as links.
 - **Command history.** Up and Down in the command box walk the commands you sent in this tab.
-- **Demo sandboxes (off by default).** A user flagged as a *demo user* can click "Debian 13", "Ubuntu 24.04" or "Rocky Linux 9" and get a throwaway machine as their only host, with no administrator involved, and can use nothing else. It is an ordinary SSH target using the normal key, host and shell code. The containers run as rootless Podman on a dedicated virtual machine with no network access, and Cochall reaches that VM only through one restricted SSH command, so the web app holds no container runtime credential. Idle sandboxes are removed. With `SHELLOGUE_DEMO_SIGNUP=true` anyone can ask for a demo with just an email address: they open the emailed link, get a demo account that lasts 24 hours, and everything is thrown away afterwards. An administrator can also make a **demo link** on the Users page to send to anyone, with no email involved and without turning public signup on: the first press starts one demo, the same link goes back to it while it runs and starts a new one if it has ended, until the link's own end date (1 to 30 days) or until it is revoked. See [Running a demo](docs/running-a-demo.md), [the specification](docs/demo-sandboxes.md) and [ADR 0007](docs/adr/0007-demo-sandboxes.md).
+- **Demo sandboxes (off by default).** A user flagged as a *demo user* can click "Debian 13", "Ubuntu 24.04" or "Rocky Linux 9" and get a throwaway machine as their only host, with no administrator involved, and can use nothing else. It is an ordinary SSH target using the normal key, host and shell code. The containers run as rootless Podman on a dedicated virtual machine with no network access, and Cochall reaches that VM only through one restricted SSH command, so the web app holds no container runtime credential. Idle sandboxes are removed. There is no public sign-up. An administrator makes a **demo link** on the Users page for one named person, who gets an account of that name on the shared demo machine: the first press starts one demo, the same link goes back to it while it runs and starts a new one if it has ended, until the link's own end date (1 to 30 days) or until it is revoked. See [Running a demo](docs/running-a-demo.md), [the specification](docs/demo-sandboxes.md) and [ADR 0007](docs/adr/0007-demo-sandboxes.md).
 - **UI prototype.** The conversational interface described above, running on simulated hosts and a simulated shell: the `/` palette, persistent shell state, streaming output, visualisation for `df`, `free`, `lsblk -J` and `ps`, retrospective Raw/Table/Chart/Tree views, CSV export, `/watch`, pinned dashboards, a host configuration form and a simulated AI approval card. A "Demo · simulated data" badge is always shown.
 - **Version display.** The running build is shown in the sidebar, and open pages notice when a newer version has been deployed.
 - **SSH test harness.** A key-only OpenSSH target with password login disabled, under `harness/`.
@@ -340,8 +340,7 @@ Each `SHELLOGUE_` variable in this table is also accepted with the prefix `COCHA
 | Restrict browser commands to the safe list (optional, global; every command is audited either way) | `SHELLOGUE_RESTRICT_COMMANDS` | `false` |
 | Extra visualisation recipes (a directory of `*.json`, see [Visualisation recipes](docs/visualisation-recipes.md)) | `SHELLOGUE_VISUAL_RECIPES_DIR` | none |
 | Enable demo sandboxes (see [Running a demo](docs/running-a-demo.md)) | `SHELLOGUE_DEMO_ENABLED` | `false` |
-| Let anyone request a demo by email (needs SMTP and the demo sandboxes) | `SHELLOGUE_DEMO_SIGNUP` | `false` |
-| How long a self-service demo account lasts, and an optional cap on how many may exist at once (0 means no cap: the limit is the 20 machines, and people wait for one) | `SHELLOGUE_DEMO_ACCOUNT_HOURS`, `SHELLOGUE_DEMO_MAX_ACCOUNTS` | `24`, `0` |
+| An optional cap on how many demo accounts may exist at once (0 means no cap) | `SHELLOGUE_DEMO_MAX_ACCOUNTS` | `0` |
 | Demo request limits: per address per hour, and emails sent per day overall | `SHELLOGUE_DEMO_MAX_REQUESTS_PER_IP`, `SHELLOGUE_DEMO_MAX_MAILS_PER_DAY` | `5`, `200` |
 | Sandbox VM address and control SSH port and user | `SHELLOGUE_DEMO_HOST`, `SHELLOGUE_DEMO_CONTROL_PORT`, `SHELLOGUE_DEMO_CONTROL_USER` | `127.0.0.1`, `2200`, `sandbox` |
 | The sandbox VM's SSH host key, pinned (print it with `demo-vm/vm.sh host-key`) | `SHELLOGUE_DEMO_CONTROL_HOST_KEY` | none (required when enabled) |
@@ -385,7 +384,7 @@ The concept's component layout. The input router sends commands to the SSH sessi
 
 ```
 src/main/java/net/classesarecode/triplej/cochall/         Spring Boot application, version endpoint
-src/main/java/net/classesarecode/triplej/cochall/auth/    accounts, sign-in, audit log, user administration, demo signup
+src/main/java/net/classesarecode/triplej/cochall/auth/    accounts, sign-in, audit log, user administration, demo links
 src/main/java/net/classesarecode/triplej/cochall/ssh/     hosts, pinned keys, egress policy, shells, terminal, /man, demo sandboxes
 src/main/java/net/classesarecode/triplej/cochall/visual/  recipe interpreter, markdown parsing, output sanitising
 src/main/resources/visualisers/     built-in recipes (JSON)
