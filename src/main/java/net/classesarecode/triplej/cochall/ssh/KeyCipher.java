@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Encrypts stored private keys with AES-256-GCM. TEMPORARY (ADR 0005): the key comes from
- * {@code SHELLOGUE_SECRET}. If that is unset a random key is made at startup and stored keys stop being
+ * {@code COCHALL_SECRET}. If that is unset a random key is made at startup and stored keys stop being
  * readable after a restart, which makes Cochall generate new ones.
  */
 @Component
@@ -32,7 +32,7 @@ public class KeyCipher {
         try {
             byte[] material;
             if (secret == null || secret.isBlank()) {
-                log.warn("SHELLOGUE_SECRET is not set: generated SSH keys will not survive a restart. Set it to a long random value.");
+                log.warn("COCHALL_SECRET is not set: generated SSH keys will not survive a restart. Set it to a long random value.");
                 material = new byte[32];
                 RANDOM.nextBytes(material);
             } else {

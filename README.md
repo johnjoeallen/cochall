@@ -287,13 +287,13 @@ The threat model is in [docs/threat-model.md](docs/threat-model.md) and the deci
 
 Not built yet: the separate signer and approval flow, passkeys, off-host shipping of the audit log, `/watch` and dashboards on live hosts, SFTP, multi-host operations and the AI layer. Stop on a live command restarts the shell, so its working directory and environment are reset.
 
-**Known issue.** Changing `SHELLOGUE_SECRET` makes every stored per-user SSH key unreadable, and the failure looks like "The host refused the key for ... The public key may not be installed". It should say the secret changed, or the application should refuse to start with a clear message. Until it is fixed, keep the secret stable; after a change, each user's new public key has to be installed on their hosts again.
+**Known issue.** Changing `COCHALL_SECRET` makes every stored per-user SSH key unreadable, and the failure looks like "The host refused the key for ... The public key may not be installed". It should say the secret changed, or the application should refuse to start with a clear message. Until it is fixed, keep the secret stable; after a change, each user's new public key has to be installed on their hosts again.
 
 ## Roadmap
 
 The full staged plan, with exit gates and open questions, is [docs/plan.md](docs/plan.md). The build did not follow its order: the interface came first, then real shells, with temporary arrangements standing in for the signer and passkeys. The next steps, in order:
 
-1. Make a changed `SHELLOGUE_SECRET` fail with a clear message (the known issue above).
+1. Make a changed `COCHALL_SECRET` fail with a clear message (the known issue above).
 2. Passkeys and a local-CLI admin bootstrap, so the temporary default `admin` can go.
 3. Persisted output blocks and execution timeouts, so a reload keeps the conversation.
 4. The separate signer and the request-and-approval flow.
@@ -316,7 +316,7 @@ mvn test                                         # unit and integration tests
 cd harness && docker compose up -d --build       # SSH test target on 127.0.0.1:2222
 ```
 
-To try a real shell against the harness, start the app with `SHELLOGUE_ALLOW_LOOPBACK=true SHELLOGUE_SECRET=dev`, add the host `127.0.0.1` port `2222` with management account `shellogue-admin` under **Manage hosts**, add the account `tester`, and grant yourself `tester`. Authorise your admin key (shown on the host page) for `shellogue-admin` with `docker exec -i harness-target-1 sh -c 'mkdir -p ~shellogue-admin/.ssh && cat >> ~shellogue-admin/.ssh/authorized_keys && chown -R shellogue-admin ~shellogue-admin/.ssh && chmod 700 ~shellogue-admin/.ssh && chmod 600 ~shellogue-admin/.ssh/authorized_keys'`, then press **Install keys now**.
+To try a real shell against the harness, start the app with `SHELLOGUE_ALLOW_LOOPBACK=true COCHALL_SECRET=dev`, add the host `127.0.0.1` port `2222` with management account `shellogue-admin` under **Manage hosts**, add the account `tester`, and grant yourself `tester`. Authorise your admin key (shown on the host page) for `shellogue-admin` with `docker exec -i harness-target-1 sh -c 'mkdir -p ~shellogue-admin/.ssh && cat >> ~shellogue-admin/.ssh/authorized_keys && chown -R shellogue-admin ~shellogue-admin/.ssh && chmod 700 ~shellogue-admin/.ssh && chmod 600 ~shellogue-admin/.ssh/authorized_keys'`, then press **Install keys now**.
 
 The integration tests start their own PostgreSQL and the SSH harness through Testcontainers and are skipped where Docker is unavailable.
 
@@ -329,7 +329,7 @@ Each `SHELLOGUE_` variable in this table is also accepted with the prefix `COCHA
 | HTTP port | `PORT` | `8080` |
 | Database | `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | `jdbc:postgresql://localhost:5432/app`, `app`, `app` |
 | Secure session cookie | `SESSION_COOKIE_SECURE` | `true` |
-| Key for encrypting stored SSH private keys (set a long random value) | `SHELLOGUE_SECRET` | unset (random per start, so keys are replaced on restart) |
+| Key for encrypting stored SSH private keys (set a long random value) | `COCHALL_SECRET` | unset (random per start, so keys are replaced on restart) |
 | Allow SSH to loopback addresses (development, tests) | `SHELLOGUE_ALLOW_LOOPBACK` | `false` |
 | Days a chat's saved history is kept (`0` turns saving off) | `SHELLOGUE_TRANSCRIPT_RETENTION_DAYS` | `30` |
 | Extra WebSocket origins allowed to open the shell socket (comma-separated patterns; needed behind the Ignition proxy) | `SHELLOGUE_ALLOWED_ORIGINS` | same-origin only (`.env` lists the Ignition zone hosts) |
