@@ -9,5 +9,5 @@
     { "table": { "ragged": true } },
     { "convert": { "SIZE": "size", "USED": "size", "PRIO": "number" } }
   ],
-  "view": { "type": "table", "label": "NAME", "value": "USED", "sortable": true }
+  "view": { "type": "donut", "each": "NAME", "total": "SIZE", "used": "USED" }
 }

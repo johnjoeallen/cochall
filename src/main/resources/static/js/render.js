@@ -49,24 +49,61 @@ export function renderBars(ds, ui = {}) {
   }));
 }
 
-/** A ring of used against total, from the view spec: the rows named by view.total, view.used and view.remaining. */
-export function renderDonut(ds) {
-  const v = ds.view;
-  const get = (name) => ds.rows.find((r) => r[v.label] === name)[v.value];
-  const total = get(v.total), used = get(v.used), available = get(v.remaining);
-  const pct = Math.round((used / total) * 100);
+/** One ring of used against total, with a title above it and a legend of every figure beside it. `rows` are [label, bytes] pairs. */
+function donutBlock(title, used, total, rows, extra = []) {
+  const pct = total > 0 ? Math.round((used / total) * 100) : 0;
   const R = 52, C = 2 * Math.PI * R;
-  const svg = s('svg', { viewBox: '0 0 140 140', class: 'donut', role: 'img', 'aria-label': `Memory ${pct}% used` },
+  const svg = s('svg', { viewBox: '0 0 140 140', class: 'donut', role: 'img', 'aria-label': `${title} ${pct}% used` },
     s('circle', { cx: 70, cy: 70, r: R, fill: 'none', stroke: 'var(--track)', 'stroke-width': 18 }),
     s('circle', { cx: 70, cy: 70, r: R, fill: 'none', stroke: 'var(--teal)', 'stroke-width': 18,
-      'stroke-dasharray': `${(used / total) * C} ${C}`, transform: 'rotate(-90 70 70)' }),
+      'stroke-dasharray': `${total > 0 ? Math.min(1, used / total) * C : 0} ${C}`, transform: 'rotate(-90 70 70)' }),
     s('text', { x: 70, y: 68, 'text-anchor': 'middle', class: 'donut-pct', text: `${pct}%` }),
     s('text', { x: 70, y: 90, 'text-anchor': 'middle', class: 'donut-sub', text: `of ${formatBytes(total)}` }),
   );
-  const legend = (label, value, c) => h('div', { class: 'legend-row' },
-    h('span', { class: 'swatch', style: { background: c } }), h('span', { text: label }), h('span', { class: 'legend-val', text: formatBytes(value) }));
-  return h('div', { class: 'donut-wrap' }, svg,
-    h('div', { class: 'legend' }, legend('Used', used, 'var(--teal)'), legend('Available', available, 'var(--track)')));
+  const line = (label, text, swatch) => h('div', { class: 'legend-row' },
+    h('span', { class: 'swatch', style: swatch ? { background: swatch } : { visibility: 'hidden' } }), h('span', { text: label }), h('span', { class: 'legend-val', text }));
+  return h('div', { class: 'donut-block' }, title ? h('div', { class: 'donut-title', text: title }) : null,
+    h('div', { class: 'donut-wrap' }, svg, h('div', { class: 'legend' },
+      ...rows.map(([label, value]) => line(label, formatBytes(value),
+        /^used$/i.test(label) ? 'var(--teal)' : /^(available|free)$/i.test(label) ? 'var(--track)' : null)),
+      ...extra.map(([label, text]) => line(label, String(text), null)))));
+}
+
+const KIND_NAMES = { 'Mem': 'Memory' };
+
+/**
+ * Rings from the view spec. Plain: used against total from the rows named by view.total, view.used and view.remaining (one ring).
+ * With view.group, a ring for each value of that column that has a total (free: Memory, and Swap if there is any), each listing every
+ * figure it has. With view.each, a ring for all the rows together and one for each row (swapon --show: all swap, then each device);
+ * with only one row there is only that ring.
+ */
+export function renderDonut(ds) {
+  const v = ds.view;
+  if (v.each) {
+    const rows = ds.rows.filter((r) => r[v.total] > 0);
+    const sum = (key) => rows.reduce((n, r) => n + (r[key] || 0), 0);
+    const others = ds.columns.filter((c) => ![v.each, v.total, v.used].includes(c.name));
+    const device = (r) => donutBlock(String(r[v.each]), r[v.used], r[v.total],
+      [['Used', r[v.used]], ['Free', r[v.total] - r[v.used]], ['Size', r[v.total]]], others.map((c) => [c.name, fmtCell(r[c.name], c)]));
+    const all = rows.length > 1 ? [donutBlock('All swap', sum(v.used), sum(v.total), [['Used', sum(v.used)], ['Free', sum(v.total) - sum(v.used)], ['Size', sum(v.total)]], [['Devices', rows.length]])] : [];
+    return h('div', { class: 'donut-set' }, ...all, ...rows.map(device));
+  }
+  const figures = (rows) => (name) => rows.find((r) => r[v.label] === name)?.[v.value];
+  if (v.group) {
+    const kinds = [...new Set(ds.rows.map((r) => r[v.group]))];
+    const blocks = kinds.map((k) => {
+      const rows = ds.rows.filter((r) => r[v.group] === k);
+      const get = figures(rows);
+      const total = get(v.total), used = get(v.used);
+      if (!(total > 0) || used === undefined) return null; // no swap: no ring
+      const name = String(k).replace(/:$/, '');
+      return donutBlock(KIND_NAMES[name] || name, used, total, rows.map((r) => [String(r[v.label]), r[v.value]]));
+    }).filter(Boolean);
+    return h('div', { class: 'donut-set' }, ...blocks);
+  }
+  const get = figures(ds.rows);
+  const total = get(v.total), used = get(v.used), available = get(v.remaining);
+  return h('div', { class: 'donut-set' }, donutBlock('', used, total, [['Used', used], ['Available', available]]));
 }
 
 /** Small to large, linearly: green at 0, yellow at half of the largest, red at all of it. */

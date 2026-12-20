@@ -7,7 +7,7 @@
 | Command | Drawn as |
 | --- | --- |
 | `df` | a bar for each filesystem, coloured as it fills, with the exact figures one click away |
-| `free` | memory as a ring |
+| `free` | memory as a ring, and one for swap |
 | `du` | a tree of paths, largest first, each with a bar and a percentage of the largest, coloured green to red |
 | `ls -l` | a bar for each file, coloured green to red by size (directories are left out) |
 | `ss` | a sortable table of sockets |
@@ -16,7 +16,7 @@
 | `top -b -n 1` | a sortable table of every process, from one snapshot (also with your own choice of columns). It is run with `COLUMNS=512` in front so the lines are not cut at 80 columns; start the command with `COLUMNS=80` to keep it plain |
 | `df -i` | a bar for each filesystem's inode use |
 | `uptime` | the load average as three bars |
-| `swapon --show` | a sortable table of swap areas |
+| `swapon --show` | a ring for all swap and one for each device |
 | `findmnt -J` | the mounts as a tree |
 | `lsof -i` | a sortable table of open network files |
 | `who`, `w` | tables of logged-in sessions |

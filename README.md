@@ -33,7 +33,7 @@ Cochall is fully functional without an AI provider, an API key or any external A
 
 ## How it works
 
-The interface resembles a messaging app. Your commands appear on the right and the responses on the left. Each response records its host, timestamp, duration, exit status and the original output, and output streams in as it arrives.
+The interface is a conversational shell: your commands appear on the right and the responses on the left in the conversation stream. Each response records its host, timestamp, duration, exit status and the original output, and output streams in as it arrives.
 
 | You type | It goes to | Example |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Commands with a visualisation today. The match is on the command's first word, t
 | Command | Shown as | Requirements |
 | --- | --- | --- |
 | `df -h` | Capacity bars per mount point, with used, size and free under each, and an arrow for the other columns | The standard table. `df -i` and `df -T` are not recognised. |
-| `free -h` | A ring of memory used against total, with used and available | Any of `-b`, `-k`, `-m`, `-g` or `-h`. |
+| `free -h` | A ring of memory used against total with every figure `free` gives (total, used, free, shared, buff/cache, available), and a second ring for swap when there is any | Any of `-b`, `-k`, `-m`, `-g` or `-h`. |
 | `du -h` (also `-s`, `-k`, `-m`, `-b`, `-c`, `-d N`, `-a`) | Expandable tree of paths, largest first, each with a bar, its size and a percentage of the largest path (100%), coloured green to yellow to red as it grows | Not `--si`, `-H`, `--time` or `-0`. Without `-h`, sizes are read as 1 KiB blocks. A big directory shows its 2000 largest paths and sums the rest into "N smaller items" rows. Output over 1 MiB is not drawn. A pipe through `sort` is fine; lines that are not `size<tab>path` (permission errors) are skipped. |
 | `ls -l` (also `-la`, `-lh`, `-lS`, `-lt`) | Bars of file sizes, coloured green to yellow to red by size, with the permissions under the arrow. Directories are left out of the bars. | The long form only. `-g`, `-o`, `-G`, `-i`, `-s`, `-Z`, `--full-time` and `--time-style` change the columns, so those stay text. Names with runs of spaces are shown with single spaces. |
 | `ss` (`-tn`, `-tnp`, `-tuln`, `-a`) | Sortable table of sockets: state, queues, local and peer address, process | The default columns, with or without the `Netid` column that `-t -u` adds. `-s` (summary) stays text. |
@@ -93,7 +93,7 @@ Commands with a visualisation today. The match is on the command's first word, t
 | `top -b -n 1` (also `-bn1`, `-w N`) | Sortable table of every process: CPU, memory, size and state, with the memory columns read as bytes (`3.3g` and bare KiB alike) | Its columns can be your own: with a `COMMAND` column the table is by process name and sized by `RES`, and without one it is by PID and sized by `%CPU`. The command is run with `COLUMNS=512` in front, because without a terminal `top` cuts every line at 80 columns and loses the right-hand columns, `COMMAND` often among them; the audit log shows it. Type `COLUMNS=80 top -b -n 1` to keep the plain output (it then stays text). A single snapshot only. `top` on its own, `-b` without `-n 1`, `-1`, `-e`, `-E` and `-O` stay text. The summary lines above the table are not shown. |
 | `df -i` | Bars of inode use per mount point, coloured as they fill | Not with `-h`. Filesystems that report no inodes (`-`) are left out. |
 | `uptime` | Bars of the 1, 5 and 15 minute load average | The default output; `-p` and `-s` stay text. |
-| `swapon --show` | Sortable table of swap areas | Not with `--bytes`, `--raw`, `--noheadings` or `--output`. |
+| `swapon --show` | A ring for all swap together and one for each swap device (just the one ring when there is a single device), with the type and priority beside each; the table is the other view | Not with `--bytes`, `--raw`, `--noheadings` or `--output`. |
 | `findmnt -J` | Expandable tree of mounts, with source and file system type | Needs the JSON flag. Plain `findmnt` stays text. |
 | `lsof -i` | Sortable table of open network files | Not with `-F`, `-t`, `-r` or `-s`, which change the output. |
 | `who` | Table of logged-in sessions | The default columns; `-a`, `-b`, `-H` and similar stay text. |

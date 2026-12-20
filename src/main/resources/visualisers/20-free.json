@@ -23,10 +23,10 @@
   },
   "steps": [
     { "table": { "leadingLabel": "Kind", "ragged": true } },
-    { "filter": { "column": "Kind", "matches": "^Mem:$" } },
-    { "unpivot": { "nameColumn": "Metric", "valueColumn": "Bytes", "drop": ["Kind"] } },
+    { "filter": { "column": "Kind", "matches": "^(Mem|Swap):$" } },
+    { "unpivot": { "nameColumn": "Metric", "valueColumn": "Bytes", "keep": "Kind", "skipEmpty": true, "drop": ["Kind"] } },
     { "when": { "var": "human", "is": true }, "convert": { "Bytes": "size" } },
     { "when": { "var": "human", "is": false }, "convert": { "Bytes": { "as": "int", "times": "$unit", "unit": "bytes" } } }
   ],
-  "view": { "type": "donut", "label": "Metric", "value": "Bytes", "total": "total", "used": "used", "remaining": "available" }
+  "view": { "type": "donut", "label": "Metric", "value": "Bytes", "group": "Kind", "total": "total", "used": "used", "remaining": "available" }
 }

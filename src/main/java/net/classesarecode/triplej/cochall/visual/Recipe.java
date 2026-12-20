@@ -128,8 +128,16 @@ final class Recipe {
                     if (!Set.of("blue", "threshold", "scale").contains(colour)) throw new IllegalArgumentException("view: \"colour\" is \"blue\", \"threshold\" or \"scale\""); }
                 case "lines" -> { Steps.known(view, "type", "series", "unit"); if (Steps.text(view, "unit", "%", false).length() > 8) throw new IllegalArgumentException("view: \"unit\" is a short label such as \"ms\"");
                     if (!view.has("series") || Steps.strings(view.get("series"), "series").isEmpty() || Steps.strings(view.get("series"), "series").size() > 6) throw new IllegalArgumentException("view: \"series\" names from one to six columns"); }
-                case "donut" -> { Steps.known(view, "type", "label", "value", "total", "used", "remaining");
-                    for (String k : List.of("label", "value", "total", "used", "remaining")) Steps.text(view, k, null, true); }
+                case "donut" -> {
+                    Steps.known(view, "type", "label", "value", "total", "used", "remaining", "group", "each");
+                    if (view.has("each")) {
+                        // One ring a row (and one for all of them): swapon --show. Each row names its own total and used columns.
+                        if (view.has("label") || view.has("value") || view.has("remaining") || view.has("group")) throw new IllegalArgumentException("view: \"each\" takes only \"total\" and \"used\" (the columns), not label, value, remaining or group");
+                        for (String k : List.of("each", "total", "used")) Steps.text(view, k, null, true);
+                    } else {
+                        for (String k : List.of("label", "value", "total", "used", "remaining")) Steps.text(view, k, null, true);
+                        Steps.text(view, "group", null, false); // a ring for each value of this column (free: Mem and Swap)
+                    } }
                 case "table" -> { Steps.known(view, "type", "label", "value", "sortable", "measures");
                     if (view.has("measures")) {
                         List<String> m = Steps.strings(view.get("measures"), "measures");
@@ -281,11 +289,19 @@ final class Recipe {
             }
         }
         if (type.equals("bars") && !allNumbers(t, view.get("value").asString())) throw new RecipeFailure("the bars need a numeric value column");
-        if (type.equals("donut")) {
+        if (type.equals("donut") && view.has("each")) {
+            String total = view.get("total").asString(), used = view.get("used").asString();
+            if (t.column(total) == null || t.column(used) == null || !allNumbers(t, total) || !allNumbers(t, used)) throw new RecipeFailure("the rings need numeric " + total + " and " + used + " columns");
+            if (t.rows().stream().noneMatch(r -> ((Number) r.get(total)).doubleValue() > 0)) throw new RecipeFailure("every total is zero");
+        } else if (type.equals("donut")) {
             String label = view.get("label").asString(), value = view.get("value").asString();
-            double total = metric(t, label, value, view.get("total").asString());
-            metric(t, label, value, view.get("used").asString());
-            metric(t, label, value, view.get("remaining").asString());
+            String group = view.has("group") ? view.get("group").asString() : null;
+            // With a group, the first one (free: Mem) must have all the figures; the others (Swap) are drawn if they have a total.
+            Object first = group == null || t.rows().isEmpty() ? null : t.rows().get(0).get(group);
+            Data.Table of = group == null ? t : new Data.Table(t.columns(), t.rows().stream().filter(r -> java.util.Objects.equals(r.get(group), first)).toList());
+            double total = metric(of, label, value, view.get("total").asString());
+            metric(of, label, value, view.get("used").asString());
+            metric(of, label, value, view.get("remaining").asString());
             if (total <= 0) throw new RecipeFailure("the total is zero");
         }
     }

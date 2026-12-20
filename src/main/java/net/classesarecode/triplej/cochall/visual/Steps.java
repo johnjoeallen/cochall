@@ -296,11 +296,12 @@ final class Steps {
     }
 
     /** Turns each remaining column into a row of (name, value): a wide record becomes a list. A missing value fails the recipe. */
-    private record UnpivotStep(String nameColumn, String valueColumn, Set<String> drop) implements Step {
+    private record UnpivotStep(String nameColumn, String valueColumn, Set<String> drop, String keep, boolean skipEmpty) implements Step {
         static UnpivotStep parse(JsonNode b) {
-            known(b, "nameColumn", "valueColumn", "drop");
+            known(b, "nameColumn", "valueColumn", "drop", "keep", "skipEmpty");
             return new UnpivotStep(text(b, "nameColumn", null, true), text(b, "valueColumn", null, true),
-                    b.has("drop") ? Set.copyOf(strings(b.get("drop"), "drop")) : Set.of());
+                    b.has("drop") ? Set.copyOf(strings(b.get("drop"), "drop")) : Set.of(), text(b, "keep", null, false),
+                    b.has("skipEmpty") && b.get("skipEmpty").asBoolean());
         }
 
         @Override public Data apply(Data in, Run run) {
@@ -310,15 +311,21 @@ final class Steps {
                 for (Data.Col c : t.columns()) {
                     if (drop.contains(c.name())) continue;
                     Object v = r.get(c.name());
+                    if (v == null && skipEmpty) continue; // a row with fewer figures than the header (free's Swap line has no "available")
                     if (v == null) throw new RecipeFailure("\"" + c.name() + "\" has no value");
                     Map<String, Object> row = new LinkedHashMap<>();
+                    if (keep != null) row.put(keep, r.get(keep)); // which line of the table the figure came from
                     row.put(nameColumn, c.name());
                     row.put(valueColumn, v);
                     rows.add(row);
                 }
             }
             if (rows.isEmpty()) throw new RecipeFailure("nothing to unpivot");
-            return new Data.Table(List.of(new Data.Col(nameColumn, "string", null), new Data.Col(valueColumn, null, null)), rows);
+            List<Data.Col> cols = new ArrayList<>();
+            if (keep != null) cols.add(new Data.Col(keep, "string", null));
+            cols.add(new Data.Col(nameColumn, "string", null));
+            cols.add(new Data.Col(valueColumn, null, null));
+            return new Data.Table(cols, rows);
         }
     }
 
