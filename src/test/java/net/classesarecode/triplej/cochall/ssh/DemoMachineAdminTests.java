@@ -136,7 +136,7 @@ class DemoMachineAdminTests {
     @Test
     void eachMachineGetsTheCommandThatInstallsTheControlKeyOnIt() {
         assertThat(DemoAdminController.authorizeCommand(new DemoMachine("debian13", "Debian 13", "h", 2200, KEY_A), "ssh-ed25519 AAAA"))
-                .isEqualTo("demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA'");
+                .as("the first machine says its directory and port too").isEqualTo("COCHALL_VM_DIR=~/.local/share/cochall-demo-vm COCHALL_VM_SSH_PORT=2200 demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA'");
         assertThat(DemoAdminController.authorizeCommand(new DemoMachine("ubuntu24", "Ubuntu 24.04", "h", 2201, KEY_A), "ssh-ed25519 AAAA"))
                 .isEqualTo("COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu24 COCHALL_VM_SSH_PORT=2201 demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA'");
     }
