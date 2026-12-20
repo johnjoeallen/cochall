@@ -1,5 +1,6 @@
 #cloud-config
-# First-boot configuration for a Cochall shared demo machine (Debian or Ubuntu: anything with apt and cloud-init). vm.sh build fills in the @…@ values.
+# First-boot configuration for a Cochall shared demo machine (apt and cloud-init, or the Red Hat family). vm.sh build fills in the @…@ values, and
+# keeps only the lines for its family: a line ending in "#only:debian" or "#only:rhel" belongs to that family alone.
 hostname: shellogue-sandbox
 ssh_pwauth: false
 disable_root: true
@@ -37,8 +38,10 @@ mounts:
 package_update: true
 packages:
   - nftables
-  - iproute2
+  - iproute2 #only:debian
+  - iproute #only:rhel
   - sudo
+  - policycoreutils-python-utils #only:rhel
 
 write_files:
   # What a new demo account starts with in its home folder: useradd copies /etc/skel when it makes a home, and never touches
@@ -121,7 +124,7 @@ write_files:
           AllowAgentForwarding no
           X11Forwarding no
   # The operator account may not start new outbound connections. Replies to inbound connections (SSH) are established, so they still flow.
-  - path: /etc/nftables.conf
+  - path: @NFT_CONF@
     owner: root:root
     permissions: "0644"
     content: |
@@ -161,6 +164,9 @@ runcmd:
   - mount -o remount,hidepid=2 /proc
   - mkdir -p /srv/homes /etc/ssh/authorized
   - chmod 0711 /srv/homes
+  # SELinux: homes under /srv/homes are labelled like /home, so a login works in them and sshd can read what it must.
+  - semanage fcontext -a -e /home /srv/homes #only:rhel
+  - restorecon -R /srv/homes /etc/ssh/authorized #only:rhel
   - touch /etc/cochall-admin.keys
   - chmod 0644 /etc/cochall-admin.keys
   - systemctl daemon-reload

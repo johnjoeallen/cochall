@@ -1,7 +1,7 @@
 # Running a demo
 
-Cochall gives each demo person a named account on a **shared demo machine**, and there is one machine per distribution (Debian 13 and
-Ubuntu 24.04 are what `demo-vm/vm.sh` builds). A person chooses a distribution by choosing a machine; they have the same username
+Cochall gives each demo person a named account on a **shared demo machine**, and there is one machine per distribution (Debian 13, Ubuntu 26.04 LTS and
+Rocky Linux 10 are what `demo-vm/vm.sh` builds). A person chooses a distribution by choosing a machine; they have the same username
 and uid on every machine, with a home folder on each that is kept for as long as their demo lasts. This page builds a machine on a
 development machine and turns the feature on. The reasons for the design are in [ADR 0008](adr/0008-shared-demo-machines.md).
 
@@ -11,7 +11,8 @@ There is no public "try a demo" page. The only way in is a **demo link** that an
 
 ```
 browser ──► Cochall ──ssh (one forced command: cochall-accounts)──► demo machine (Debian 13)
-                │                                                   demo machine (Ubuntu 24.04)
+                │                                                   demo machine (Ubuntu 26.04)
+                │                                                   demo machine (Rocky Linux 10)
                 └────────── ordinary SSH to the person's own account on the machine ──────────┘
 ```
 
@@ -41,16 +42,26 @@ Everything lives in `~/.local/share/cochall-demo-vm` (override with `COCHALL_VM_
 `destroy` do what they say. `destroy` keeps the homes' disk.
 
 **A second distribution** is a second machine, in its own directory and on its own port. Any cloud image that uses apt and
-cloud-init works; Ubuntu 24.04 is the one tried:
+cloud-init works; Ubuntu 26.04 LTS is one:
 
 ```
-export COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu24 COCHALL_VM_SSH_PORT=2201
-export COCHALL_VM_IMAGE_URL=https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+export COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu26 COCHALL_VM_SSH_PORT=2201
+export COCHALL_VM_IMAGE_URL=https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img
 demo-vm/vm.sh build && demo-vm/vm.sh start && demo-vm/vm.sh host-key
 ```
 
-Give the same variables to every later `vm.sh` command for that machine. Distributions that do not use apt (Rocky Linux, for
-example) need their own first-boot file in place of `demo-vm/cloud-init.yaml`; none is provided yet.
+**The Red Hat family** (Rocky Linux, and in principle AlmaLinux or Fedora) uses `dnf` and SELinux, so it is built with
+`COCHALL_VM_FAMILY=rhel`. `demo-vm/cloud-init.yaml` serves both families: a line ending in `#only:debian` or `#only:rhel`
+belongs to that family alone (the package names, the `nftables` config file, and the SELinux labels for the homes' disk).
+
+```
+export COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-rocky10 COCHALL_VM_SSH_PORT=2202 COCHALL_VM_FAMILY=rhel
+export COCHALL_VM_IMAGE_URL=https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2
+demo-vm/vm.sh build && demo-vm/vm.sh start && demo-vm/vm.sh host-key
+```
+
+Give `COCHALL_VM_DIR` and `COCHALL_VM_SSH_PORT` to every later `vm.sh` command for that machine. The family is remembered in the
+machine's directory when it is built, so only `build` needs `COCHALL_VM_FAMILY`.
 
 **The machine's SSH host key is stable.** It is generated once, on this machine (`$STATE/host_ed25519`, kept by `destroy`), and put
 into every VM `vm.sh build` makes there, so rebuilding does not change what Cochall pins.
@@ -73,7 +84,7 @@ into every VM `vm.sh build` makes there, so rebuilding does not change what Coch
    ```
 
    and any other VM, built in its own `cochall-demo-vm-KEY` directory, uses that directory and its own port, for example
-   `COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu24 COCHALL_VM_SSH_PORT=2201 demo-vm/vm.sh authorize-accounts '…'`.
+   `COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu26 COCHALL_VM_SSH_PORT=2201 demo-vm/vm.sh authorize-accounts '…'`.
 
    A machine that was rebuilt has a new host key if its host-key files were lost: add it again with the same key to pin the new one.
    **Remove this machine** stops offering it; people's accounts stay on the machine itself, and come back if it is added again and you

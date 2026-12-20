@@ -9,10 +9,15 @@
 #   demo-vm/vm.sh authorize-accounts KEY  allow Cochall's key to run ONLY cochall-accounts (it makes and removes the accounts)
 #   demo-vm/vm.sh status | stop | ssh [args] | destroy
 #
-# Another distribution (one that uses apt and cloud-init, such as Ubuntu 24.04), on another port and in its own directory:
-#   COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu24 COCHALL_VM_SSH_PORT=2201 \
-#   COCHALL_VM_IMAGE_URL=https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img demo-vm/vm.sh build
-# The same environment must then be given to every later vm.sh command for that machine. Cochall lists the machines in
+# Another distribution, on another port and in its own directory. Anything with apt and cloud-init (Ubuntu 26.04 LTS):
+#   COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu26 COCHALL_VM_SSH_PORT=2201 \
+#   COCHALL_VM_IMAGE_URL=https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img demo-vm/vm.sh build
+# or the Red Hat family (dnf and SELinux), which also needs COCHALL_VM_FAMILY=rhel (Rocky Linux 10):
+#   COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-rocky10 COCHALL_VM_SSH_PORT=2202 COCHALL_VM_FAMILY=rhel \
+#   COCHALL_VM_IMAGE_URL=https://dl.rockylinux.org/pub/rocky/10/images/x86_64/Rocky-10-GenericCloud-Base.latest.x86_64.qcow2 demo-vm/vm.sh build
+# To read the guest's console while working out why a new distribution does not come up: COCHALL_VM_SERIAL_LOG=/path/to/file demo-vm/vm.sh start
+# COCHALL_VM_DIR and COCHALL_VM_SSH_PORT must be given to every later vm.sh command for that machine; the family is remembered
+# in the directory when it is built. Cochall lists the machines in
 # COCHALL_DEMO_MACHINES (see docs/running-a-demo.md).
 #
 # The people's home directories are on a second disk, $STATE/home.qcow2 (COCHALL_VM_HOME_DISK, default 20G). It is made
@@ -38,6 +43,10 @@ CPUS="${COCHALL_VM_CPUS:-4}"
 DISK="${COCHALL_VM_DISK:-24G}"
 HOME_DISK="${COCHALL_VM_HOME_DISK:-20G}"
 SSH_PORT="${COCHALL_VM_SSH_PORT:-2200}"
+# debian: apt, nftables.conf. rhel: dnf, SELinux (Rocky Linux, AlmaLinux, Fedora). Chosen when the VM is built and kept in its
+# directory, so a later start makes the same first-boot configuration without being told again.
+FAMILY="${COCHALL_VM_FAMILY:-$(cat "$STATE/family" 2>/dev/null || echo debian)}"
+[[ "$FAMILY" =~ ^(debian|rhel)$ ]] || { echo "error: COCHALL_VM_FAMILY must be debian or rhel" >&2; exit 1; }
 [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] || { echo "error: bad COCHALL_VM_SSH_PORT" >&2; exit 1; }
 GUEST_IP=10.0.2.15   # the fixed address QEMU's user-mode network gives the guest
 CLIENT_NET="${COCHALL_VM_CLIENT_NET:-}"   # build time: the network a remote Cochall connects from, e.g. 10.0.0.0/24
@@ -66,13 +75,14 @@ forwards() {
 qemu_common() {
     echo -enable-kvm -cpu host -m "$MEMORY" -smp "$CPUS" -drive "file=$STATE/disk.qcow2,if=virtio,format=qcow2" \
          -drive "file=$STATE/seed.iso,if=virtio,format=raw,readonly=on" -drive "file=$STATE/home.qcow2,if=virtio,format=qcow2" \
-         -display none -serial none
+         -display none -serial "${COCHALL_VM_SERIAL_LOG:+file:}${COCHALL_VM_SERIAL_LOG:-none}"
 }
 
 cmd_build() {
     need qemu-system-x86_64; need qemu-img; need cloud-localds; need curl; need ssh-keygen; need base64
     [ -w /dev/kvm ] || die "/dev/kvm is not writable: add yourself to the kvm group"
     mkdir -p "$STATE"; chmod 700 "$STATE"
+    echo "$FAMILY" > "$STATE/family"
     [ -f "$STATE/operator" ] || ssh-keygen -q -t ed25519 -N '' -C shellogue-vm-operator -f "$STATE/operator"
     # The VM's own SSH host key, made once and reused by every build, so a rebuild does not change what Cochall pins.
     [ -f "$STATE/host_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C shellogue-vm-host -f "$STATE/host_ed25519"
@@ -96,7 +106,11 @@ cmd_build() {
     skel_readme="$(base64 -w0 "$HERE/skel/README.md")"
     skel_servers="$(base64 -w0 "$HERE/../demo-images/files/servers.csv")"
     skel_metrics="$(base64 -w0 "$HERE/../demo-images/files/metrics.json")"
-    sed -e "s|@OPERATOR_KEY@|$pub|" -e "s|@ACCOUNTS_B64@|$accounts|" -e "s|@SKEL_README_B64@|$skel_readme|" -e "s|@SKEL_SERVERS_B64@|$skel_servers|" -e "s|@SKEL_METRICS_B64@|$skel_metrics|" -e "s|@RETURN_ROUTE@|$CLIENT_NET|" \
+    local other=debian nft=/etc/nftables.conf   # where the nftables service reads its rules from
+    if [ "$FAMILY" = debian ]; then other=rhel; else nft=/etc/sysconfig/nftables.conf; fi
+    # Lines that end in "#only:debian" or "#only:rhel" belong to one family: the other family's are dropped, this one's marker is removed.
+    sed -e "/#only:$other\$/d" -e "s| *#only:$FAMILY\$||" \
+        -e "s|@NFT_CONF@|$nft|" -e "s|@OPERATOR_KEY@|$pub|" -e "s|@ACCOUNTS_B64@|$accounts|" -e "s|@SKEL_README_B64@|$skel_readme|" -e "s|@SKEL_SERVERS_B64@|$skel_servers|" -e "s|@SKEL_METRICS_B64@|$skel_metrics|" -e "s|@RETURN_ROUTE@|$CLIENT_NET|" \
         "$HERE/cloud-init.yaml" > "$STATE/user-data"
     {
         echo
