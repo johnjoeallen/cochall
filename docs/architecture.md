@@ -49,7 +49,7 @@ flowchart LR
     Gateway -->|SSH, pinned key| Host1["Target host\niris"]
     Gateway -->|SSH, pinned key| Host2["Target host\nfury"]
     Gateway -->|SSH, pinned key| Host3["Target host\ntornado"]
-    Gateway -->|"one restricted\nSSH command"| SandboxVM["Sandbox VM\n(rootless Podman,\nno network)"]
+    Gateway -->|"one restricted\nSSH command"| DemoVMs["Demo machines\n(one per distro,\nno network)"]
 
     Gateway -->|optional| AI["OpenAI-compatible\nAI service"]
     Gateway -->|optional| SMTP["SMTP\n(for email links)"]
@@ -60,7 +60,7 @@ flowchart LR
 
 - **Browser ↔ gateway** is HTTPS with form login, session cookies, CSRF protection, a strict Content Security Policy, and WebSockets (authenticated, origin-checked) for shell and terminal traffic.
 - **Gateway ↔ hosts** is SSH public-key authentication only. No agent runs on the host. Remote hosts never receive passwords.
-- **Gateway ↔ sandbox VM** is a single restricted SSH command (no container-runtime credential is held by the web app), used for the optional demo sandboxes.
+- **Gateway ↔ demo machines** is a single restricted SSH command per machine (`cochall-accounts`; no root credential is held by the web app), used for the optional demo accounts.
 - The AI service and SMTP are optional; the system is complete without them.
 
 ## Runtime and deployment topology
@@ -78,7 +78,7 @@ The code is organised into five areas, one Java package per concern. 101 product
 | --- | --- | --- | --- |
 | `cochall` (root) | 4 | Bootstrap, environment-variable aliasing, build identity | `ShellogueApplication`, `CochallEnvironment`, `Version` |
 | `cochall.auth` | 29 | Accounts, sign-in, audit log, throttling, demo sign-up | `SecurityConfig`, `BootstrapService`, `AuditService`, `LoginThrottle`, `LoginLinkService`, `DemoSignupService`, `AppUser` |
-| `cochall.ssh` | 56 | Hosts, pinned keys, egress policy, shells, terminals, `/man`, demo sandboxes | `SshConnector`, `ShellSession`, `ShellSessions`, `EgressPolicy`, `KeyCipher`, `CommandPolicy`, `TerminalSession`, `HostService`, `DemoSandboxService`, `SharedMachineService` |
+| `cochall.ssh` | 56 | Hosts, pinned keys, egress policy, shells, terminals, `/man`, demo machines | `SshConnector`, `ShellSession`, `ShellSessions`, `EgressPolicy`, `KeyCipher`, `CommandPolicy`, `TerminalSession`, `HostService`, `SharedMachineService`, `SharedMachineService` |
 | `cochall.visual` | 17 | Recipe interpreter, Markdown parsing, remote-image proxy, sanitising | `Recipe`, `Steps`, `Guard`, `Data`, `RecipeRegistry`, `Visualiser`, `Markdown`, `RemoteImages`, `PublicAddress`, `OutputSanitizer` |
 | `cochall.ai` | 8 | Advice-only assistant, context assembly, secret redaction | `AiService`, `AiProvider`, `OpenAiCompatibleProvider`, `Redactor` |
 
@@ -195,7 +195,7 @@ Flyway migrations, in order, tell the story of what exists:
 | `V1` | Accounts |
 | `V2`–`V3` | Hosts, shells, per-host accounts, admin keys |
 | `V4` | Audit log + login tokens |
-| `V5`–`V7` | Demo sandboxes, demo sign-up, demo link reuse |
+| `V5`–`V7` | Demo sandboxes, demo sign-up, demo link reuse (the sandbox table is dropped again in `V18`) |
 | `V8` | Terminal programs (remembered "needs a terminal" names) |
 | `V9`, `V15` | Visual + user preferences (per-user, survive reload) |
 | `V10` | Chat default names |
@@ -237,7 +237,7 @@ Decisions are recorded as ADRs in `docs/adr/`:
 | `0004` | Temporary default admin |
 | `0005` | Temporary SSH credentials (management account + helper) |
 | `0006` | Audit log, throttling and email links |
-| `0007` | Demo sandboxes |
+| `0007` | Demo sandboxes (superseded by `0008-shared-demo-machines`) |
 | `0008` | Terminal mode |
 
 Companion documents: `docs/threat-model.md` (trust boundaries and compromise reach), `docs/plan.md` (staged build plan and gates), `docs/visualisation-recipes.md` (recipe language reference).

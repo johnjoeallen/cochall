@@ -69,10 +69,7 @@ class SharedMachineVmIntegrationTests {
         r.add("shellogue.bootstrap.default-admin", () -> "false");
         r.add("shellogue.ssh.allow-loopback", () -> "true");
         r.add("shellogue.demo.enabled", () -> "true");
-        r.add("shellogue.demo.shared.enabled", () -> "true");
-        r.add("shellogue.demo.reap-interval", () -> "1h");
         r.add("shellogue.demo.control-port", () -> port);
-        r.add("shellogue.demo.shared.port", () -> port);
         r.add("shellogue.demo.control-host-key", () -> vmHostKey);
     }
 

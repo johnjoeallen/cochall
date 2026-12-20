@@ -1,13 +1,11 @@
 # Demo machines
 
-Demo machines are throwaway Linux machines to try Cochall on: you get one from a demo link, and registered users can start one too. It is a demo of Cochall, not a hosting service.
+Demo machines are Linux machines to try Cochall on. You get an account on them from a demo link. It is a demo of Cochall, not a hosting service.
 
-- Pick **Debian 13**, **Ubuntu 24.04** or **Rocky Linux 9** under Demo machines. Rocky is a Red Hat-family machine, so it shows `dnf` and the layout of an enterprise server. It is created for you in a few seconds.
-- It has no internet access, and nothing on it is kept. It is thrown away when it has sat idle for a while, and **Reset** gives you a fresh one.
-- If your link names an account on the shared demo machine, that account and its home folder are yours until the link ends: nothing resets, and it is removed, files and all, when the administrator ends your demo or the link runs out. Everything below about 24 hours is for the other kind of demo.
-- Your demo lasts 24 hours from when you first used the link, and the link keeps working until then. If you were sent the link by an administrator it also works after that, until its own end date: it takes you back to your demo while it runs and starts a new one if it has ended.
+- Pick a distribution under Demo machines, for example **Debian 13** or **Ubuntu 24.04**. You have your own account, with the same name, on each of them, and your own home folder on each.
+- It has no internet access. Your home folder and its files are yours until your demo ends: they are kept between visits, and removed, files and all, when the administrator ends your demo or your link runs out.
+- Your link works until its own end date: it takes you back to your demo while it runs and starts a new one if it has ended.
 - Your home folder has a `README.md`, `servers.csv` and `metrics.json` to try [`/visual`](help:visual) on: `cat README.md`, `cat servers.csv`, `cat metrics.json`. `df -hl` shows several filesystems.
 - The AI assistant works here with your recent commands as context, up to 50 questions on a demo account. Try `df -h` and then `? what is using the disk`.
-- If every machine is in use you wait in a queue and are connected as soon as one is free.
 
 Start with `/visual`, then `df -hl`. [`/help`](help:index) has the rest.

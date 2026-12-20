@@ -280,7 +280,7 @@ The threat model is in [docs/threat-model.md](docs/threat-model.md) and the deci
 - **Terminal mode.** `/terminal` opens a real PTY on its own SSH connection for `vim`, `htop` and the like, and offers it when a command needs one ([ADR 0008](docs/adr/0008-terminal.md)).
 - **Manual pages.** `/man` and `/info` show the host's manual pages and Info nodes beside the conversation, with cross-references as links.
 - **Command history.** Up and Down in the command box walk the commands you sent in this tab.
-- **Demo sandboxes (off by default).** A user flagged as a *demo user* can click "Debian 13", "Ubuntu 24.04" or "Rocky Linux 9" and get a throwaway machine as their only host, with no administrator involved, and can use nothing else. It is an ordinary SSH target using the normal key, host and shell code. The containers run as rootless Podman on a dedicated virtual machine with no network access, and Cochall reaches that VM only through one restricted SSH command, so the web app holds no container runtime credential. Idle sandboxes are removed. There is no public sign-up. An administrator makes a **demo link** on the Users page for one named person, who gets an account of that name on the shared demo machine: the first press starts one demo, the same link goes back to it while it runs and starts a new one if it has ended, until the link's own end date (1 to 30 days) or until it is revoked. See [Running a demo](docs/running-a-demo.md), [the specification](docs/demo-sandboxes.md) and [ADR 0007](docs/adr/0007-demo-sandboxes.md).
+- **Demo machines (off by default).** A demo person has a named Linux account on each of the shared demo machines, one machine per distribution (Debian 13 and Ubuntu 24.04 are what `demo-vm/vm.sh` builds), and chooses a distribution by choosing a machine. The machines run with no network access, and Cochall reaches each only through one restricted SSH command (`cochall-accounts`), so the web app holds no root credential on them. There is no public sign-up. An administrator makes a **demo link** on the Users page for one named person: the first press creates their account on every machine, the same link goes back to it while it runs and starts a new one if it has ended, until the link's own end date (1 to 30 days) or until it is revoked, and their files are removed when the demo ends. See [Running a demo](docs/running-a-demo.md) and [ADR 0008](docs/adr/0008-shared-demo-machines.md).
 - **UI prototype.** The conversational interface described above, running on simulated hosts and a simulated shell: the `/` palette, persistent shell state, streaming output, visualisation for `df`, `free`, `lsblk -J` and `ps`, retrospective Raw/Table/Chart/Tree views, CSV export, `/watch`, pinned dashboards, a host configuration form and a simulated AI approval card. A "Demo · simulated data" badge is always shown.
 - **Version display.** The running build is shown in the sidebar, and open pages notice when a newer version has been deployed.
 - **SSH test harness.** A key-only OpenSSH target with password login disabled, under `harness/`.
@@ -339,13 +339,11 @@ Each `SHELLOGUE_` variable in this table is also accepted with the prefix `COCHA
 | Initial admin password from a file (wins over the above) | `SHELLOGUE_ADMIN_PASSWORD_FILE` | unset |
 | Restrict browser commands to the safe list (optional, global; every command is audited either way) | `SHELLOGUE_RESTRICT_COMMANDS` | `false` |
 | Extra visualisation recipes (a directory of `*.json`, see [Visualisation recipes](docs/visualisation-recipes.md)) | `SHELLOGUE_VISUAL_RECIPES_DIR` | none |
-| Enable demo sandboxes (see [Running a demo](docs/running-a-demo.md)) | `SHELLOGUE_DEMO_ENABLED` | `false` |
+| Enable demo machines (see [Running a demo](docs/running-a-demo.md)) | `SHELLOGUE_DEMO_ENABLED` | `false` |
 | An optional cap on how many demo accounts may exist at once (0 means no cap) | `SHELLOGUE_DEMO_MAX_ACCOUNTS` | `0` |
-| Demo request limits: per address per hour, and emails sent per day overall | `SHELLOGUE_DEMO_MAX_REQUESTS_PER_IP`, `SHELLOGUE_DEMO_MAX_MAILS_PER_DAY` | `5`, `200` |
-| Sandbox VM address and control SSH port and user | `SHELLOGUE_DEMO_HOST`, `SHELLOGUE_DEMO_CONTROL_PORT`, `SHELLOGUE_DEMO_CONTROL_USER` | `127.0.0.1`, `2200`, `sandbox` |
-| The sandbox VM's SSH host key, pinned (print it with `demo-vm/vm.sh host-key`) | `SHELLOGUE_DEMO_CONTROL_HOST_KEY` | none (required when enabled) |
-| How long a sandbox may sit idle before it is removed | `SHELLOGUE_DEMO_IDLE_TTL` | `30m` |
-| Images offered, as `key:Label` pairs (the keys must exist in the VM's `/etc/shellogue-sandbox.conf`) | `SHELLOGUE_DEMO_IMAGES` | `debian13:Debian 13,ubuntu24:Ubuntu 24.04,rocky9:Rocky Linux 9` |
+| The demo machines: `key\|Label\|host\|port\|host key`, separated by `;` (print a machine's host key with `demo-vm/vm.sh host-key`) | `SHELLOGUE_DEMO_MACHINES` | none: one Debian 13 machine from the next two rows |
+| With no machines listed, the one machine's address and SSH port | `SHELLOGUE_DEMO_HOST`, `SHELLOGUE_DEMO_CONTROL_PORT` | `127.0.0.1`, `2200` |
+| With no machines listed, that machine's SSH host key, pinned | `SHELLOGUE_DEMO_CONTROL_HOST_KEY` | none (required when enabled) |
 | Let the server fetch remote images for markdown documents when asked (see "Remote images" above) | `SHELLOGUE_IMAGES_PROXY` (and `_MAX_BYTES`, `_TIMEOUT`, `_CONCURRENCY`) | `false` (2097152, `8s`, `4`) |
 | Terminals open at once: per host account, per user, per demo account | `SHELLOGUE_TERMINALS_PER_HOST_ACCOUNT`, `_PER_USER`, `_PER_DEMO_USER` | `4`, `8`, `2` |
 | The AI assistant: turn it on with a key, the service's address and a model name (the key is an application secret). Limits are optional | `SHELLOGUE_AI_API_KEY`, `_BASE_URL`, `_MODEL` (and `_TIMEOUT`, `_MAX_DURATION`, `_MAX_TOKENS`, `_MAX_CONTEXT_BYTES`, `_MAX_CHAT_EXCHANGES`, `_MAX_CHAT_BYTES`, `_REQUESTS_PER_HOUR`, `_DEMO_LIMIT`, `_CONCURRENCY`) | off until all three are set; `60s` of silence, `180s` in all, `1024`, `8192`, `6`, `6144`, `30`, `50`, `4` |
@@ -378,21 +376,21 @@ The concept's component layout. The input router sends commands to the SSH sessi
 | [docs/stage-3-access-provisioning.md](docs/stage-3-access-provisioning.md) | Design for access requests, approval, the signer and revoke (proposed) |
 | [docs/adr](docs/adr) | Architecture decisions: stack, credentials, signer, audit log, demo sandboxes, terminal |
 | [docs/visualisation-recipes.md](docs/visualisation-recipes.md) | Writing a recipe, with a worked `ss` example |
-| [docs/running-a-demo.md](docs/running-a-demo.md), [docs/demo-sandboxes.md](docs/demo-sandboxes.md) | Setting up and specifying demo sandboxes |
+| [docs/running-a-demo.md](docs/running-a-demo.md), [docs/demo-sandboxes.md](docs/demo-sandboxes.md) | Setting up demo machines and the history of the earlier design |
 
 ## Repository layout
 
 ```
 src/main/java/net/classesarecode/triplej/cochall/         Spring Boot application, version endpoint
 src/main/java/net/classesarecode/triplej/cochall/auth/    accounts, sign-in, audit log, user administration, demo links
-src/main/java/net/classesarecode/triplej/cochall/ssh/     hosts, pinned keys, egress policy, shells, terminal, /man, demo sandboxes
+src/main/java/net/classesarecode/triplej/cochall/ssh/     hosts, pinned keys, egress policy, shells, terminal, /man, demo machines
 src/main/java/net/classesarecode/triplej/cochall/visual/  recipe interpreter, markdown parsing, output sanitising
 src/main/resources/visualisers/     built-in recipes (JSON)
 src/main/resources/static/          the UI (no build step)
 src/main/resources/templates/       sign-in, account and admin pages
 src/main/resources/db/migration/    Flyway migrations
 harness/                            SSH test target
-demo-vm/, demo-images/              sandbox VM and container images for demos
+demo-vm/, demo-images/files          demo machine build and the sample files new accounts start with
 docs/                               plan, threat model, ADRs and guides
 ```
 

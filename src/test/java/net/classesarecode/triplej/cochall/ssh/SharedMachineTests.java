@@ -84,10 +84,7 @@ class SharedMachineTests {
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("shellogue.bootstrap.default-admin", () -> "false");
         r.add("shellogue.demo.enabled", () -> "true");
-        r.add("shellogue.demo.shared.enabled", () -> "true");
         r.add("shellogue.demo.control-host-key", () -> VM_KEY);
-        r.add("shellogue.demo.signup", () -> "false");
-        r.add("shellogue.demo.reap-interval", () -> "1h");
         r.add("shellogue.demo.sweep-interval", () -> "1h");
         r.add("shellogue.public-url", () -> "https://public.example.test");
     }
