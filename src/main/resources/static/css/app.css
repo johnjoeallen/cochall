@@ -217,6 +217,7 @@ table.data th.sortable:hover, table.data th.sortable:focus-visible { color: var(
 .demo-badge.live { color: var(--teal); border-color: #2f6b60; }
 .chip.danger { border-color: #6b3a39; color: #f3b1ab; }
 .hint { color: var(--muted); font-size: 12px; padding: 4px 8px; }
+.hint.error { color: #f3b1ab; }
 
 /* /history: commands with their output nested under an arrow */
 .history { display: flex; flex-direction: column; gap: 2px; }
