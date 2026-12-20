@@ -84,6 +84,16 @@ class AiHelpTests {
     }
 
     @Test
+    void aQuestionAboutSwitchingTabsIsGivenTheTabsAndTheKeys() {
+        for (String q : new String[] { "how do I switch between chats and terminals", "how can I move to the next terminal", "is there a way to jump between tabs" }) {
+            AiHelp.Selection s = help.forQuestion(q);
+            assertThat(s).as(q).isNotNull();
+            assertThat(s.pages()).as(q).contains("chats-and-terminals", "shortcuts");
+            assertThat(s.text()).as(q).contains("Ctrl+Left");
+        }
+    }
+
+    @Test
     void aKeyboardQuestionIsGivenTheWholeTableOfKeys() {
         for (String q : new String[] { "what keyboard shortcuts are there", "is there a key binding to hop between panels", "how do I run the suggested command without asking",
                 "what do the arrow keys do in the command box", "which shortcut renames a tab" }) {

@@ -57,6 +57,15 @@
     ws.onclose = () => end('The connection to Cochall was lost. Click the tab to reconnect.', true, known ? 'lost' : 'closed');
   }
 
+  // Ctrl+Left / Ctrl+Right move to the neighbouring tab instead of jumping a word; the app owns the tabs, so it is told.
+  term.attachCustomKeyEventHandler((e) => {
+    if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      if (e.type === 'keydown') tell({ t: 'terminal-tab', dir: e.key === 'ArrowLeft' ? -1 : 1 });
+      return false;
+    }
+    return true;
+  });
+
   term.onData((data) => {
     for (let i = 0; i < data.length; ) {
       let j = Math.min(data.length, i + MAX_INPUT);
