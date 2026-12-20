@@ -339,6 +339,25 @@ class RecipeTests {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> Recipe.parse(base + "5}")).hasMessageContaining("live");
     }
 
+    // ---------------------------------------------------------------- sudo
+
+    @Test
+    void aCommandRunWithSudoIsDrawnLikeTheSameCommandWithout() {
+        String swap = "NAME      TYPE      SIZE   USED PRIO\n/dev/sda2 partition   2G 512.5M   -2\n";
+        assertThat(run("sudo swapon --show", swap)).as("sudo swapon --show").isNotNull();
+        assertThat(run("sudo -n swapon --show", swap)).as("with an option").isNotNull();
+        assertThat(run("sudo -u root swapon --show", swap)).as("as another user").isNotNull();
+        assertThat(run("sudo -- swapon --show", swap)).as("after --").isNotNull();
+        assertThat(run("  sudo   swapon --show  ", swap)).as("spacing").isNotNull();
+        assertThat(run("sudo free -m", "               total        used        free      shared  buff/cache   available\nMem:     2048      1024     512      0   512   1024\n").get("rows").get(0).get("Bytes").asLong())
+                .as("the unit is still read from the arguments").isEqualTo(2048L * 1024 * 1024);
+        assertThat(visual.liveRefusal("sudo du -h /var")).as("a refusal follows the command, not sudo").isNotNull();
+        assertThat(visual.liveRefusal("sudo df -h")).isNull();
+        assertThat(Recipe.withoutSudo("sudo")).as("nothing to run").isEqualTo("sudo");
+        assertThat(Recipe.withoutSudo("sudoku swapon --show")).as("a different word").isEqualTo("sudoku swapon --show");
+        assertThat(run("sudo ls", "x")).isNull();
+    }
+
     // ---------------------------------------------------------------- ip
 
     private static final String IP = """

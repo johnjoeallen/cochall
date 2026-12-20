@@ -9,7 +9,8 @@ they are short.
 ## How it runs
 
 1. A command finishes on a live shell. The server has its output (up to 1 MiB) and strips terminal escape sequences.
-2. Recipes are tried in file-name order. A recipe applies when its **command** pattern matches the start of the command
+2. Recipes are tried in file-name order. A recipe applies when its **command** pattern matches the start of the command (a leading
+   `sudo`, with or without options such as `-n` or `-u root`, is left out first, so `sudo swapon --show` is `swapon --show`)
    and its **firstLine** pattern (if any) matches the first non-blank line of the output.
 3. Its **steps** run, one after the other, on the output. If any step cannot do its job, the recipe produces nothing and
    the next recipe is tried.
