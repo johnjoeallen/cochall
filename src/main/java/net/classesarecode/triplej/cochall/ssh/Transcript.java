@@ -68,6 +68,12 @@ public class Transcript {
         return jdbc.update("update chat_entry set view = ? where conversation_id = ? and id = ? and kind = 'command'", view, conversation, entry) > 0;
     }
 
+    /** Forgets one kept command and its output: the panel was closed, so it must not come back at the next sign-in. False if there is no such command in this chat. */
+    public boolean remove(UUID conversation, long entry) {
+        if (!enabled()) return false;
+        return jdbc.update("delete from chat_entry where conversation_id = ? and id = ? and kind = 'command'", conversation, entry) > 0;
+    }
+
     /** Records a question and its answer, if the chat is the user's. */
     public void recordAi(String user, UUID conversation, String question, String answer, List<String> commands) {
         if (!enabled() || conversation == null) return;

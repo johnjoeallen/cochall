@@ -2,6 +2,7 @@ package net.classesarecode.triplej.cochall.ssh;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -113,6 +114,27 @@ class PanelViewTests {
                 .andExpect(jsonPath("$.entries[?(@.id==" + table + ")].view").value("table"))
                 .andExpect(jsonPath("$.entries[?(@.id==" + raw + ")].view").value("raw"))
                 .andExpect(jsonPath("$.entries[?(@.id==" + untouched + ")].view").isEmpty());
+    }
+
+    @Test
+    void aClosedPanelDoesNotComeBackBecauseItsKeptCommandIsForgotten() throws Exception {
+        var me = signedIn();
+        var other = signedIn();
+        String chat = chatFor(me);
+        UUID id = UUID.fromString(chat);
+        long closed = transcript.recordCommand(id, "df -h", "Filesystem Size\n", 0, "/", 5);
+        long kept = transcript.recordCommand(id, "free -m", "total used\n", 0, "/", 5);
+        transcript.recordAi("x", id, "q", "a", java.util.List.of()); // an AI entry is not a command panel
+
+        mvc.perform(delete("/api/conversations/" + chat + "/transcript/" + closed).session(other.session()).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/conversations/" + chat + "/transcript/" + closed).session(me.session())).andExpect(status().isForbidden()); // no CSRF token
+        mvc.perform(delete("/api/conversations/" + chat + "/transcript/" + closed).session(me.session()).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/conversations/" + chat + "/transcript/" + closed).session(me.session()).with(csrf())).andExpect(status().isNotFound()); // already gone
+        mvc.perform(delete("/api/conversations/" + chat + "/transcript/" + (kept + 1000)).session(me.session()).with(csrf())).andExpect(status().isNotFound());
+
+        mvc.perform(get("/api/conversations/" + chat + "/transcript").session(me.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[?(@.id==" + closed + ")]").isEmpty())
+                .andExpect(jsonPath("$.entries[?(@.id==" + kept + ")]").isNotEmpty());
     }
 
     @Test

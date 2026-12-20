@@ -49,6 +49,23 @@ packages:
   - sudo
 
 write_files:
+  # What a new demo account starts with in its home folder: useradd copies /etc/skel when it makes a home, and never touches
+  # one that is kept from before a rebuild. The same two data files as the container demos; the README is about this machine.
+  - path: /etc/skel/README.md
+    owner: root:root
+    permissions: "0644"
+    encoding: b64
+    content: @SKEL_README_B64@
+  - path: /etc/skel/servers.csv
+    owner: root:root
+    permissions: "0644"
+    encoding: b64
+    content: @SKEL_SERVERS_B64@
+  - path: /etc/skel/metrics.json
+    owner: root:root
+    permissions: "0644"
+    encoding: b64
+    content: @SKEL_METRICS_B64@
   - path: /usr/local/sbin/cochall-accounts
     owner: root:root
     permissions: "0755"
