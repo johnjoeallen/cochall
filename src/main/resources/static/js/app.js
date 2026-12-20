@@ -1664,6 +1664,8 @@ function renderNav() {
         class: 'nav-item host', disabled: !!state.demoBusy, title: `Open your account on ${i.label}`,
         onclick: () => startSandbox(i.key),
       }, h('span', { class: 'dot ' + (i.host ? 'up' : 'down') }), state.demoBusy === i.key ? busyLabel(i) : i.label)),
+      // A failed click has to say why here too: with a conversation open the Demo machines page is not on screen.
+      ...(state.demoError ? [h('div', { class: 'hint error', role: 'alert', text: state.demoError })] : []),
     ] : []),
     // Live chats are tabs on their host account, so only the simulated demo's conversations are listed here.
     ...(state.conversations.some((c) => !c.live) ? [
