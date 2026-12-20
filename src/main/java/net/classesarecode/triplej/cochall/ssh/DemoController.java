@@ -40,6 +40,10 @@ class DemoController {
     @GetMapping("/api/demo")
     Map<String, Object> list(Principal p) {
         AppUser u = demoUser(p);
+        if (demo.hasSharedAccount(u.id())) { // their machine is their own account on the shared machine, not a container to start
+            return Map.of("images", List.of(Map.<String, Object>of("key", DemoSandboxService.SHARED_KEY, "label", "My demo account",
+                    "host", demo.sharedHost(u.id()).map(Host::name).orElse(""))));
+        }
         List<Map<String, Object>> images = demo.images().stream()
                 .map(i -> Map.<String, Object>of("key", i.key(), "label", i.label(),
                         "host", demo.existing(u.id(), i.key()).map(Host::name).orElse("")))
@@ -69,13 +73,14 @@ class DemoController {
     private ResponseEntity<Map<String, Object>> run(Principal p, String image, boolean reset) {
         AppUser u = demoUser(p);
         try {
-            DemoSandboxService.Start s = reset ? demo.restart(u, image) : demo.start(u, image);
+            // A person with an account on the shared machine opens that, whatever was asked for: there is no container to start or reset.
+            DemoSandboxService.Start s = demo.hasSharedAccount(u.id()) ? demo.openShared(u) : reset ? demo.restart(u, image) : demo.start(u, image);
             if (s instanceof DemoSandboxService.Waiting w) {
                 return ResponseEntity.accepted().body(Map.of("queued", true, "position", w.position(),
                         "message", "We are at capacity. Please wait: we will connect you as soon as a machine is free."));
             }
-            Host h = ((DemoSandboxService.Ready) s).host();
-            return ResponseEntity.ok(Map.of("host", h.name(), "account", DemoSandboxService.ACCOUNT));
+            DemoSandboxService.Ready ready = (DemoSandboxService.Ready) s;
+            return ResponseEntity.ok(Map.of("host", ready.host().name(), "account", ready.account()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", String.valueOf(e.getMessage())));
         } catch (DemoSandboxService.SandboxUnavailable e) {

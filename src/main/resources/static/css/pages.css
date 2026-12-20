@@ -33,3 +33,8 @@ button.icon-btn:hover, button.icon-btn:focus-visible { background: var(--panel-2
 button.icon-btn.danger:hover, button.icon-btn.danger:focus-visible { color: var(--red); border-color: var(--red); }
 button.icon-btn.done { color: var(--teal); border-color: var(--teal); }
 button.icon-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+/* An administration page shown inside the app, beside its sidebar: no links back out, and it fills the frame. */
+html.embedded body { display: block; min-height: 0; padding: 18px 22px; }
+html.embedded main, html.embedded main.wide { max-width: none; margin: 0; }
+html.embedded .admin-nav { display: none; }

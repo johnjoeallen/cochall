@@ -267,6 +267,34 @@ class SharedMachineTests {
     }
 
     @Test
+    void everyAdminPageCanHideItsLinksOutWhenTheAppShowsItBesideItsSidebar() throws Exception {
+        for (String path : new String[] { "/admin/users", "/admin/hosts", "/admin/demo", "/admin/audit", "/admin/terminal-programs" }) {
+            mvc.perform(get(path).with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("class=\"admin-nav\"")))
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/embedded.js")));
+        }
+    }
+
+    @Test
+    void aPersonWithASharedAccountIsOfferedThatAccountAndOpeningItGivesBackTheirOwnName() throws Exception {
+        AppUser a = person();
+        a.setChosenPassword("{noop}x", null); // a new account must change its password before the API answers
+        users.save(a);
+        String who = name();
+        shared.assign(a, who);
+        mvc.perform(get("/api/demo").with(user(a.username()))).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.images.length()").value(1))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.images[0].key").value("shared"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.images[0].host").value("shared-" + who));
+        // Whatever image is asked for, there is no container: the account on the shared machine is made if needed and opened by its own name.
+        for (String path : new String[] { "/api/demo/shared/start", "/api/demo/debian/start", "/api/demo/debian/reset" }) {
+            mvc.perform(post(path).with(user(a.username())).with(csrf())).andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.host").value("shared-" + who))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.account").value(who));
+        }
+    }
+
+    @Test
     void theDemoLinkFormAsksForTheUsername() throws Exception {
         mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Username on the shared demo machine")))

@@ -11,8 +11,11 @@ import { renderRaw, renderNative, nativeIsChart, renderTable, renderBarChart, re
 const USER = 'jallen';
 let nextId = 1;
 
+const BOOT_HASH = location.hash; // read before anything redraws: '#admin/users' means a reload on that administration page
 const state = {
-  view: 'conversation', // conversation | dashboard | keys | demo
+  view: 'conversation', // conversation | dashboard | keys | demo | admin
+  adminPage: null, // the administration page on show (a path under /admin) when view is 'admin'
+  adminOpen: false, // the Administration branch of the sidebar is expanded
   hosts: HOSTS.map((x) => ({ ...x })),
   conversations: [],
   activeId: null,
@@ -1429,7 +1432,7 @@ function applyTabs() {
   const live = !!c && c.live;
   const t = live ? terminalOf(c) : null;
   document.getElementById('tabs').hidden = !live;
-  document.getElementById('view').hidden = !!t;
+  document.getElementById('view').hidden = !!t || state.view === 'admin';
   document.getElementById('terminal-layer').hidden = !t;
   if (t) ensureFrame(c, t);
   for (const { t: x } of allTerminals()) if (x.frame && !x.dismissed) x.frame.hidden = x !== t;
@@ -1516,7 +1519,7 @@ function renderDemoMachines() {
       h('span', { text: `You are number ${state.demoWait.position} in the queue.` }), ' ',
       h('button', { class: 'link', type: 'button', text: 'Cancel', onclick: cancelWaiting })) : null,
     ...state.demoImages.map((i) => h('p', {}, h('button', { class: 'nav-item host', disabled: !!state.demoBusy, onclick: () => startSandbox(i.key) },
-      state.demoBusy === i.key ? (state.demoWait ? 'Waiting for a free machine…' : 'Starting your sandbox…') : i.label))),
+      state.demoBusy === i.key ? busyLabel(i) : i.label))),
     state.demoError ? h('p', { class: 'error', role: 'alert', text: state.demoError }) : '',
     h('p', { class: 'muted', text: 'Demo machines have no internet access and nothing on them is kept.' }))));
 }
@@ -1529,10 +1532,15 @@ function render() {
   if (state.view === 'dashboard') renderDashboard();
   else if (state.view === 'keys') renderKeys();
   else if (state.view === 'demo') renderDemoMachines();
+  else if (state.view === 'admin') renderAdmin();
   else renderConversation();
   applyTabs();
   renderComposer();
   renderAiPanel();
+  // An administration page takes the whole main area: the sidebar stays, and the chat's header and input give way to it.
+  document.querySelector('.topbar').hidden = state.view === 'admin';
+  document.getElementById('admin-frame').hidden = state.view !== 'admin';
+  if (state.view !== 'admin' && location.hash.startsWith('#admin/')) history.replaceState(null, '', location.pathname + location.search);
 }
 
 function updateHeader() {
@@ -1540,6 +1548,7 @@ function updateHeader() {
   const title = document.getElementById('title');
   const sub = document.getElementById('subtitle');
   const status = document.getElementById('status');
+  if (state.view === 'admin') return; // the topbar is hidden: the page itself has the heading
   if (state.view === 'dashboard') { title.textContent = 'Pinned dashboard'; sub.textContent = `${USER}`; status.replaceChildren(); return; }
   if (state.view === 'demo') { title.textContent = 'Demo machines'; sub.textContent = 'Temporary machines for trying Cochall'; status.replaceChildren(); document.getElementById('badge').textContent = ''; return; }
   if (state.view === 'keys') { title.textContent = 'SSH identities'; sub.textContent = `${USER}`; status.replaceChildren(); return; }
@@ -1574,6 +1583,56 @@ function openConversation(id) {
   document.getElementById('input')?.focus();
 }
 
+// ---------- administration ----------
+/** The administration pages are server-rendered; the app shows one in a frame beside the sidebar, which stays where it is. */
+const ADMIN_PAGES = [
+  { path: '/admin/hosts', label: 'Hosts' },
+  { path: '/admin/users', label: 'Users' },
+  { path: '/admin/terminal-programs', label: 'Terminal programs' },
+  { path: '/admin/demo', label: 'Demo machines' },
+  { path: '/admin/audit', label: 'Audit log' },
+];
+const adminPageFor = (path) => ADMIN_PAGES.find((p) => path === p.path || path.startsWith(p.path + '/'));
+
+function openAdmin(path) {
+  const page = adminPageFor(path);
+  if (!page) return;
+  state.view = 'admin';
+  state.adminPage = page.path;
+  state.adminOpen = true;
+  state.selected = null;
+  history.replaceState(null, '', '#' + path.replace(/^\//, '')); // so a reload comes back to the same page
+  const frame = document.getElementById('admin-frame');
+  frame.src = path; // always a fresh load: clicking the page you are on refreshes it
+  render();
+}
+
+/** Shows the frame, and sends the whole window to sign in if the frame was told to (the session ended inside it). */
+function renderAdmin() {
+  const frame = document.getElementById('admin-frame');
+  if (frame.dataset.watched !== 'yes') {
+    frame.dataset.watched = 'yes';
+    frame.addEventListener('load', () => {
+      try { if (frame.contentWindow.location.pathname === '/login') window.location.href = '/login'; } catch { /* another origin: leave it */ }
+    });
+  }
+}
+
+/** The Administration branch: a parent that expands to its pages. */
+function adminTree() {
+  const open = state.adminOpen || state.view === 'admin';
+  return [
+    h('button', {
+      class: 'nav-item conv nav-group' + (state.view === 'admin' ? ' current-group' : ''), 'aria-expanded': String(open),
+      onclick: () => { state.adminOpen = !open; renderNav(); },
+    }, h('span', { class: 'chev', text: open ? '▾' : '▸' }), 'Administration'),
+    ...(open ? ADMIN_PAGES.map((p) => h('button', {
+      class: 'nav-item conv sub' + (state.view === 'admin' && state.adminPage === p.path ? ' current' : ''),
+      onclick: () => openAdmin(p.path),
+    }, p.label)) : []),
+  ];
+}
+
 function renderNav() {
   const nav = clear(document.getElementById('nav'));
   nav.append(
@@ -1590,13 +1649,13 @@ function renderNav() {
       ...state.demoImages.map((i) => h('button', {
         class: 'nav-item host', disabled: !!state.demoBusy, title: i.host ? 'Open your sandbox' : 'Create a temporary sandbox',
         onclick: () => startSandbox(i.key),
-      }, h('span', { class: 'dot ' + (i.host ? 'up' : 'down') }), state.demoBusy === i.key ? (state.demoWait ? 'Waiting for a free machine…' : 'Starting your sandbox…') : i.label)),
+      }, h('span', { class: 'dot ' + (i.host ? 'up' : 'down') }), state.demoBusy === i.key ? busyLabel(i) : i.label)),
       ...(state.demoWait ? [
         h('div', { class: 'hint', text: `At capacity: you are number ${state.demoWait.position} in the queue.` }),
         h('button', { class: 'nav-item conv', onclick: cancelWaiting, text: 'Cancel waiting' }),
       ] : []),
-      h('div', { class: 'hint', text: 'Temporary. Removed after a while idle.' }),
-      ...state.demoImages.filter((i) => i.host).map((i) => h('button', {
+      ...(state.demoImages.some((i) => i.key === SHARED_KEY) ? [] : [h('div', { class: 'hint', text: 'Temporary. Removed after a while idle.' })]),
+      ...state.demoImages.filter((i) => i.host && i.key !== SHARED_KEY).map((i) => h('button', {
         class: 'nav-item conv', disabled: !!state.demoBusy, title: 'Throw this sandbox away and start a fresh one',
         onclick: () => startSandbox(i.key, true),
       }, `Reset ${i.label}`)),
@@ -1610,7 +1669,7 @@ function renderNav() {
     ] : []),
     h('div', { class: 'nav-title', text: 'Workspace' }),
     h('button', { class: 'nav-item conv' + (state.view === 'dashboard' ? ' current' : ''), onclick: () => { state.view = 'dashboard'; render(); }, text: 'Dashboard' }),
-    ...(state.me?.admin ? [h('a', { class: 'nav-item conv', href: '/admin/hosts', text: 'Manage hosts' }), h('a', { class: 'nav-item conv', href: '/admin/users', text: 'Manage users' }), h('a', { class: 'nav-item conv', href: '/admin/audit', text: 'Audit log' })] : []),
+    ...(state.me?.admin ? adminTree() : []),
   );
 }
 
@@ -1934,6 +1993,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * use the server answers 202 with a place in the queue; this asks again every few seconds and connects as soon as it is
  * this user's turn and a machine is free.
  */
+const SHARED_KEY = 'shared'; // the person's own account on the shared machine, offered in place of the containers
+/** What the machine's button says while it is being got ready: an account on the shared machine is opened, a container is started. */
+const busyLabel = (i) => (state.demoWait ? 'Waiting for a free machine…' : i.key === SHARED_KEY ? 'Opening your account…' : 'Starting your sandbox…');
+
 async function startSandbox(key, reset = false) {
   if (state.demoBusy) return;
   state.demoBusy = key;
@@ -1977,7 +2040,9 @@ async function startSandbox(key, reset = false) {
       state.demoBusy = null;
       state.demoWait = null;
       state.view = 'conversation';
-      openHost(j.host, j.account);
+      // The account to open is one the host really lists for this person: if the answer names another, the host's own is used.
+      const listed = hostOf(j.host)?.accounts || [];
+      openHost(j.host, listed.includes(j.account) ? j.account : listed[0] || j.account);
       return;
     }
   } catch (e) {
@@ -2013,7 +2078,13 @@ function openHost(name, account) {
   const here = state.conversations.filter((c) => c.live && c.host === name && c.account === acct);
   const existing = here.find((c) => c.id === workspaces.get(`${name}|${acct}`)?.last) || here[0];
   if (existing) return openLive(existing);
-  createLive(name, acct).then(openLive).catch(() => note(active(), 'Could not open a conversation', `You may not have access to ${acct}@${name}.`, 'error'));
+  createLive(name, acct).then(openLive).catch(() => {
+    const what = `You may not have access to ${acct}@${name}.`;
+    if (active()) return note(active(), 'Could not open a conversation', what, 'error');
+    state.demoError = 'Could not open a conversation. ' + what; // nothing is open to put a note in: say it where the person is looking
+    state.view = 'demo';
+    render();
+  });
 }
 
 function addLive(j) {
@@ -2156,6 +2227,7 @@ meReady.then((me) => {
       fetch('/logout', { method: 'POST', headers: { [me.csrf.header]: me.csrf.token } }).finally(() => { location.href = '/login?out'; });
     } }));
     document.getElementById('notice').hidden = !me.warnings.includes('single-admin');
+    document.getElementById('noticeUsers').addEventListener('click', (e) => { e.preventDefault(); openAdmin('/admin/users'); });
   })
   .catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
@@ -2191,4 +2263,5 @@ function startDemo() {
   state.activeId = first.id;
   render();
   openLive(first);
+  if (state.me?.admin && BOOT_HASH.startsWith('#admin/')) openAdmin('/' + BOOT_HASH.slice(1)); // a reload comes back to the page it was on
 })();

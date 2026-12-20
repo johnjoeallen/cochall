@@ -79,6 +79,30 @@ public class DemoSandboxService implements SandboxEnsurer {
         }
     }
 
+    /** The key under which a person's own account on the shared machine is offered, in place of the containers. */
+    public static final String SHARED_KEY = "shared";
+
+    /** A person with their own account on the shared machine is offered that account, not containers. */
+    public boolean hasSharedAccount(UUID userId) {
+        SharedMachineService machine = shared.getIfAvailable();
+        return machine != null && machine.accountOf(userId).isPresent();
+    }
+
+    /** The name of the person's host on the shared machine, once it exists (it does not until their account has been made there). */
+    public java.util.Optional<Host> sharedHost(UUID userId) {
+        SharedMachineService machine = shared.getIfAvailable();
+        if (machine == null) return java.util.Optional.empty();
+        return machine.accountOf(userId).flatMap(a -> hosts.findByName(SharedMachineService.hostName(a.username())));
+    }
+
+    /** Makes the person's account on the shared machine if it is not there (after a rebuild, or if the machine was down when they started), and returns the host and the account to open. */
+    public Ready openShared(AppUser user) {
+        SharedMachineService machine = shared.getIfAvailable();
+        if (machine == null) throw new IllegalArgumentException("The shared machine is not set up.");
+        String account = machine.accountOf(user.id()).orElseThrow(() -> new IllegalArgumentException("This person has no account on the shared machine.")).username();
+        return new Ready(machine.provision(user), account);
+    }
+
     public List<Image> images() {
         return images.entrySet().stream().map(e -> new Image(e.getKey(), e.getValue())).toList();
     }
@@ -150,7 +174,9 @@ public class DemoSandboxService implements SandboxEnsurer {
 
     /** What a request for a sandbox came to: a machine now, or a place in the queue. */
     public sealed interface Start permits Ready, Waiting { }
-    public record Ready(Host host) implements Start { }
+    public record Ready(Host host, String account) implements Start {
+        public Ready(Host host) { this(host, ACCOUNT); }
+    }
     public record Waiting(int position) implements Start { }
 
     private final DemoQueue queue = new DemoQueue();
