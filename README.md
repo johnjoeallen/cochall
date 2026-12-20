@@ -5,6 +5,8 @@
 
 # Cochall
 
+**Cochall** (said "cukul", KUK-ul): Irish for a hood or covering.
+
 Beyond the command line. Command. Converse. Visualise.
 
 > **Renamed.** This project was called Shellogue. The name in the page, the help and these documents is now Cochall. Every `SHELLOGUE_*` environment variable below can also be given as `COCHALL_*` (the same name with the new prefix), and `COCHALL_` wins when both are set, so a deployment can move over one variable at a time. What other things read is unchanged for now, so an existing install keeps working: the `shellogue.*` settings, the `shellogue` database and service names, the `shellogue:<user>` tag on managed SSH keys and the `shellogue-authkeys` helper on target hosts.
