@@ -123,6 +123,7 @@ public class SharedMachineService implements SharedAccountAssigner, DemoHostEnsu
     public synchronized Host provision(AppUser user, DemoMachine machine) {
         Account a = accountOf(user.id()).orElseThrow(() -> new IllegalArgumentException("This person has no account on the shared machines."));
         if (!user.enabled()) throw new IllegalArgumentException("This account cannot use the demo machines.");
+        removeLegacyHost(user, a);
         Host host = hosts.demoHost(hostName(a.username(), machine.key()), machine.host());
         String publicKey = connector.publicKeyFor(host, user.id());
         String encoded = Base64.getEncoder().encodeToString(publicKey.getBytes(StandardCharsets.UTF_8));
@@ -131,6 +132,14 @@ public class SharedMachineService implements SharedAccountAssigner, DemoHostEnsu
         hosts.relocateDemo(host.id(), machine.host(), machine.port(), machine.hostKey(), SshConnector.fingerprintOf(machine.hostKey()));
         hosts.grantDemo(host.id(), user.id(), a.username());
         return hosts.find(host.id()).orElseThrow();
+    }
+
+    /**
+     * Before there was one machine per distribution a person's host was just {@code shared-<name>}. Forget it once they have the new ones,
+     * but only if it really is theirs: another person's host on a machine whose key ends a name can look just like it.
+     */
+    private void removeLegacyHost(AppUser user, Account a) {
+        hosts.findByName(HOST_PREFIX + a.username()).filter(h -> hosts.canUse(user.id(), h.id(), a.username())).ifPresent(h -> hosts.deleteDemo(h.id()));
     }
 
     /** What a person is offered: one machine per distribution, with their host there once it exists. */
@@ -161,8 +170,18 @@ public class SharedMachineService implements SharedAccountAssigner, DemoHostEnsu
         if (!host.isDemo() || !host.name().startsWith(HOST_PREFIX)) return;
         AppUser user = users.findById(userId).orElseThrow(() -> new SshFailure(SshFailure.Kind.NO_ACCESS, "Your account is not available."));
         Account a = accountOf(userId).orElseThrow(() -> new SshFailure(SshFailure.Kind.NO_ACCESS, "This machine is no longer available."));
-        DemoMachine m = machines.all().stream().filter(x -> hostName(a.username(), x.key()).equals(host.name())).findFirst()
-                .orElseThrow(() -> new SshFailure(SshFailure.Kind.NO_ACCESS, "This machine is not yours."));
+        DemoMachine m = machines.all().stream().filter(x -> hostName(a.username(), x.key()).equals(host.name())).findFirst().orElse(null);
+        if (m == null && host.name().equals(HOST_PREFIX + a.username()) && hosts.canUse(userId, host.id(), a.username())) {
+            // An old one-machine host still in someone's sidebar: replace it with the new ones and say where they went.
+            try {
+                provisionAll(user);
+            } catch (Unavailable e) {
+                throw new SshFailure(SshFailure.Kind.UNREACHABLE, e.getMessage(), e);
+            }
+            hosts.deleteDemo(host.id());
+            throw new SshFailure(SshFailure.Kind.NO_ACCESS, "Your demo machine is now one per distribution. Choose one under Demo machines in the sidebar.");
+        }
+        if (m == null) throw new SshFailure(SshFailure.Kind.NO_ACCESS, "This machine is not yours.");
         try {
             provision(user, m);
         } catch (Unavailable e) {
