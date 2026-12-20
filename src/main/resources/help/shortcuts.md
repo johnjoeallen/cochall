@@ -14,7 +14,7 @@
 | Ctrl+click (Cmd+click on a Mac) | anywhere in an output panel | fold the panel to its heading, or open it again. Buttons and links still do their own thing. |
 | Ctrl+Shift+click | anywhere in an output panel | the same for every output panel in the chat, set to what this one is going to |
 | Ctrl+Up | anywhere (also in the command box and the AI panel's box), on the conversation or the Dashboard | go to the top of the output panel above: the top of the panel you are in, if it starts above the screen, and on the next press the one before it. The panel is selected, so [`/pin`](help:pin) and the like act on it. |
-| Ctrl+Left, Ctrl+Right | anywhere on a host account (also in the command box, the AI panel's box and a terminal) | move to the previous or next tab: its chats first, then its terminals, and round again at the end. Inside a terminal this replaces the shell's own jump by a word. |
+| Alt+Left, Alt+Right (or Alt+PageUp, Alt+PageDown) | anywhere on a host account (also in the command box, the AI panel's box and a terminal) | move to the previous or next tab: its chats first, then its terminals, and round again at the end. They are not the browser's Back and Forward here. |
 | Ctrl+Down | the same | go to the bottom of the output panel that runs below the screen, and on the next press the top of the one after it |
 | Ctrl+click (Cmd+click on a Mac) | **Run** under a command the assistant suggested ([`/ai`](help:ai)) | run it straight away, without the confirmation |
 | click, Enter or Space | a heading in a table, a branch in a tree | sort the table by that column (again to reverse it), or open or close the branch. The heading and the branch arrows can be reached with Tab. |

@@ -99,7 +99,7 @@ class AiHelpTests {
             AiHelp.Selection s = help.forQuestion(q);
             assertThat(s).as(q).isNotNull();
             assertThat(s.pages()).as(q).contains("chats-and-terminals", "shortcuts");
-            assertThat(s.text()).as(q).contains("Ctrl+Left");
+            assertThat(s.text()).as(q).contains("Alt+Left");
         }
     }
 
