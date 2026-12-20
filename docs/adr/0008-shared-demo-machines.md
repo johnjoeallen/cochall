@@ -30,8 +30,8 @@ reached through the `cochall-accounts` forced command) already did what the invi
 - People share a kernel with each other on a machine, which containers did not. The accounts are unprivileged, homes are mode 0700 on a
   `nosuid,nodev` disk, `/proc` hides other people's processes, and limits and quotas apply; the machines can reach nothing, hold nothing
   but demo files, and can be rebuilt at any time. This is acceptable because the people are invited.
-- Each distribution is a VM to run. `demo-vm/vm.sh` builds apt-based images (Debian, Ubuntu); a distribution that does not use apt (Rocky
-  Linux was offered before) needs its own first-boot file and is not provided yet.
+- Each distribution is a VM to run. `demo-vm/vm.sh` builds apt-based images (Debian, Ubuntu) and, with `COCHALL_VM_FAMILY=rhel`, the Red
+  Hat family (Rocky Linux), from one first-boot file whose lines are marked for their family.
 - Anything a person leaves running or fills up is theirs alone to the extent the limits allow, so the limits matter more than they did.
 - Existing `demo_sandbox` rows are dropped by migration `V18`. Hosts named `shared-<name>` from the single-machine version are replaced by
   `shared-<name>-<machine>` the first time each person opens a machine.
