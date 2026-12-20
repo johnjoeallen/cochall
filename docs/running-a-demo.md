@@ -66,13 +66,13 @@ into every VM `vm.sh build` makes there, so rebuilding does not change what Coch
 2. Sign in as an administrator and open `/admin/demo`. **Add a machine** for each VM: a key (`debian13`), the label people see
    (`Debian 13`), the address and the SSH port. Cochall fetches the host key the machine presents and shows its fingerprint; check it
    against `demo-vm/vm.sh host-key` and press **Pin this key**. The page also shows Cochall's control key, the exact command that installs it,
-   and whether each machine answers. Under each machine it shows the command that installs the key on it, restricted to the one helper. The first VM (port 2200) uses:
+   and whether each machine answers. Under each machine it shows the full command that installs the key on it, restricted to the one helper, with the VM's directory and port. The first VM (port 2200, in the default directory) uses:
 
    ```
-   demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA…'
+   COCHALL_VM_DIR=~/.local/share/cochall-demo-vm COCHALL_VM_SSH_PORT=2200 demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA…'
    ```
 
-   and any other VM, built in its own `cochall-demo-vm-KEY` directory, adds its directory and port, for example
+   and any other VM, built in its own `cochall-demo-vm-KEY` directory, uses that directory and its own port, for example
    `COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-ubuntu24 COCHALL_VM_SSH_PORT=2201 demo-vm/vm.sh authorize-accounts '…'`.
 
    A machine that was rebuilt has a new host key if its host-key files were lost: add it again with the same key to pin the new one.

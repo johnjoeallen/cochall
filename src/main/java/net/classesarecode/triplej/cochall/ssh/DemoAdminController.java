@@ -86,12 +86,12 @@ class DemoAdminController {
     }
 
     /**
-     * The command, run on the machine that hosts the VM, that installs the control key on this one. The first VM lives in the default
-     * directory on port 2200; any other is built in its own directory (cochall-demo-vm-KEY) on its own port, so its commands say so.
+     * The command, run on the machine that hosts the VM, that installs the control key on this one. Always in full, with the directory
+     * and port: the first VM (port 2200) lives in the default directory, any other in its own cochall-demo-vm-KEY directory.
      */
     static String authorizeCommand(DemoMachine x, String controlKey) {
-        String prefix = x.port() == 2200 ? "" : "COCHALL_VM_DIR=~/.local/share/cochall-demo-vm-" + x.key() + " COCHALL_VM_SSH_PORT=" + x.port() + " ";
-        return prefix + "demo-vm/vm.sh authorize-accounts '" + controlKey + "'";
+        String dir = x.port() == 2200 ? "~/.local/share/cochall-demo-vm" : "~/.local/share/cochall-demo-vm-" + x.key();
+        return "COCHALL_VM_DIR=" + dir + " COCHALL_VM_SSH_PORT=" + x.port() + " demo-vm/vm.sh authorize-accounts '" + controlKey + "'";
     }
 
     private String render(Model m, String error) {
