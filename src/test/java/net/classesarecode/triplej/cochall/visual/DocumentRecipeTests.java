@@ -48,11 +48,17 @@ class DocumentRecipeTests {
     }
 
     @Test
+    void aMarkdownFileReadWithSudoIsDrawnLikeTheSameCommandWithout() {
+        assertThat(run("sudo cat README.md", "# Title\n\ntext\n")).isNotNull();
+        assertThat(run("sudo -u root cat README.md", "# Title\n\ntext\n")).isNotNull();
+    }
+
+    @Test
     void anythingThatChangesTheTextOrIsNotJustOneFileIsLeftAsText() {
         for (String cmd : new String[] { "cat README.md | less", "cat README.md > copy.md", "cat a.md b.md", "cat *.md", "cat 'a.md' 'b.md'", "cat README.md; rm x",
                 "cat README.md && ls", "cat $(ls).md", "cat `ls`.md", "cat -n README.md", "cat -A README.md", "bat README.md --style=numbers", "bat -n README.md", "bat --style=full README.md",
                 "head -c 100 README.md", "head -n 5 -q README.md", "tail README.md", "tail -n 5 README.md", "less README.md", "more README.md", "cat README.txt", "cat README.md.bak",
-                "cat README.mdx", "cat README", "echo cat README.md", "catREADME.md", "cat", "sudo cat README.md", "cat README.md 2>&1", "cat README.md &",
+                "cat README.mdx", "cat README", "echo cat README.md", "catREADME.md", "cat", "sudo cat README.md | less", "cat README.md 2>&1", "cat README.md &",
                 "cat <README.md", "xargs cat README.md", "cat -- README.md", "cat 'a.md" }) {
             assertThat(run(cmd, "# Title\n\ntext\n")).as(cmd).isNull();
         }
