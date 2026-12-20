@@ -250,6 +250,27 @@ class ShellSocketTests {
     }
 
     @Test
+    void aCommandThatCannotBeLiveIsRefusedWithTheReason() throws Exception {
+        Fixture f = fixture("lars", "live-host-3");
+        BlockingQueue<JsonNode> in = new LinkedBlockingQueue<>();
+        WebSocket ws = open(f.cookie(), "http://localhost:" + port, in);
+        String conv = f.conv().id().toString();
+        send(ws, java.util.Map.of("t", "attach", "conv", conv));
+        next(in, "attached");
+        send(ws, java.util.Map.of("t", "run", "conv", conv, "id", "1", "cmd", "du -sh /tmp"));
+        next(in, "end");
+        send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "1"));
+        assertThat(next(in, "error").path("message").asString()).startsWith("Not live:").contains("slow");
+        send(ws, java.util.Map.of("t", "run", "conv", conv, "id", "2", "cmd", "pwd"));
+        next(in, "end");
+        send(ws, java.util.Map.of("t", "live-start", "conv", conv, "id", "2"));
+        next(in, "live-started");
+        send(ws, java.util.Map.of("t", "live-stop", "conv", conv, "id", "2"));
+        next(in, "live-ended");
+        ws.sendClose(WebSocket.NORMAL_CLOSURE, "done");
+    }
+
+    @Test
     void aLivePanelRunsAtTheRefreshTimeChosenForItAndOnlyOneOfTheOfferedOnes() throws Exception {
         Fixture f = fixture("lena", "live-host-2");
         BlockingQueue<JsonNode> in = new LinkedBlockingQueue<>();

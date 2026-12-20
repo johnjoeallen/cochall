@@ -1,5 +1,6 @@
 {
   "id": "du",
+  "live": "Repeating du every few seconds reads the whole disk each time, which is slow and heavy. Run it again when you want a fresh count.",
   "title": "Disk usage by path",
   "match": {
     "command": "^du(?!.*(\\s--si\\b|\\s--time\\b|\\s-[a-zA-Z]*[HX]|\\s-0\\b))(\\s|$)",

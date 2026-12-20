@@ -186,6 +186,8 @@ public class ShellSocketHandler extends TextWebSocketHandler {
                         long every = m.hasNonNull("interval") ? m.path("interval").asLong(-1) : LIVE_INTERVAL_MS;
                         if (!LIVE_INTERVALS_MS.contains(every)) throw new IllegalArgumentException("Choose a refresh time of 2, 5, 10 or 30 seconds, or a minute.");
                         policy.check(r.cmd());
+                        String refused = visualiser.liveRefusal(r.cmd());
+                        if (refused != null) throw new IllegalArgumentException("Not live: " + refused);
                         if (!live.containsKey(key) && live.values().stream().filter(l -> l.user.equals(user)).count() >= LIVE_MAX_PER_USER) {
                             throw new IllegalArgumentException("Too many live panels. Stop one first.");
                         }

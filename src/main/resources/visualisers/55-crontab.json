@@ -1,5 +1,6 @@
 {
   "id": "crontab",
+  "live": "A crontab changes only when someone edits it, so refreshing it shows nothing new. Run it again after an edit.",
   "title": "Scheduled jobs",
   "match": {
     "command": "^crontab(?:\\s+-u\\s+\\S+)?\\s+-l\\s*$"

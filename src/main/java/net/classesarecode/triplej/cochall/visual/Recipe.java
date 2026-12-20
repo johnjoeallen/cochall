@@ -38,9 +38,15 @@ final class Recipe {
     private final JsonNode view;
     private final String defaultView; // "table" or "chart" when the recipe says which to open with, else null
     private final Map<String, String> env; // what the command is run with when this recipe matches it (COLUMNS only), else empty
+    private final String liveRefusal; // why a panel of this kind cannot be made live, or null when it can
 
-    private Recipe(String id, String title, Pattern command, Pattern firstLine, Set<String> names, Map<String, Var> vars, List<Steps.Step> steps, JsonNode view, String defaultView, Map<String, String> env) {
+    /** Why a tree or a document is never made live, when the recipe does not say otherwise. */
+    private static final String TREE_REFUSAL = "A tree is drawn again from scratch each time, so it cannot stay open or closed as you left it. Run the command again to see it fresh.";
+    private static final String DOCUMENT_REFUSAL = "A document is not a state that changes, so repeating it shows nothing new. Run the command again if the file changes.";
+
+    private Recipe(String id, String title, Pattern command, Pattern firstLine, Set<String> names, Map<String, Var> vars, List<Steps.Step> steps, JsonNode view, String defaultView, Map<String, String> env, String liveRefusal) {
         this.env = env;
+        this.liveRefusal = liveRefusal;
         this.id = id;
         this.title = title;
         this.command = command;
@@ -62,7 +68,7 @@ final class Recipe {
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("not valid JSON: " + e.getMessage());
         }
-        Steps.known(r, "id", "title", "match", "vars", "steps", "view", "default", "env");
+        Steps.known(r, "id", "title", "match", "vars", "steps", "view", "default", "env", "live");
         String id = Steps.text(r, "id", null, true);
         if (!id.matches("[a-z][a-z0-9-]{0,40}")) throw new IllegalArgumentException("\"id\" must be lower case letters, digits and dashes");
         try {
@@ -139,7 +145,11 @@ final class Recipe {
                 boolean canChart = type.equals("bars") || type.equals("donut") || type.equals("lines") || (view.has("label") && view.has("value"));
                 if (defaultView.equals("chart") && !canChart) throw new IllegalArgumentException("\"default\": \"chart\" needs the view to name a label and a value column");
             }
-            return new Recipe(id, title, command, firstLine, Set.copyOf(names), vars, List.copyOf(steps), view, defaultView, environment(r.get("env")));
+            String live = r.has("live") ? Steps.text(r, "live", null, true).strip() : null;
+            if (live != null && (live.isEmpty() || live.length() > 240)) throw new IllegalArgumentException("\"live\" is the reason this cannot be made live, in a sentence of up to 240 characters");
+            if (live == null && type.equals("tree")) live = TREE_REFUSAL;
+            if (live == null && type.equals("document")) live = DOCUMENT_REFUSAL;
+            return new Recipe(id, title, command, firstLine, Set.copyOf(names), vars, List.copyOf(steps), view, defaultView, environment(r.get("env")), live);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("recipe \"" + id + "\": " + e.getMessage());
         }
@@ -167,6 +177,9 @@ final class Recipe {
 
     /** True if the command is one this recipe is for, before it has run (the output is not known yet). */
     boolean appliesToCommand(String cmd) { return command.matcher(cmd.strip()).find(); }
+
+    /** Why a panel for this recipe cannot be live, or null. */
+    String liveRefusal() { return liveRefusal; }
 
     /** True if /render {@code name} asks for this recipe. */
     boolean answersTo(String name) { return names.contains(name); }
@@ -214,6 +227,7 @@ final class Recipe {
         ds.put("adapter", id);
         ds.put("title", title);
         ds.put("source", cmd);
+        if (liveRefusal != null) ds.put("liveRefusal", liveRefusal);
         if (data instanceof Data.Tree tree) {
             if (!type.equals("tree")) throw new RecipeFailure("a tree needs the tree view");
             ds.put("kind", "tree");

@@ -10,10 +10,11 @@ export function renderRaw(raw) {
 }
 
 /** A bar row with an arrow at the start of the line that expands the rest of that row's columns. */
-function expandableRow(ds, r, label, cells) {
+function expandableRow(ds, r, label, cells, ui = {}) {
   // The label and the bar's value are already on the line, so the expanded part shows only the other columns.
   const extra = ds.columns.filter((c) => c.name !== ds.labelColumn && c.name !== ds.valueColumn && !ds.measureColumns?.includes(c.name));
-  if (!extra.length) return h('div', { class: 'bar-row' }, h('span', { class: 'bar-arrow-spacer' }), ...cells);
+  // A live panel is drawn again every few seconds, so it has no arrow to open or close: a row is its label and its bar.
+  if (!extra.length || ui.live) return h('div', { class: 'bar-row' }, h('span', { class: 'bar-arrow-spacer' }), ...cells);
   const detail = h('div', { class: 'bar-detail', hidden: true }, extra.map((c) => h('span', { class: 'kv' },
     h('span', { class: 'k', text: c.name }), h('span', { class: 'v', text: String(fmtCell(r[c.name], c)) }))));
   const arrow = h('button', {
@@ -34,7 +35,7 @@ function expandableRow(ds, r, label, cells) {
  * share of max (100 for percentages, else the largest value); 'threshold' turns amber then red as it fills, and 'scale'
  * runs green, yellow, red from nothing to max (as the du tree does).
  */
-export function renderBars(ds) {
+export function renderBars(ds, ui = {}) {
   const v = ds.view;
   const column = ds.columns.find((c) => c.name === v.value);
   const max = v.max ?? (column.unit === 'percent' ? 100 : Math.max(...ds.rows.map((r) => r[v.value]), 1));
@@ -44,7 +45,7 @@ export function renderBars(ds) {
       h('span', { class: 'bar-label', text: String(r[v.label]), title: v.tooltip ? String(r[v.tooltip]) : undefined }),
       h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: { width: `${share}%`, background: v.colour === 'threshold' ? colour(share) : v.colour === 'scale' ? shareColour(share / 100) : 'var(--blue)' } })),
       h('span', { class: 'bar-value' + (column.unit === 'percent' ? '' : ' wide'), text: fmtCell(r[v.value], column) }),
-    ]);
+    ], ui);
   }));
 }
 
@@ -192,7 +193,7 @@ function renderMeasureChart(ds, ui) {
           h('span', { class: 'measure-name', text: n }),
           h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: { width: `${(r[n] / max[i]) * 100}%`, background: SERIES_COLOURS[i % SERIES_COLOURS.length] } })),
           h('span', { class: 'bar-value wide', text: fmtCell(r[n], cols[i]) })))),
-      ]);
+      ], ui);
       row.classList.add('multi');
       return row;
     })));
@@ -211,7 +212,7 @@ export function renderBarChart(ds, ui = {}) {
     h('span', { class: 'bar-label', text: r[lc], title: String(r[lc]) }),
     h('span', { class: 'bar-track' }, h('span', { class: 'bar-fill', style: { width: `${(r[vc] / max) * 100}%`, background: 'var(--blue)' } })),
     h('span', { class: 'bar-value wide', text: fmtCell(r[vc], column) }),
-  ])));
+  ], ui)));
 }
 
 /** Line chart over series of values from 0 to max (100 unless told otherwise). */
@@ -262,7 +263,7 @@ export function renderSeries(ds) {
 /** The default "visualised" view for a dataset: whatever its recipe's view asks for. */
 export function renderNative(ds, lend, ui) {
   switch (ds.view?.type) {
-    case 'bars': return renderBars(ds);
+    case 'bars': return renderBars(ds, ui);
     case 'donut': return renderDonut(ds);
     case 'lines': return renderSeries(ds);
     case 'tree': return renderTree(ds, ui);

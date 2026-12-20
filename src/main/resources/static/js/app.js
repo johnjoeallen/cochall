@@ -774,8 +774,9 @@ function renderView(b) {
   if (b.view === 'raw' || !b.dataset) return renderRaw(b.raw);
   const ds = b.dataset;
   b.ui ??= {};
+  b.ui.live = !!b.liveOn; // a live panel is redrawn every few seconds: no expand arrows to lose track of
   if (b.view === 'table') return renderTable(ds, b.ui);
-  if (b.view === 'chart') return nativeIsChart(ds) ? renderNative(ds) : renderBarChart(ds, b.ui);
+  if (b.view === 'chart') return nativeIsChart(ds) ? renderNative(ds, undefined, b.ui) : renderBarChart(ds, b.ui);
   return renderNative(ds, imageLoading(b), b.ui); // native and tree
 }
 
@@ -1053,8 +1054,10 @@ function liveInterval(b) {
 }
 
 function liveButton(b) {
-  const can = canGoLive(b);
+  const refusal = b.dataset?.liveRefusal || '';
+  const can = canGoLive(b) && !refusal;
   const label = b.liveOn ? 'Stop live updates'
+    : refusal ? `Not live: ${refusal}`
     : can ? `Make this panel live: run the command again every ${liveWords(liveChoice(b))}`
     : 'Not live: the command for this output was not kept, so the server cannot repeat it. Run the command again to make it live.';
   return iconButton(label, ['M20 12a8 8 0 1 1-2.6-5.9', 'M20 4v5h-5'], {

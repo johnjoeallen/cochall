@@ -1,5 +1,6 @@
 {
   "id": "ping",
+  "live": "One ping run takes seconds to finish, so repeating it is not a refresh. Run it again, or use /watch.",
   "title": "Round-trip time",
   "match": {
     "command": "^ping6?(?=.*\\s-[a-zA-Z]*c\\s*\\d|.*\\s--count)(?!.*\\s-[a-zA-Z]*[fq]\\b)(\\s|$)"

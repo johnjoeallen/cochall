@@ -1,5 +1,6 @@
 {
   "id": "csv-file",
+  "live": "A file's contents do not change on their own, so refreshing shows nothing new. Run the command again after you edit it.",
   "title": "CSV",
   "match": {
     "command": "(?i)^(?:cat|(?:bat|batcat)(?:\\s+(?:-p|-pp|-P|--plain|--paging=never|--color=never|--style=plain))*|head(?:\\s+(?:-n\\s*\\d+|-\\d+|--lines=\\d+))?)\\s+(?:'[^']+'|\"[^\"$`\\\\]+\"|[^\\s'\"|;&<>()`\\\\*?\\[\\]{}!#]+)(?<=\\.(?:csv)['\\\"]?)\\s*$",

@@ -1,5 +1,6 @@
 {
   "id": "git-log",
+  "live": "A git log changes only when someone commits, so refreshing it every few seconds shows nothing new. Run it again when you expect a change.",
   "title": "Commits",
   "match": {
     "command": "^git\\s+log(?=.*\\s--oneline)(?!.*\\s--(?:graph|format|pretty|stat|name-only|name-status|numstat|shortstat|patch|decorate=no)\\b)(\\s|$)",
