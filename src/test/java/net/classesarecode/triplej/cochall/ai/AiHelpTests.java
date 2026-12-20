@@ -94,6 +94,16 @@ class AiHelpTests {
     }
 
     @Test
+    void aQuestionAboutFullScreenOrCtrlWInATerminalIsGivenTheTerminalPage() {
+        for (String q : new String[] { "how do I make a terminal full screen", "ctrl+w closes the tab in the terminal", "why does ctrl+w close my browser tab in a terminal" }) {
+            AiHelp.Selection s = help.forQuestion(q);
+            assertThat(s).as(q).isNotNull();
+            assertThat(s.pages()).as(q).contains("terminal");
+            assertThat(s.text()).as(q).contains("Full screen").contains("Ctrl+W");
+        }
+    }
+
+    @Test
     void aQuestionAboutTheRefreshTimeOfALivePanelIsGivenTheLivePages() {
         for (String q : new String[] { "how do I change the refresh time", "can I set how often a live panel updates", "how fast does the live panel refresh", "what is the refresh interval" }) {
             AiHelp.Selection s = help.forQuestion(q);

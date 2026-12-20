@@ -63,6 +63,7 @@ final class AiHelp {
             new Rule("\\b(fold|collapse|expand)\\b.{0,30}\\bpanels?\\b|\\bpanels?\\b.{0,30}\\b(fold|collapse|expand)", "shortcuts", "visualisation"),
             new Rule("\\b(open|new|another|close|rename|name)\\b.{0,12}\\b(chat|terminal)s?\\b|\\bchats? (tab|and terminal)s?\\b|\\bterminal tabs?\\b", "chats-and-terminals", "chat", "terminal", "title"),
             new Rule("\\b(switch|move|jump|go|cycle|hop|navigate)\\b.{0,25}\\b(between|to|across|through)\\b.{0,25}\\b(chat|terminal|tab)s?\\b|\\b(next|previous|prev|other) (chat|terminal|tab)s?\\b", "chats-and-terminals", "shortcuts"),
+            new Rule("\\bfull ?screen\\b|\\bctrl ?\\+ ?[wtn]\\b.{0,40}\\b(tab|close|terminal)|\\bclos\\w+ (the |my )?(browser )?(tab|window)\\b.{0,40}\\bterminal|\\bterminal\\b.{0,40}\\bclos\\w+ (the |my )?(browser )?(tab|window)", "terminal", "shortcuts"),
             new Rule("\\bdemo (machine|account|sandbox|host)s?\\b|\\bsandbox\\b", "demo"),
             new Rule("\\bexport\\b.{0,20}\\bcsv\\b|\\bcsv export\\b", "export"),
             new Rule("\\bsidebar\\b|\\bthis app\\b|\\bin shellogue\\b", "index"),
