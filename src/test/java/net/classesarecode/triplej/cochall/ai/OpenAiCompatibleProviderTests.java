@@ -87,6 +87,22 @@ class OpenAiCompatibleProviderTests {
     }
 
     @Test
+    void aRefusalShowsTheServicesShortErrorCodeButNeverItsMessage() throws Exception {
+        try (FakeProvider f = new FakeProvider()) {
+            f.status.set(400);
+            f.errorBody = "{\"error\":{\"message\":\"model deepseek-chat is not permitted; your question was: df -h secret-host\",\"type\":\"invalid_request_error\",\"code\":\"unknown_model\"}}";
+            assertThatThrownBy(() -> provider(f, Duration.ofSeconds(5)).complete(HELLO)).isInstanceOf(AiFailure.class)
+                    .hasMessage("The AI service could not answer (400: unknown_model).");
+            f.errorBody = "{\"error\":{\"message\":\"nope\",\"type\":\"invalid_request_error\"}}";
+            assertThatThrownBy(() -> provider(f, Duration.ofSeconds(5)).complete(HELLO)).hasMessage("The AI service could not answer (400: invalid_request_error).");
+            for (String odd : new String[] { "not json at all", "", "{\"error\":\"a plain string with spaces and secrets\"}", "{\"error\":{\"code\":\"has spaces and a key sk-leaky\"}}", "{\"error\":{\"code\":42}}" }) {
+                f.errorBody = odd;
+                assertThatThrownBy(() -> provider(f, Duration.ofSeconds(5)).complete(HELLO)).hasMessage("The AI service could not answer (400).");
+            }
+        }
+    }
+
+    @Test
     void aServiceThatNeverStartsAnsweringTimesOut() throws Exception {
         try (FakeProvider f = new FakeProvider()) {
             f.headerDelayMillis = 2000;
