@@ -108,7 +108,7 @@ public class AdminHostsController {
         m.addAttribute("host", h);
         m.addAttribute("accounts", hosts.accounts(id));
         m.addAttribute("grants", hosts.grants(id).stream().filter(g -> byId.containsKey(g.userId()))
-                .map(g -> new GrantRow(byId.get(g.userId()), g.account(), connector.publicKeyFor(h, g.userId()) + " shellogue:" + byId.get(g.userId()).username()))
+                .map(g -> new GrantRow(byId.get(g.userId()), g.account(), connector.publicKeyFor(h, g.userId()) + " cochall:" + byId.get(g.userId()).username()))
                 .sorted(java.util.Comparator.comparing((GrantRow r) -> r.user().username()).thenComparing(GrantRow::account)).toList());
         m.addAttribute("candidates", all.stream().filter(AppUser::enabled).toList());
         m.addAttribute("adminKey", connector.adminPublicKey(admin(p).id()) + " shellogue-admin:" + p.getName());
@@ -215,8 +215,15 @@ public class AdminHostsController {
     }
 
     /** The helper script an operator installs on the target host. */
-    @GetMapping(value = "/admin/provisioner/shellogue-authkeys", produces = MediaType.TEXT_PLAIN_VALUE)
+    @GetMapping(value = "/admin/provisioner/cochall-authkeys", produces = MediaType.TEXT_PLAIN_VALUE)
     ResponseEntity<byte[]> helperScript() throws java.io.IOException {
+        byte[] body = new org.springframework.core.io.ClassPathResource("provisioner/cochall-authkeys").getContentAsByteArray();
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"cochall-authkeys\"").body(body);
+    }
+
+    /** The older helper, for hosts still set up with it. Cochall falls back to it when the newer one is not installed. */
+    @GetMapping(value = "/admin/provisioner/shellogue-authkeys", produces = MediaType.TEXT_PLAIN_VALUE)
+    ResponseEntity<byte[]> legacyHelperScript() throws java.io.IOException {
         byte[] body = new org.springframework.core.io.ClassPathResource("provisioner/shellogue-authkeys").getContentAsByteArray();
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"shellogue-authkeys\"").body(body);
     }

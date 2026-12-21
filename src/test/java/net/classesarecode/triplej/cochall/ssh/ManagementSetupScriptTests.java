@@ -13,8 +13,8 @@ class ManagementSetupScriptTests {
     void theScriptCarriesTheAccountTheKeyAndTheHelperAndNothingUnexpanded() throws Exception {
         String s = ManagementSetupScript.render("web-1", "fleet-ops", KEY, "alice");
         assertThat(s).startsWith("#!/bin/sh").contains("ACCOUNT='fleet-ops'")
-                .contains("ADMIN_KEY='" + KEY + " shellogue-admin:alice'")
-                .contains("# shellogue-authkeys <account>")
+                .contains("ADMIN_KEY='" + KEY + " cochall-admin:alice'")
+                .contains("# cochall-authkeys <account>")
                 .doesNotContain("@@");
     }
 

@@ -71,14 +71,14 @@
     </form>
 
     <h2>Installing keys on the host</h2>
-    <p class="muted">Each user has one key for this host. It is added to <code>~/.ssh/authorized_keys</code> of every account they are granted, tagged <code>shellogue:&lt;user&gt;</code>. Other lines in those files are never touched.</p>
+    <p class="muted">Each user has one key for this host. It is added to <code>~/.ssh/authorized_keys</code> of every account they are granted, tagged <code>cochall:&lt;user&gt;</code>. Other lines in those files are never touched.</p>
     <div th:if="${host.managementAccount() != null}">
       <p>Management account: <code th:text="${host.managementAccount()}">account</code>. Cochall installs keys when you grant or remove access, or on demand:</p>
       <form method="post" th:action="@{/admin/hosts/{id}/install(id=${host.id()})}"><button type="submit">Install keys now</button></form>
       <p>One-off setup on the host, as root. Download the script for this host, read it, and run it there:</p>
       <p><a th:href="@{/admin/hosts/{id}/enable-management.sh(id=${host.id()})}">Download the setup script</a>, then run it on the host:</p>
-      <pre><code th:text="'sudo sh ' + 'shellogue-enable-management-' + ${host.name()} + '.sh'">sudo sh script.sh</code></pre>
-      <p class="muted">It creates <code th:text="${host.managementAccount()}">account</code> only if it does not already exist, installs <code th:text="${helper}">helper</code>, lets that account run only that helper through sudo, and authorises <strong>your</strong> admin key. It is safe to run again, and each administrator downloads their own copy. Prefer to do it by hand? The pieces are <a th:href="@{/admin/provisioner/shellogue-authkeys}">the helper</a>, the sudoers line and your key:</p>
+      <pre><code th:text="'sudo sh ' + 'cochall-enable-management-' + ${host.name()} + '.sh'">sudo sh script.sh</code></pre>
+      <p class="muted">It creates <code th:text="${host.managementAccount()}">account</code> only if it does not already exist, installs <code th:text="${helper}">helper</code>, lets that account run only that helper through sudo, and authorises <strong>your</strong> admin key. It is safe to run again, and each administrator downloads their own copy. Prefer to do it by hand? The pieces are <a th:href="@{/admin/provisioner/cochall-authkeys}">the helper</a>, the sudoers line and your key:</p>
       <pre><code th:text="${host.managementAccount() + ' ALL=(root) NOPASSWD: ' + helper + ' *'}">sudoers</code></pre>
       <pre><code th:text="${adminKey}">ssh-ed25519 AAAA…</code></pre>
     </div>

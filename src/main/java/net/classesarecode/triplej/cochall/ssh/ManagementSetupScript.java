@@ -26,18 +26,18 @@ public final class ManagementSetupScript {
         if (adminUsername == null || !TAG.matcher(adminUsername).matches()) throw new IllegalArgumentException("Invalid administrator name.");
         if (adminPublicKey == null || !KEY.matcher(adminPublicKey.strip()).matches()) throw new IllegalArgumentException("Invalid administrator key.");
 
-        String helper = text("provisioner/shellogue-authkeys");
+        String helper = text("provisioner/cochall-authkeys");
         String template = text("provisioner/enable-management.sh.tmpl");
         // The helper goes in last, so nothing in it is ever treated as a placeholder.
         return template
                 .replace("@@HOST@@", hostName)
                 .replace("@@ACCOUNT@@", account)
                 .replace("@@ADMIN_TAG@@", adminUsername)
-                .replace("@@ADMIN_KEY@@", adminPublicKey.strip() + " shellogue-admin:" + adminUsername)
+                .replace("@@ADMIN_KEY@@", adminPublicKey.strip() + " cochall-admin:" + adminUsername)
                 .replace("@@HELPER_SCRIPT@@", helper.stripTrailing());
     }
 
-    public static String fileName(String hostName) { return "shellogue-enable-management-" + hostName + ".sh"; }
+    public static String fileName(String hostName) { return "cochall-enable-management-" + hostName + ".sh"; }
 
     private static String text(String path) throws IOException {
         return new String(new ClassPathResource(path).getContentAsByteArray(), StandardCharsets.UTF_8);
