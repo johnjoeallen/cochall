@@ -3,7 +3,9 @@
    Every colour in the app comes from the tokens below. A theme is one [data-theme="<id>"] block on <html> that
    sets the core set; the rest are worked out from it in the last block, so a theme stays about fifteen lines.
    The ids and labels are listed in js/theme-init.js, which also puts the saved one on <html> before the first paint.
-   The six themes are the "modern" ones from Ignition (three dark, three light).
+   Six of the themes are the "modern" ones from Ignition (three dark, three light). Catppuccin Mocha, Kanagawa wave and
+   Catppuccin Latte are community palettes; where one of their colours is too faint for text, the token uses a darker or
+   lighter step of the same family (noted beside it) so body text, muted text and the status colours stay at 4.5:1 or better.
 
      --bg --panel --border --text --muted --accent --on-accent --ok --danger --link      Ignition's core set
      --side --text-strong --yellow --blue --shadow-a                                      the rest of what Cochall draws with
@@ -37,6 +39,22 @@
   --term-bg: #07110e; --term-fg: #e3f1ec; --term-cursor: #2fbf8f; --term-select: rgba(47, 191, 143, .35);
   color-scheme: dark;
 }
+/* Catppuccin Mocha: dark (crust, mantle, base and surface0 step up from the sidebar to the borders) */
+[data-theme="mocha"] {
+  --bg: #181825; --panel: #1e1e2e; --border: #313244; --text: #cdd6f4; --muted: #a6adc8;
+  --accent: #cba6f7; --on-accent: #11111b; --ok: #a6e3a1; --danger: #f38ba8; --link: #b4befe;
+  --side: #11111b; --text-strong: #fff; --yellow: #f9e2af; --blue: #89b4fa; --shadow-a: .5;
+  --term-bg: #11111b; --term-fg: #cdd6f4; --term-cursor: #f5e0dc; --term-select: rgba(203, 166, 247, .3);
+  color-scheme: dark;
+}
+/* Kanagawa wave: dark. --muted is a step between fujiWhite and fujiGray (fujiGray alone is 2.9:1), --danger a lighter waveRed */
+[data-theme="kanagawa"] {
+  --bg: #1f1f28; --panel: #2a2a37; --border: #363646; --text: #dcd7ba; --muted: #9a967f;
+  --accent: #7e9cd8; --on-accent: #16161d; --ok: #98bb6c; --danger: #e8707d; --link: #7fb4ca;
+  --side: #16161d; --text-strong: #fff; --yellow: #e6c384; --blue: #7fb4ca; --shadow-a: .5;
+  --term-bg: #16161d; --term-fg: #dcd7ba; --term-cursor: #c8c093; --term-select: rgba(126, 156, 216, .3);
+  color-scheme: dark;
+}
 /* Slate enterprise: light */
 [data-theme="slate"] {
   --bg: #f5f7fa; --panel: #ffffff; --border: #dde2ea; --text: #1b2430; --muted: #5f6b7a;
@@ -59,6 +77,14 @@
   --accent: #0e8a8f; --on-accent: #ffffff; --ok: #1f9d63; --danger: #d1344a; --link: #0b6f73;
   --side: var(--bg); --text-strong: var(--text); --yellow: #a96a10; --blue: #2f6fed; --shadow-a: .14;
   --term-bg: #0a1f21; --term-fg: #dcefef; --term-cursor: #3fc9cf; --term-select: rgba(63, 201, 207, .3);
+  color-scheme: light;
+}
+/* Catppuccin Latte: light. --muted is subtext1; --ok, --yellow and --link are darker than Latte's own green, yellow and blue, which are under 3.5:1 as text */
+[data-theme="latte"] {
+  --bg: #e6e9ef; --panel: #eff1f5; --border: #ccd0da; --text: #4c4f69; --muted: #5c5f77;
+  --accent: #8839ef; --on-accent: #eff1f5; --ok: #2f7d20; --danger: #d20f39; --link: #1a5fe0;
+  --side: var(--bg); --text-strong: var(--text); --yellow: #97590a; --blue: #1e66f5; --shadow-a: .14;
+  --term-bg: #1e1e2e; --term-fg: #cdd6f4; --term-cursor: #f5e0dc; --term-select: rgba(203, 166, 247, .3);
   color-scheme: light;
 }
 
