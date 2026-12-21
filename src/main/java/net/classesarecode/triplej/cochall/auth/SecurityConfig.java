@@ -47,15 +47,13 @@ public class SecurityConfig {
     @Bean
     UserCredentialRepository passkeys(JdbcTemplate jdbc) { return new JdbcUserCredentialRepository(jdbc); }
 
-    /** The relying-party id: the configured one, else the host of the public URL. */
-    static String relyingPartyId(String configured, String publicUrl) {
-        return configured == null || configured.isBlank() ? URI.create(publicUrl.strip()).getHost() : configured.strip();
-    }
-
-    /** The exact origins a passkey may be used from: the configured ones, else the public URL's. */
-    static Set<String> passkeyOrigins(String[] configured, String publicUrl) {
-        Set<String> out = new LinkedHashSet<>();
-        if (configured != null) Arrays.stream(configured).map(String::strip).filter(o -> !o.isEmpty()).map(o -> o.endsWith("/") ? o.substring(0, o.length() - 1) : o).forEach(out::add);
+    /**
+     * The exact origins a passkey may be used from: the configured ones, else the exact (wildcard-free) entries of the allowed-origins
+     * setting, which behind a proxy is already the site's real address, else the public URL's.
+     */
+    static Set<String> passkeyOrigins(String[] configured, String[] allowedOrigins, String publicUrl) {
+        Set<String> out = origins(configured, false);
+        if (out.isEmpty()) out = origins(allowedOrigins, true);
         if (out.isEmpty()) {
             URI u = URI.create(publicUrl.strip());
             out.add(u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""));
@@ -63,11 +61,24 @@ public class SecurityConfig {
         return out;
     }
 
+    private static Set<String> origins(String[] in, boolean exactOnly) {
+        Set<String> out = new LinkedHashSet<>();
+        if (in != null) Arrays.stream(in).map(String::strip).filter(o -> !o.isEmpty()).filter(o -> !exactOnly || !o.contains("*"))
+                .map(o -> o.endsWith("/") ? o.substring(0, o.length() - 1) : o).forEach(out::add);
+        return out;
+    }
+
+    /** The relying-party id: the configured one, else the host of the first origin a passkey may be used from. */
+    static String relyingPartyId(String configured, Set<String> origins) {
+        return configured == null || configured.isBlank() ? URI.create(origins.iterator().next()).getHost() : configured.strip();
+    }
+
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, AppUserRepository users, LoginEvents events, LoginThrottle throttle,
                                     PasskeyLoginEvents passkeyEvents, AuditService audit,
                                     @Value("${shellogue.passkeys.rp-id:}") String rpId,
                                     @Value("${shellogue.passkeys.origins:}") String[] passkeyOrigins,
+                                    @Value("${shellogue.allowed-origins:}") String[] allowedOrigins,
                                     @Value("${shellogue.public-url:http://localhost:8080}") String publicUrl) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
@@ -83,8 +94,8 @@ public class SecurityConfig {
                         .failureHandler(events))
                 .webAuthn(w -> w
                         .rpName("Cochall")
-                        .rpId(relyingPartyId(rpId, publicUrl))
-                        .allowedOrigins(passkeyOrigins(passkeyOrigins, publicUrl))
+                        .rpId(relyingPartyId(rpId, passkeyOrigins(passkeyOrigins, allowedOrigins, publicUrl)))
+                        .allowedOrigins(passkeyOrigins(passkeyOrigins, allowedOrigins, publicUrl))
                         .disableDefaultRegistrationPage(true)
                         .withObjectPostProcessor(new ObjectPostProcessor<WebAuthnAuthenticationFilter>() {
                             @Override

@@ -360,7 +360,7 @@ The integration tests start their own PostgreSQL and the SSH harness through Tes
 | SMTP for emailed sign-in and reset links (blank host: off) | `COCHALL_SMTP_HOST`, `_PORT`, `_STARTTLS`, `_FROM` | unset, `587`, `true`, the username |
 | SMTP credentials (Ignition secrets, never `.env`) | `COCHALL_SMTP_USERNAME`, `COCHALL_SMTP_PASSWORD` | unset |
 | Fallback host for links in emails; minutes a link stays valid | `COCHALL_PUBLIC_URL`, `COCHALL_LINK_MINUTES` | `http://localhost:8080`, `15` |
-| Passkeys: the site's domain and the exact addresses they may be used from, and how many minutes an administrator's recovery link lasts. A passkey made under one domain does not work under another, so change the first two with care | `COCHALL_PASSKEYS_RP_ID`, `COCHALL_PASSKEYS_ORIGINS`, `COCHALL_ADMIN_LINK_MINUTES` | the public URL's host and origin, `5` |
+| Passkeys: the site's domain and the exact addresses they may be used from, and how many minutes an administrator's recovery link lasts. A passkey made under one domain does not work under another, so change the first two with care | `COCHALL_PASSKEYS_RP_ID`, `COCHALL_PASSKEYS_ORIGINS`, `COCHALL_ADMIN_LINK_MINUTES` | the first exact (no `*`) entry of `COCHALL_ALLOWED_ORIGINS`, else the public URL's host and origin; `5` |
 | Write emailed links to the log instead of sending (local development only) | `COCHALL_MAIL_LOG_LINKS` | `false` |
 | Version shown in the UI | `APP_VERSION` (the `VERSION` build arg) | build info, else `dev` |
 
