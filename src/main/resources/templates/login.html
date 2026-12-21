@@ -20,7 +20,7 @@
   <main>
     <h1 class="brand-title"><img th:src="@{/favicon.svg}" width="32" height="32" alt="">Cochall</h1>
     <p class="muted">Sign in</p>
-    <div class="alert error" th:if="${param.error != null}">Username or password not recognised.</div>
+    <div class="alert error" th:if="${param.error != null}">Username or password not recognised. If you've set up passkeys, your password may be turned off: use <strong>Sign in with a passkey</strong>.</div>
     <div class="alert error" th:if="${param.locked != null}">Too many failed attempts. Try again in a few minutes, or <a th:href="@{/forgot}">email yourself a sign-in link</a>.</div>
     <div class="alert ok" th:if="${param.out != null}">Signed out.</div>
     <div class="alert ok" th:if="${param.reset != null}">Password changed. Sign in with the new one.</div>
