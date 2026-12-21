@@ -37,7 +37,7 @@ The following quality attributes are the load-bearing ones, in priority order:
 4. **Observability by construction.** An append-only, tamper-evident audit log that a command is written to *before* it runs.
 5. **Operability without a build step.** New visualisations are data files, not code. A rename is absorbed by environment-variable aliasing. The UI is plain HTML/CSS/ES modules with no front-end build.
 
-Non-goals at this stage: the separate signer and approval flow, passkeys, and AI that can act. These are explicitly deferred (see [Known gaps](#known-gaps-and-architectural-debt)).
+Non-goals at this stage: the separate signer and approval flow, and AI that can act. These are explicitly deferred (see [Known gaps](#known-gaps-and-architectural-debt)).
 
 ## System context
 
@@ -222,7 +222,7 @@ From the README and `docs/plan.md` — these are acknowledged, not hidden:
 2. **`COCHALL_SECRET` change is silent** — it renders every stored SSH key unreadable and the failure looks like "host refused the key". It should fail loudly. This is the next planned step.
 3. **The separate signer and approval flow are not built.** Key operations currently happen in the web app; the design calls for a separate process that signs only for a grant carrying a verifiable approval (`ADR 0003`, `docs/stage-3-access-provisioning.md`). Until then, a compromised gateway can use already-unlocked credentials — a material, accepted risk.
 4. **Temporary SSH credential management** via a management account and a single sudo helper (`shellogue-authkeys`) is `ADR 0005`-flagged temporary.
-5. **No passkeys**, no off-host audit-log shipping, no SFTP, no persistent dashboards/watch on live hosts yet.
+5. No off-host audit-log shipping, no SFTP, no persistent dashboards/watch on live hosts yet.
 6. **Command stop restarts the shell** (state reset) — an accepted consequence of the no-PTY interrupt model.
 
 ## Decision log
