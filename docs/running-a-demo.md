@@ -3,7 +3,7 @@
 Cochall gives each demo person a named account on a **shared demo machine**, and there is one machine per distribution (Debian 13, Ubuntu 26.04 LTS and
 Rocky Linux 10 are what `demo-vm/vm.sh` builds). A person chooses a distribution by choosing a machine; they have the same username
 and uid on every machine, with a home folder on each that is kept for as long as their demo lasts. This page builds a machine on a
-development machine and turns the feature on. The reasons for the design are in [ADR 0008](adr/0008-shared-demo-machines.md).
+development machine and turns the feature on. The reasons for the design are in [ADR 0009](adr/0009-shared-demo-machines.md).
 
 There is no public "try a demo" page. The only way in is a **demo link** that an administrator makes for one named person.
 

@@ -38,7 +38,7 @@ The repository began as an "Ignition" starter: a deploy workflow, a Dockerfile, 
 Then came **Stage 0**, in a single day's worth of commits:
 
 - A **threat model** (`docs/threat-model.md`) that named the trust boundaries — browser, web app, signer, target hosts, AI provider — and spelled out exactly what a compromised web app could and could not reach.
-- **ADRs 0001–0008**, short decisions on the expensive-to-reverse choices. ADR 0001 fixed the stack: **Java 25, Spring Boot 4.2, PostgreSQL 16 with Flyway, Apache MINA SSHD** for SSH, and — notably — a **plain HTML/CSS/ES-module frontend with no Node.js and no build step**.
+- **ADRs 0001–0009**, short decisions on the expensive-to-reverse choices. ADR 0001 fixed the stack: **Java 25, Spring Boot 4.2, PostgreSQL 16 with Flyway, Apache MINA SSHD** for SSH, and — notably — a **plain HTML/CSS/ES-module frontend with no Node.js and no build step**.
 - A Docker-based OpenSSH **test harness** (`harness/target-host`) that every later stage would test against: password authentication disabled, a changeable host key, a certificate-trusting variant.
 
 The first code after that was, on purpose, not a shell at all. It was a **Stage 0 UI prototype** — a simulated interface — plus app versioning, and accounts with sign-in and a forced first login. The temporary default `admin` account (ADR 0004, later to be replaced by a proper local-CLI bootstrap) was marked as exactly that: temporary.
@@ -133,7 +133,7 @@ The last major arc (19–20 December) is the current one, and it's a good story 
 
 The container sandboxes had been built for a case — *anyone* can walk up and get a demo — that turned out not to be how demos are actually used. Demos are for people *someone has chosen to invite*, and those people want their files to stay for as long as the demo lasts. The queue, the idle reaper, the public sign-up form, the mail limits, the expiry clock: all machinery for a case that wasn't used.
 
-**ADR 0008** replaced it all. Every demo is now a **named account on shared machines, one machine per distribution**. The per-user containers, the wrapper, the queue and the public sign-up are removed. A demo link is made by an administrator for one named person, with the username required. Cochall holds **no root credential** on any machine — just one SSH key that may run a single forced command, `cochall-accounts`, which validates every argument and only touches accounts it made itself. People share a kernel now, which containers avoided, so the mitigations moved to the machine: unprivileged accounts, `mode 0700` homes on a `nosuid,nodev` disk, `/proc` hiding other people's processes, and limits that now matter more than ever.
+**ADR 0009** replaced it all. Every demo is now a **named account on shared machines, one machine per distribution**. The per-user containers, the wrapper, the queue and the public sign-up are removed. A demo link is made by an administrator for one named person, with the username required. Cochall holds **no root credential** on any machine — just one SSH key that may run a single forced command, `cochall-accounts`, which validates every argument and only touches accounts it made itself. People share a kernel now, which containers avoided, so the mitigations moved to the machine: unprivileged accounts, `mode 0700` homes on a `nosuid,nodev` disk, `/proc` hiding other people's processes, and limits that now matter more than ever.
 
 This is the work on the current branch: dropping Podman and the container wrapper, one VM per distribution, and a `demo_machine` table managed from an admin page.
 
@@ -141,7 +141,7 @@ This is the work on the current branch: dropping Podman and the container wrappe
 
 ## Where we are today
 
-As of 20 December 2026, Cochall is **early development — not yet safe to expose to the internet** — but it is already substantial: **101 production classes and 49 test classes**, ~190 commits in five days, migrations V1–V19, and ADRs 0001–0008.
+As of 20 December 2026, Cochall is **early development; it should be safe to use, but use it at your own risk** — but it is already substantial: **101 production classes and 49 test classes**, ~190 commits in five days, migrations V1–V19, and ADRs 0001–0008.
 
 **Working today:** accounts and an append-only audit log; an admin-managed host inventory with pinned keys; real persistent SSH shells and a real terminal; native visualisation of command output and files; manual pages beside the chat; an advice-only AI assistant; and invitation-only demo machines, one per distribution.
 
@@ -175,4 +175,4 @@ This chronicle is derived from the git log and the docs, and is meant to be upda
 
 | Date | What changed |
 | --- | --- |
-| 2026-12-20 | First written, covering the history up to the `remove-container-demos` work (ADR 0008, per-distribution shared demo machines). |
+| 2026-12-20 | First written, covering the history up to the `remove-container-demos` work (ADR 0009, per-distribution shared demo machines). |

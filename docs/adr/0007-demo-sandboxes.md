@@ -1,6 +1,6 @@
 # ADR 0007: Demo sandboxes on a dedicated VM, through a forced-command wrapper
 
-Status: **superseded by [ADR 0008](0008-shared-demo-machines.md)** (2026-12-20): the containers described here are gone. Was accepted and built for development (2026-12-17); see [Running a demo](../running-a-demo.md). Specification: [demo-sandboxes.md](../demo-sandboxes.md).
+Status: **superseded by [ADR 0009](0009-shared-demo-machines.md)** (2026-12-20): the containers described here are gone. Was accepted and built for development (2026-12-17); see [Running a demo](../running-a-demo.md). Specification: [demo-sandboxes.md](../demo-sandboxes.md).
 
 ## Context
 

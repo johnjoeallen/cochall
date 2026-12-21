@@ -12,9 +12,9 @@ Status: Stage 0 draft. Update whenever a stage adds a trust boundary or a new wa
 ## Deployment assumptions
 
 - Single tenant; isolated from other workloads.
-- No container runtime socket on the host or exposed to any container. The optional demo sandbox feature (stage 4A,
-  [ADR 0007](adr/0007-demo-sandboxes.md)) keeps this: sandboxes run on a separate virtual machine, and Cochall holds
-  only an SSH key restricted to one forced command there.
+- No container runtime socket on the host or exposed to any container. The optional demo machines
+  ([ADR 0009](adr/0009-shared-demo-machines.md)) keep this: they are separate virtual machines, and Cochall holds
+  only an SSH key restricted to one forced command on each.
 - Secrets come from files, not environment variables or source control.
 
 ## Components and trust boundaries
