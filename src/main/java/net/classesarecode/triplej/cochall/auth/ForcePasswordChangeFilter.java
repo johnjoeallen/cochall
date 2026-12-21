@@ -30,7 +30,7 @@ public class ForcePasswordChangeFilter extends OncePerRequestFilter {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         String path = req.getRequestURI().substring(req.getContextPath().length());
         if (a != null && a.isAuthenticated() && !(a instanceof AnonymousAuthenticationToken)
-                && !ALLOWED.contains(path) && !path.startsWith("/css/")
+                && !ALLOWED.contains(path) && !path.startsWith("/css/") && !path.startsWith("/fonts/") && !path.equals("/js/theme-init.js")
                 && users.findByUsernameIgnoreCase(a.getName()).map(AppUser::mustChangePassword).orElse(false)) {
             if (path.startsWith("/api/")) res.sendError(HttpServletResponse.SC_FORBIDDEN, "password change required");
             else res.sendRedirect(req.getContextPath() + "/account");

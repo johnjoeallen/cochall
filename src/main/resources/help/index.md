@@ -70,3 +70,7 @@ Turn drawing on with [`/visual`](help:visual). Then `df -h`, `free`, `lsblk -J`,
 | [`/ai [on\|off\|chat\|shell\|panel]`](help:ai) | Turn the AI assistant on or off, choose whether it sees your shell, show its panel |
 | [`/wrap`](help:wrap) | Toggle line wrapping |
 | [`/timestamps`](help:timestamps) | Toggle timestamps on output |
+
+## Appearance
+
+The **Theme** box at the bottom of the sidebar picks one of six colour themes, three dark and three light: [Themes](help:themes).

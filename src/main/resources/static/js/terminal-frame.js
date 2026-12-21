@@ -9,18 +9,28 @@
   const app = window.parent;
   const MAX_INPUT = 16 * 1024; // characters per message, well under what the server accepts
 
+  function colours() {
+    const css = getComputedStyle(document.documentElement);
+    const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    return { background: v('--term-bg', '#05080d'), foreground: v('--term-fg', '#dbe4ef'), cursor: v('--term-cursor', '#6a9be8'), selectionBackground: v('--term-select', '#31507c') };
+  }
+
   const term = new Terminal({
     cursorBlink: true,
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+    fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
     fontSize: 14,
     scrollback: 5000,
     macOptionIsMeta: true,
-    theme: { background: '#05080d', foreground: '#dbe4ef', cursor: '#6a9be8', selectionBackground: '#31507c' },
+    theme: colours(),
   });
+  // Terminals are dark in every theme, tinted to suit it. A change of theme (in the app, or in another tab) recolours this one too.
+  window.addEventListener('cochall-theme', () => { term.options.theme = colours(); });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(document.getElementById('term'));
   fit.fit();
+  // The terminal font is a file the browser loads on first use: measure the cells again once it has, or they stay sized for the fallback.
+  if (document.fonts && document.fonts.load) document.fonts.load('14px "JetBrains Mono"').then(() => { term.options.fontFamily = term.options.fontFamily; fit.fit(); }, () => {});
 
   let ws = null;
   let ended = false;

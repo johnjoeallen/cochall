@@ -1,2 +1,2 @@
-html, body { margin: 0; height: 100%; background: #05080d; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: var(--term-bg); overflow: hidden; }
 #term { position: absolute; inset: 8px 0 0 10px; }
