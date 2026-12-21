@@ -20,3 +20,9 @@ paths = ['''src/test/java/net/classesarecode/triplej/cochall/ai/''']
 description = "throwaway test keystore"
 targetRules = ["pkcs12-file"]
 paths = ['''src/test/resources/image-host\.p12''']
+
+# The passkey tests sign in with a made-up password to show that it is refused once an account has a passkey. It protects nothing.
+[[allowlists]]
+description = "made-up password in the passkey tests"
+targetRules = ["generic-api-key"]
+paths = ['''src/test/java/net/classesarecode/triplej/cochall/auth/PasskeyTests\.java''']
