@@ -94,6 +94,7 @@ public class PasswordLinkController {
             links.notifyRecovery(u);
             return "redirect:/account?recovered"; // to add a new passkey and remove the lost one
         }
+        PasskeyPrompt.arm(req); // an emailed-link sign-in: the app offers a passkey if there is none
         return "redirect:/";
     }
 

@@ -237,4 +237,49 @@ class PasskeyTests {
                 UUID.randomUUID(), "pk-demo2", "pk-demo2@example.test", encoder.encode(PASSWORD));
         mvc.perform(post("/webauthn/register/options").with(csrf()).session(signIn("pk-demo2"))).andExpect(status().isForbidden());
     }
+
+    private boolean prompted(MockHttpSession session) throws Exception {
+        String json = mvc.perform(get("/api/me").session(session)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.contains("\"passkeyPrompt\":true");
+    }
+
+    @Test
+    void aPasswordSignInOffersAPasskeyOnceAndAnsweringStopsTheOffer() throws Exception {
+        account("pk-offer", "pk-offer@example.test", false);
+        var session = signIn("pk-offer");
+        assertThat(prompted(session)).as("offered after a password sign-in").isTrue();
+        assertThat(prompted(session)).as("and again on a reload, until it is answered").isTrue();
+        mvc.perform(post("/api/me/passkey-prompt/dismiss").with(csrf()).session(session)).andExpect(status().isNoContent());
+        assertThat(prompted(session)).as("answered: not made again in this sign-in").isFalse();
+        assertThat(prompted(signIn("pk-offer"))).as("the next sign-in asks again").isTrue();
+    }
+
+    @Test
+    void anEmailedLinkSignInOffersAPasskeyToo() throws Exception {
+        var u = account("pk-offer-link", "pk-offer-link@example.test", false);
+        var session = (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn().getRequest().getSession();
+        assertThat(prompted(session)).isTrue();
+    }
+
+    @Test
+    void noOfferToSomeoneWhoHasAPasskeyOrIsADemoOrDidNotJustSignIn() throws Exception {
+        account("pk-offer-has", "pk-offer-has@example.test", false);
+        addPasskey("pk-offer-has", "Laptop");
+        // A passkey account's password is refused, so it can only be signed in here by the link, which is a recovery: no offer either.
+        assertThat(prompted(signInByLink("pk-offer-has"))).as("it already has one").isFalse();
+
+        jdbc.update("insert into app_user (id, username, email, password_hash, is_admin, enabled, must_change_password, demo, created_at) values (?,?,?,?,false,true,false,true,now())",
+                UUID.randomUUID(), "pk-offer-demo", "pk-offer-demo@example.test", encoder.encode(PASSWORD));
+        assertThat(prompted(signIn("pk-offer-demo"))).as("demo accounts do not use passkeys").isFalse();
+
+        account("pk-offer-nosignin", "pk-offer-nosignin@example.test", false);
+        var noSignIn = (MockHttpSession) mvc.perform(get("/api/me").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("pk-offer-nosignin").roles("USER")))
+                .andReturn().getRequest().getSession(true);
+        assertThat(prompted(noSignIn)).as("no password or link sign-in happened in this session").isFalse();
+    }
+
+    private MockHttpSession signInByLink(String username) throws Exception {
+        var u = users.findByUsernameIgnoreCase(username).orElseThrow();
+        return (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn().getRequest().getSession();
+    }
 }

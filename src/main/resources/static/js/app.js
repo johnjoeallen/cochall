@@ -1665,7 +1665,7 @@ function render() {
   // An administration page takes the whole main area: the sidebar stays, and the chat's header and input give way to it.
   document.querySelector('.topbar').hidden = state.view === 'admin';
   document.getElementById('admin-frame').hidden = state.view !== 'admin';
-  if (state.view !== 'admin' && location.hash.startsWith('#admin/')) history.replaceState(null, '', location.pathname + location.search);
+  if (state.view !== 'admin' && (location.hash.startsWith('#admin/') || location.hash === '#account')) history.replaceState(null, '', location.pathname + location.search);
 }
 
 function updateHeader() {
@@ -1717,14 +1717,17 @@ const ADMIN_PAGES = [
   { path: '/admin/demo', label: 'Demo machines' },
   { path: '/admin/audit', label: 'Audit log' },
 ];
-const adminPageFor = (path) => ADMIN_PAGES.find((p) => path === p.path || path.startsWith(p.path + '/'));
+// The account page is not an administration page, but everyone's, and it is shown the same way: in the frame beside the sidebar.
+const ACCOUNT_PAGE = { path: '/account', label: 'Account' };
+const adminPageFor = (path) => (path === ACCOUNT_PAGE.path ? ACCOUNT_PAGE : ADMIN_PAGES.find((p) => path === p.path || path.startsWith(p.path + '/')));
+const accountOpen = () => state.view === 'admin' && state.adminPage === ACCOUNT_PAGE.path;
 
 function openAdmin(path) {
   const page = adminPageFor(path);
   if (!page) return;
   state.view = 'admin';
   state.adminPage = page.path;
-  state.adminOpen = true;
+  if (page !== ACCOUNT_PAGE) state.adminOpen = true; // the account page is not under Administration
   state.selected = null;
   history.replaceState(null, '', '#' + path.replace(/^\//, '')); // so a reload comes back to the same page
   const frame = document.getElementById('admin-frame');
@@ -1745,10 +1748,10 @@ function renderAdmin() {
 
 /** The Administration branch: a parent that expands to its pages. */
 function adminTree() {
-  const open = state.adminOpen || state.view === 'admin';
+  const open = state.adminOpen || (state.view === 'admin' && !accountOpen());
   return [
     h('button', {
-      class: 'nav-item conv nav-group' + (state.view === 'admin' ? ' current-group' : ''), 'aria-expanded': String(open),
+      class: 'nav-item conv nav-group' + (state.view === 'admin' && !accountOpen() ? ' current-group' : ''), 'aria-expanded': String(open),
       onclick: () => { state.adminOpen = !open; renderNav(); },
     }, h('span', { class: 'chev', text: open ? '▾' : '▸' }), 'Administration'),
     ...(open ? ADMIN_PAGES.map((p) => h('button', {
@@ -1787,8 +1790,44 @@ function renderNav() {
     ] : []),
     h('div', { class: 'nav-title', text: 'Workspace' }),
     h('button', { class: 'nav-item conv' + (state.view === 'dashboard' ? ' current' : ''), onclick: () => { state.view = 'dashboard'; render(); }, text: 'Dashboard' }),
+    h('button', { class: 'nav-item conv' + (accountOpen() ? ' current' : ''), title: 'Your passkeys and password', onclick: () => openAdmin(ACCOUNT_PAGE.path), text: 'Account' }),
     ...(state.me?.admin ? adminTree() : []),
   );
+}
+
+// ---------- the offer to set up a passkey ----------
+/**
+ * Shown once after a password or emailed-link sign-in to someone with no passkey. Either button (or Escape) answers it for this
+ * sign-in; the server forgets the offer then, and the next sign-in makes it again.
+ */
+function showPasskeyPrompt(me) {
+  const previous = document.activeElement;
+  const answer = (setUp) => {
+    fetch('/api/me/passkey-prompt/dismiss', { method: 'POST', headers: { [me.csrf.header]: me.csrf.token } }).catch(() => {});
+    document.removeEventListener('keydown', onKey, true);
+    back.remove();
+    if (setUp) openAdmin(ACCOUNT_PAGE.path); else previous?.focus?.();
+  };
+  const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); answer(false); } };
+  const primary = h('button', { type: 'button', class: 'primary', text: 'Set up a passkey', onclick: () => answer(true) });
+  const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pk-title' },
+    h('h2', { id: 'pk-title', text: 'Sign in without a password' }),
+    h('p', { text: 'A passkey lets you sign in with your fingerprint, face, PIN or a security key. There is nothing to type, and it only works on this site, so a fake page cannot steal it.' }),
+    h('p', { class: 'muted', text: 'Once you have one your password is switched off (administrators add a second one first). If you lose it, a link emailed to you signs you in again.' }),
+    h('div', { class: 'modal-actions' }, h('button', { type: 'button', text: 'Not now', onclick: () => answer(false) }), primary)));
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(back);
+  // The app puts the cursor in its message box once it has drawn, so take the focus back a moment later, and keep Tab inside the question.
+  const focusPrimary = () => { if (back.isConnected) primary.focus(); };
+  primary.focus();
+  setTimeout(focusPrimary, 150);
+  back.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const buttons = [...back.querySelectorAll('button')];
+    const at = buttons.indexOf(document.activeElement);
+    e.preventDefault();
+    buttons[(at + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length].focus();
+  });
 }
 
 // ---------- composer and palette ----------
@@ -2297,7 +2336,8 @@ meReady.then((me) => {
     }).catch(() => {});
     prefsReady = Promise.all([visualPrefsLoaded, switchesLoaded]).catch(() => {});
     const who = document.getElementById('who');
-    who.append(h('span', { class: 'muted', text: `Signed in as ${me.username}` }));
+    who.append(h('a', { class: 'muted who-link', href: '/account', title: 'Your account: passkeys and password', text: `Signed in as ${me.username}`,
+      onclick: (e) => { e.preventDefault(); openAdmin(ACCOUNT_PAGE.path); } }));
     if (me.expiresAt) {
       // A self-service demo account ends at a fixed time; say how long is left, and keep it current.
       const left = h('span', { class: 'muted' });
@@ -2314,6 +2354,7 @@ meReady.then((me) => {
       fetch('/logout', { method: 'POST', headers: { [me.csrf.header]: me.csrf.token } }).finally(() => { leavingOnPurpose = true; location.href = '/login?out'; });
     } }));
     document.getElementById('notice').hidden = !me.warnings.includes('single-admin');
+    if (me.passkeyPrompt) showPasskeyPrompt(me);
     document.getElementById('noticeUsers').addEventListener('click', (e) => { e.preventDefault(); openAdmin('/admin/users'); });
   })
   .catch(() => {});
@@ -2331,24 +2372,31 @@ function startDemo() {
   render();
 }
 
+/** A reload comes back to the page it was on: an administration page, or the account page, which is everyone's. */
+function restoreBootPage() {
+  if (state.me?.admin && BOOT_HASH.startsWith('#admin/')) openAdmin('/' + BOOT_HASH.slice(1));
+  else if (BOOT_HASH === '#account') openAdmin(ACCOUNT_PAGE.path);
+}
+
 (async () => {
   await meReady;
   let live = false;
   try { live = await loadLive(); } catch { /* fall back to the demo */ }
-  if (!live) return startDemo();
+  if (!live) { startDemo(); return restoreBootPage(); }
   if (state.me?.demo) await loadDemoImages();
   let first = state.conversations[0];
   if (!first && !state.hosts.length) {
     // A demo user with no sandbox yet: show the demo machines instead of an empty shell.
     state.hosts = [];
     state.view = 'demo';
-    return render();
+    render();
+    return restoreBootPage();
   }
   if (!first) {
-    try { first = await createLive(state.hosts[0].name, state.hosts[0].account); } catch { return startDemo(); }
+    try { first = await createLive(state.hosts[0].name, state.hosts[0].account); } catch { startDemo(); return restoreBootPage(); }
   }
   state.activeId = first.id;
   render();
   openLive(first);
-  if (state.me?.admin && BOOT_HASH.startsWith('#admin/')) openAdmin('/' + BOOT_HASH.slice(1)); // a reload comes back to the page it was on
+  restoreBootPage();
 })();

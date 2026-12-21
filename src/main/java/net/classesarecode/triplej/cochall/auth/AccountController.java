@@ -82,10 +82,18 @@ public class AccountController {
         return "account";
     }
 
+    /** The person answered the passkey offer, either way: it is not made again until the next sign-in. */
+    @org.springframework.web.bind.annotation.PostMapping("/api/me/passkey-prompt/dismiss")
+    @ResponseBody
+    org.springframework.http.ResponseEntity<Void> dismissPasskeyPrompt(jakarta.servlet.http.HttpServletRequest req) {
+        PasskeyPrompt.clear(req);
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
     /** What the single-page UI needs to know about the signed-in user, plus a CSRF token for its POSTs. */
     @GetMapping("/api/me")
     @ResponseBody
-    Map<String, Object> me(Principal p, CsrfToken csrf) {
+    Map<String, Object> me(Principal p, CsrfToken csrf, jakarta.servlet.http.HttpServletRequest req) {
         AppUser u = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
         List<String> warnings = u.admin() && users.countByAdminTrueAndEnabledTrue() < 2 ? List.of("single-admin") : List.of();
         Map<String, Object> me = new java.util.LinkedHashMap<>();
@@ -94,6 +102,8 @@ public class AccountController {
         me.put("demo", u.demo());
         me.put("passkeys", u.demo() ? 0 : passkeys.count(u.username()));
         me.put("warnings", warnings);
+        // Offered once per password or link sign-in, to a person with no passkey. Demo accounts do not use them.
+        me.put("passkeyPrompt", !u.demo() && PasskeyPrompt.armed(req) && passkeys.count(u.username()) == 0);
         me.put("remoteImages", imageProxy); // the server will fetch remote images for markdown documents when asked
         if (u.expiresAt() != null) me.put("expiresAt", u.expiresAt().toString()); // a self-service demo account ends then
         me.put("csrf", Map.of("header", csrf.getHeaderName(), "token", csrf.getToken()));

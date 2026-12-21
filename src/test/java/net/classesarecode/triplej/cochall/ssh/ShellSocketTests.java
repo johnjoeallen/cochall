@@ -835,11 +835,17 @@ class ShellSocketTests {
         assertThat(relaxed).contains("script-src 'self'").contains("style-src 'self' 'unsafe-inline'").contains("form-action 'none'").contains("frame-ancestors 'self'");
         assertThat(relaxed).as("scripts are never loosened").doesNotContain("script-src 'self' 'unsafe");
 
-        for (String path : new String[] { "/", "/js/app.js", "/account" }) {
+        for (String path : new String[] { "/", "/js/app.js", "/login" }) {
             var page = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(page.headers().allValues("Content-Security-Policy")).as(path).hasSize(1);
             assertThat(page.headers().firstValue("Content-Security-Policy").orElseThrow()).as(path).contains("style-src 'self';").doesNotContain("unsafe-inline").contains("frame-ancestors 'none'");
         }
+        // The account page is the one ordinary page the app itself shows in its frame (the Account entry and the passkey offer open it there):
+        // only the framing is relaxed, to the same origin, and nothing else about its policy.
+        var account = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/account")).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(account.headers().allValues("Content-Security-Policy")).as("/account").hasSize(1);
+        assertThat(account.headers().firstValue("Content-Security-Policy").orElseThrow()).as("/account").contains("script-src 'self';").contains("style-src 'self';")
+                .doesNotContain("unsafe").contains("frame-ancestors 'self'");
         assertThat(terminal.headers().firstValue("X-Frame-Options")).contains("SAMEORIGIN");
     }
 

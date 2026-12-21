@@ -42,6 +42,8 @@ button.icon-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColo
 html.embedded body { display: block; min-height: 0; padding: 18px 22px; }
 html.embedded main, html.embedded main.wide { max-width: none; margin: 0; }
 html.embedded .admin-nav { display: none; }
+/* A form page (the account page) stays a readable width inside the frame, where a table page fills it. */
+html.embedded main.narrow { max-width: 640px; }
 
 /* ---- The look from Ignition's "modern" themes (see app.css): a glow at the top of the page, a glowing glass card, mono column headings. ---- */
 body { background: radial-gradient(ellipse 70% 45% at 50% 0%, var(--glow), transparent 70%), var(--bg); background-attachment: fixed; }
