@@ -48,6 +48,8 @@ public class LoginLinkService {
     private final Mailer mailer;
     private final AuditService audit;
     private final int minutes;
+    private final int adminMinutes;
+    private final PasskeyService passkeys;
     private final String publicUrl;
     private final CorsConfiguration originPolicy = new CorsConfiguration();
     private final RateLimiter perAddress;
@@ -58,8 +60,9 @@ public class LoginLinkService {
         return t;
     });
 
-    public LoginLinkService(JdbcTemplate jdbc, AppUserRepository users, Mailer mailer, AuditService audit,
+    public LoginLinkService(JdbcTemplate jdbc, AppUserRepository users, Mailer mailer, AuditService audit, PasskeyService passkeys,
                             @Value("${shellogue.mail.link-minutes:15}") int minutes,
+                            @Value("${shellogue.mail.admin-link-minutes:5}") int adminMinutes,
                             @Value("${shellogue.mail.max-requests-per-ip:5}") int maxPerAddress,
                             @Value("${shellogue.public-url:http://localhost:8080}") String publicUrl,
                             @Value("${shellogue.allowed-origins:}") String[] allowedOrigins) {
@@ -68,6 +71,8 @@ public class LoginLinkService {
         this.mailer = mailer;
         this.audit = audit;
         this.minutes = minutes;
+        this.adminMinutes = Math.min(minutes, adminMinutes);
+        this.passkeys = passkeys;
         this.perAddress = new RateLimiter(maxPerAddress, Duration.ofHours(1));
         this.publicUrl = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
         var patterns = java.util.Arrays.stream(allowedOrigins == null ? new String[0] : allowedOrigins).map(String::strip).filter(s -> !s.isEmpty()).toList();
@@ -109,7 +114,8 @@ public class LoginLinkService {
     }
 
     /** Handles a request for a link. Never reveals whether the account exists. */
-    public void request(String identifier, Purpose purpose, String baseUrl, String ip) {
+    public void request(String identifier, Purpose asked, String baseUrl, String ip) {
+        Purpose purpose = asked;
         String typed = identifier == null ? "" : identifier.strip();
         String who = typed.isEmpty() ? "anonymous" : typed.length() > 100 ? typed.substring(0, 100) : typed;
         String kind = purpose == Purpose.LOGIN ? "link.sign-in" : "link.reset";
@@ -121,15 +127,24 @@ public class LoginLinkService {
         if (!u.enabled()) { audit.recordQuietly(u.username(), kind + ".refused", "", "account disabled", ip); return; }
         if (u.email() == null) { audit.recordQuietly(u.username(), kind + ".refused", "", "no email address on the account", ip); return; }
 
-        String token = newToken();
-        jdbc.update("delete from login_token where user_id = ? and purpose = ? and used_at is null", u.id(), purpose.name());
-        jdbc.update("insert into login_token (id, user_id, purpose, token_hash, expires_at) values (?,?,?,?, now() + (? * interval '1 minute'))",
-                UUID.randomUUID(), u.id(), purpose.name(), hash(token), minutes);
-        audit.recordQuietly(u.username(), kind + ".sent", "", "valid " + minutes + " minutes", ip);
+        // An account that signs in with passkeys cannot use a password, so choosing a new one would be pointless: it is sent the
+        // sign-in link either way. That link is how a lost passkey is recovered, so an administrator's lives only a few minutes.
+        boolean recovery = passkeys.passwordRefused(u);
+        final Purpose sent = recovery ? Purpose.LOGIN : purpose;
+        final int minutes = recovery && u.admin() ? adminMinutes : this.minutes;
+        kind = sent == Purpose.LOGIN ? "link.sign-in" : "link.reset";
 
-        String link = baseUrl + (purpose == Purpose.LOGIN ? "/login/link?token=" : "/password/reset?token=") + token;
-        String subject = purpose == Purpose.LOGIN ? "Your Cochall sign-in link" : "Reset your Cochall password";
-        String body = (purpose == Purpose.LOGIN
+        String token = newToken();
+        jdbc.update("delete from login_token where user_id = ? and purpose = ? and used_at is null", u.id(), sent.name());
+        jdbc.update("insert into login_token (id, user_id, purpose, token_hash, expires_at) values (?,?,?,?, now() + (? * interval '1 minute'))",
+                UUID.randomUUID(), u.id(), sent.name(), hash(token), minutes);
+        audit.recordQuietly(u.username(), kind + ".sent", "", "valid " + minutes + " minutes" + (recovery ? ", passkey account" : ""), ip);
+
+        String link = baseUrl + (sent == Purpose.LOGIN ? "/login/link?token=" : "/password/reset?token=") + token;
+        String subject = sent == Purpose.LOGIN ? "Your Cochall sign-in link" : "Reset your Cochall password";
+        String body = (recovery
+                ? "Someone asked for a link to sign in to Cochall as %s. This account signs in with a passkey; if you have lost it, open the link to sign in once, then add a new passkey and remove the lost one on your account page:\n\n%s\n"
+                : sent == Purpose.LOGIN
                 ? "Someone asked for a link to sign in to Cochall as %s. Open it to sign in:\n\n%s\n"
                 : "Someone asked to reset the Cochall password for %s. Open the link to choose a new one:\n\n%s\n")
                 .formatted(u.username(), link)
@@ -139,7 +154,21 @@ public class LoginLinkService {
             try {
                 mailer.send(to, subject, body);
             } catch (RuntimeException e) {
-                log.warn("could not send the {} email for {}: {}", purpose, u.username(), e.toString());
+                log.warn("could not send the {} email for {}: {}", sent, u.username(), e.toString());
+            }
+        });
+    }
+
+    /** Tells the owner of a passkey account that it was just signed in with an emailed link instead, so a stranger using one is noticed. */
+    public void notifyRecovery(AppUser u) {
+        if (u.email() == null || !mailer.enabled()) return;
+        String to = u.email();
+        String body = "Your Cochall account %s was just signed in with an emailed recovery link instead of a passkey.\n\nIf that was you, add a new passkey and remove the lost one on your account page. If it was not, sign in with your passkey and remove every passkey you do not recognise, or ask an administrator to.\n".formatted(u.username());
+        mailQueue.submit(() -> {
+            try {
+                mailer.send(to, "Your Cochall account was signed in with a recovery link", body);
+            } catch (RuntimeException e) {
+                log.warn("could not send the recovery notice for {}: {}", u.username(), e.toString());
             }
         });
     }

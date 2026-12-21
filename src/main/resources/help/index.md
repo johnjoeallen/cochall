@@ -71,6 +71,10 @@ Turn drawing on with [`/visual`](help:visual). Then `df -h`, `free`, `lsblk -J`,
 | [`/wrap`](help:wrap) | Toggle line wrapping |
 | [`/timestamps`](help:timestamps) | Toggle timestamps on output |
 
+## Account
+
+[Passkeys](help:passkeys): sign in with a fingerprint, face, PIN or security key instead of a password, and what to do if you lose one.
+
 ## Appearance
 
 The round theme button in the top bar cycles through nine colour themes, five dark and four light: [Themes](help:themes).

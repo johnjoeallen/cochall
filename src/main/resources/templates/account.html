@@ -10,18 +10,52 @@
   <link rel="manifest" th:href="@{/site.webmanifest}">
   <meta name="theme-color" content="#0f1722">
   <script th:src="@{/js/theme-init.js}"></script>
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:content="${_csrf.headerName}">
+  <script th:src="@{/js/passkeys.js}" defer th:if="${passkeyPage}"></script>
   <link rel="stylesheet" th:href="@{/css/theme.css}">
   <link rel="stylesheet" th:href="@{/css/pages.css}">
 </head>
 <body>
   <main>
-    <h1 th:text="${forced} ? 'Set up your account' : 'Change password'">Account</h1>
+    <h1 th:text="${forced} ? 'Set up your account' : 'Account'">Account</h1>
     <p class="muted">Signed in as <strong th:text="${username}">admin</strong></p>
     <div class="alert warn" th:if="${forced}">
       This is a one-time password. <span th:if="${needsEmail}">Enter your email address and </span><span th:unless="${needsEmail}">Choose </span>a new password before you continue.
     </div>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
-    <form method="post" th:action="@{/account}">
+    <th:block th:if="${passkeyPage}">
+      <div class="alert ok" th:if="${param.recovered != null}">You signed in with a recovery link. Add a new passkey below, and remove the one you lost.</div>
+      <div class="alert ok" th:if="${param.added != null}">Passkey added.</div>
+      <div class="alert ok" th:if="${param.removed != null}">Passkey removed.</div>
+      <h2>Passkeys</h2>
+      <p class="muted">A passkey signs you in with your device's fingerprint, face or PIN instead of a password. While you have
+        <span th:text="${isAdmin} ? ${adminMinimum} + ' or more (you are an administrator)' : 'one or more'">one</span> the password no longer works, and a lost
+        passkey is replaced through the emailed link on the sign-in page<span th:unless="${hasEmail}"> (which needs an email address on your account, so your password keeps working until you add one)</span>.</p>
+      <table th:if="${!passkeys.isEmpty()}">
+        <thead><tr><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="p : ${passkeys}">
+            <td th:text="${p.label()}">Laptop</td>
+            <td th:text="${p.created() != null} ? ${#temporals.format(p.created().atZone(T(java.time.ZoneOffset).UTC), 'yyyy-MM-dd')} : ''">date</td>
+            <td th:text="${p.lastUsed() != null} ? ${#temporals.format(p.lastUsed().atZone(T(java.time.ZoneOffset).UTC), 'yyyy-MM-dd HH:mm')} + ' UTC' : 'never'">never</td>
+            <td class="actions">
+              <form method="post" th:action="@{/account/passkeys/remove}">
+                <input type="hidden" name="id" th:value="${p.id()}">
+                <button type="submit" class="chip danger">Remove</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="alert error" id="passkeyError" hidden></div>
+      <label for="passkeyLabel">Name for a new passkey</label>
+      <input id="passkeyLabel" type="text" maxlength="80" placeholder="e.g. Laptop or phone" autocomplete="off">
+      <button type="button" id="passkeyAdd" data-passkey-add>Add a passkey</button>
+      <div class="alert warn" th:if="${passwordOff}">Password sign-in is off for your account while you have your passkeys. To use your password again, remove them.</div>
+      <h2 th:unless="${passwordOff}">Change password</h2>
+    </th:block>
+    <form method="post" th:action="@{/account}" th:unless="${passwordOff}">
       <div th:if="${needsEmail}">
         <label for="email">Email address</label>
         <input id="email" name="email" type="email" autocomplete="email" required>

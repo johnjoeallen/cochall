@@ -10,6 +10,9 @@
   <link rel="manifest" th:href="@{/site.webmanifest}">
   <meta name="theme-color" content="#0f1722">
   <script th:src="@{/js/theme-init.js}"></script>
+  <meta name="_csrf" th:content="${_csrf.token}">
+  <meta name="_csrf_header" th:content="${_csrf.headerName}">
+  <script th:src="@{/js/passkeys.js}" defer></script>
   <link rel="stylesheet" th:href="@{/css/theme.css}">
   <link rel="stylesheet" th:href="@{/css/pages.css}">
 </head>
@@ -21,6 +24,11 @@
     <div class="alert error" th:if="${param.locked != null}">Too many failed attempts. Try again in a few minutes, or <a th:href="@{/forgot}">email yourself a sign-in link</a>.</div>
     <div class="alert ok" th:if="${param.out != null}">Signed out.</div>
     <div class="alert ok" th:if="${param.reset != null}">Password changed. Sign in with the new one.</div>
+    <div id="passkeyBlock">
+      <div class="alert error" id="passkeyError" hidden></div>
+      <button type="button" id="passkeyLogin" data-passkey-login>Sign in with a passkey</button>
+      <p class="muted">or with your password:</p>
+    </div>
     <form method="post" th:action="@{/login}">
       <label for="username">Username or email</label>
       <input id="username" name="username" type="text" autocomplete="username" autofocus required>
@@ -28,7 +36,7 @@
       <input id="password" name="password" type="password" autocomplete="current-password" required>
       <button type="submit">Sign in</button>
     </form>
-    <p><a th:href="@{/forgot}">Forgot your password?</a></p>
+    <p><a th:href="@{/forgot}">Forgot your password, or lost your passkey?</a></p>
   </main>
 </body>
 </html>

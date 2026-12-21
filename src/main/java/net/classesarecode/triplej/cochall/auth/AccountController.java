@@ -19,14 +19,16 @@ public class AccountController {
     private final AppUserRepository users;
     private final AccountService accounts;
     private final AuditService audit;
+    private final PasskeyService passkeys;
     private final boolean imageProxy;
 
-    public AccountController(AppUserRepository users, AccountService accounts, AuditService audit,
+    public AccountController(AppUserRepository users, AccountService accounts, AuditService audit, PasskeyService passkeys,
                              @org.springframework.beans.factory.annotation.Value("${shellogue.images.proxy:false}") boolean imageProxy) {
         this.imageProxy = imageProxy;
         this.users = users;
         this.accounts = accounts;
         this.audit = audit;
+        this.passkeys = passkeys;
     }
 
     @GetMapping("/login")
@@ -37,6 +39,13 @@ public class AccountController {
     @GetMapping("/account")
     String account(Principal p, Model m) {
         return form(p, m, null);
+    }
+
+    /** Removes one of the signed-in user's own passkeys. An account left without enough of them signs in with its password again. */
+    @PostMapping("/account/passkeys/remove")
+    String removePasskey(Principal p, HttpServletRequest req, @RequestParam(defaultValue = "") String id) {
+        if (passkeys.remove(p.getName(), id)) audit.recordQuietly(p.getName(), "passkey.removed", "", "", ClientIp.of(req));
+        return "redirect:/account?removed";
     }
 
     @PostMapping("/account")
@@ -62,6 +71,14 @@ public class AccountController {
         m.addAttribute("forced", u.mustChangePassword());
         m.addAttribute("minPassword", AccountService.MIN_PASSWORD);
         m.addAttribute("error", error);
+        boolean passkeyPage = !u.mustChangePassword() && !u.demo();
+        var mine = passkeyPage ? passkeys.list(u.username()) : List.<PasskeyService.Passkey>of();
+        m.addAttribute("passkeyPage", passkeyPage);
+        m.addAttribute("passkeys", mine);
+        m.addAttribute("passwordOff", passkeys.passwordRefused(u));
+        m.addAttribute("adminMinimum", PasskeyService.ADMIN_MINIMUM);
+        m.addAttribute("isAdmin", u.admin());
+        m.addAttribute("hasEmail", u.email() != null);
         return "account";
     }
 
@@ -75,6 +92,7 @@ public class AccountController {
         me.put("username", u.username());
         me.put("admin", u.admin());
         me.put("demo", u.demo());
+        me.put("passkeys", u.demo() ? 0 : passkeys.count(u.username()));
         me.put("warnings", warnings);
         me.put("remoteImages", imageProxy); // the server will fetch remote images for markdown documents when asked
         if (u.expiresAt() != null) me.put("expiresAt", u.expiresAt().toString()); // a self-service demo account ends then

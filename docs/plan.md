@@ -50,7 +50,7 @@ The build did not follow the order above. The user interface came first (a simul
 
 0a. Fix the misleading error when `COCHALL_SECRET` changes: stored per-user keys can no longer be decrypted, but the user sees "the host refused the key". Detect it (a key that fails to decrypt) and say so, or refuse to start with a clear message; consider a check value stored with the secret.
 0. ~~The terminal view~~ Done (ADR 0008), including several terminals per host account as tabs that survive a page reload (branch `terminal-tabs`), and several named chats per host account with terminals that outlive the chat they were opened from (branch `chat-windows`). Still open there: the caps (4 terminals and 6 chats per host account, 8 terminals per user, 2 of each per demo account) and the 15-minute unattended timeout are untuned starting points; output alone does not count as activity, so a long build in a background terminal is closed after 30 minutes without typing; and whether session recording is ever wanted (it is deliberately off).
-1. Passkeys and the local-CLI admin bootstrap, so the temporary admin can go (Stage 1).
+1. The local-CLI admin bootstrap, so the temporary admin can go (Stage 1). Passkeys are built.
 2. Persisted output blocks and shell timeouts (Stage 4), since reloading a page currently loses output.
 3. The signer and the request-and-approval flow (Stage 3), which also lets the demo bypass branch on `kind` in the real approval code.
 4. A reachable sandbox VM for the PR preview, if demos should work there.
@@ -91,7 +91,7 @@ Settle the choices that are expensive to reverse, and build the harness every la
 Nobody can reach anything until the application knows who they are, and every action is recorded.
 
 - **Still applies. A temporary default `admin` account exists for development only (ADR 0004); replace it with this.** Bootstrap admin created only through a local CLI or a single-use expiring token, never through a first-visitor setup page. Bootstrap disables itself once an admin exists.
-- Passkey login (WebAuthn, user verification required, discoverable credentials), with a password fallback that can be turned off. Admins must register at least two credentials; adding or removing one needs a fresh assertion.
+- Passkey login (WebAuthn, discoverable credentials), with the password refused once an account has a passkey (an administrator needs two; no email address means no refusal). **Built** on Spring Security's WebAuthn support; a lost passkey is recovered through the emailed sign-in link, which is audited, notified to the owner and, for an administrator, short-lived. Still to do: a fresh assertion to add or remove a passkey, and user verification enforced rather than preferred.
 - Sessions with expiry, revocation and rate limiting, CSRF protection, secure cookies, a strict Content Security Policy, and WebSocket origin checks.
 - Role-based access control skeleton, with every check made on the server. Protect against deleting or demoting the last admin.
 - Audit log: append-only, hash-chained, written through an insert-only database role, with an option to ship records off the host.
