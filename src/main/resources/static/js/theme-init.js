@@ -11,6 +11,8 @@
     { id: 'forest',   label: 'Forest ops',       scheme: 'dark',  bar: '#0e1a17' },
     { id: 'mocha',    label: 'Catppuccin Mocha', scheme: 'dark',  bar: '#181825' },
     { id: 'kanagawa', label: 'Kanagawa wave',    scheme: 'dark',  bar: '#1f1f28' },
+    { id: 'macos-dark', label: 'macOS dark',     scheme: 'dark',  bar: '#1e1e1e' },
+    { id: 'macos',    label: 'macOS light',      scheme: 'light', bar: '#f5f5f7' },
     { id: 'slate',    label: 'Slate enterprise', scheme: 'light', bar: '#f5f7fa' },
     { id: 'paper',    label: 'Paper mono',       scheme: 'light', bar: '#f6f4ef' },
     { id: 'teal',     label: 'Teal glass',       scheme: 'light', bar: '#f2f8f8' },

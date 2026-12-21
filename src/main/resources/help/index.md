@@ -77,4 +77,4 @@ Turn drawing on with [`/visual`](help:visual). Then `df -h`, `free`, `lsblk -J`,
 
 ## Appearance
 
-The round theme button in the top bar cycles through nine colour themes, five dark and four light: [Themes](help:themes).
+The round theme button in the top bar cycles through eleven colour themes, six dark and five light: [Themes](help:themes).
