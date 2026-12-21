@@ -148,8 +148,8 @@ As of 20 December 2026, Cochall is **early development; it should be safe to use
 **Not built yet** — and acknowledged openly in the architecture document rather than hidden:
 
 - The **separate signer and approval flow** (Stage 3), the riskiest component, which would stop a compromised web app from minting access.
-- **Passkeys**, the local-CLI admin bootstrap, and off-host audit-log shipping.
-- A real **refreshing dashboard** and **SFTP**.
+- The local-CLI admin bootstrap and off-host audit-log shipping (passkeys are built).
+- **Dashboards that survive a reload** (live panels already refresh, and a pinned one keeps refreshing), and **SFTP**.
 - **AI that can act** — deliberately deferred.
 
 The next step on the list is characteristically unglamorous: *when `COCHALL_SECRET` changes, stored keys become unreadable and the user sees "the host refused the key" — make it fail loudly instead of silently.*
