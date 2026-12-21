@@ -88,12 +88,14 @@ public class PasswordLinkController {
         SecurityContextHolder.setContext(ctx);
         contexts.saveContext(ctx, req, res);
         throttle.reset(u.username());
+        LinkSignIn.mark(req, u.username()); // no current password is asked of this session
         boolean recovery = passkeys.passwordRefused(u);
         audit.recordQuietly(u.username(), "login.success", "", recovery ? "by emailed recovery link (passkey account)" : "by emailed link", ip);
         if (recovery) {
             links.notifyRecovery(u);
             return "redirect:/account?recovered"; // to add a new passkey and remove the lost one
         }
+        if (u.mustChangePassword()) return "redirect:/account"; // to add a passkey, or choose a password
         PasskeyPrompt.arm(req); // an emailed-link sign-in: the app offers a passkey if there is none
         return "redirect:/";
     }

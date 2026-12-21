@@ -37,8 +37,8 @@ public class AccountController {
     }
 
     @GetMapping("/account")
-    String account(Principal p, Model m) {
-        return form(p, m, null);
+    String account(Principal p, Model m, HttpServletRequest req) {
+        return form(p, m, req, null);
     }
 
     /** Removes one of the signed-in user's own passkeys. An account left without enough of them signs in with its password again. */
@@ -54,24 +54,31 @@ public class AccountController {
                   @RequestParam(defaultValue = "") String current,
                   @RequestParam(defaultValue = "") String next,
                   @RequestParam(defaultValue = "") String confirm) {
-        String error = accounts.changeCredentials(p.getName(), current, email, next, confirm);
+        String error = LinkSignIn.marked(req, p.getName())
+                ? accounts.chooseCredentials(p.getName(), email, next, confirm)
+                : accounts.changeCredentials(p.getName(), current, email, next, confirm);
         if (error != null) {
             audit.recordQuietly(p.getName(), "password.change.failed", "", error, ClientIp.of(req));
-            return form(p, m, error);
+            return form(p, m, req, error);
         }
         audit.recordQuietly(p.getName(), "password.change", "", "", ClientIp.of(req));
+        LinkSignIn.clear(req);
         req.changeSessionId(); // new credentials: do not keep the old session id
         return "redirect:/";
     }
 
-    private String form(Principal p, Model m, String error) {
+    private String form(Principal p, Model m, HttpServletRequest req, String error) {
         AppUser u = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
+        boolean byLink = LinkSignIn.marked(req, u.username());
+        // Signed in by link and now holding a passkey: that is the account set up, so the one-time password is retired.
+        if (byLink && u.mustChangePassword() && !u.demo() && passkeys.count(u.username()) > 0) u = accounts.retireTemporaryPassword(u.username());
+        m.addAttribute("byLink", byLink);
         m.addAttribute("username", u.username());
         m.addAttribute("needsEmail", u.email() == null);
         m.addAttribute("forced", u.mustChangePassword());
         m.addAttribute("minPassword", AccountService.MIN_PASSWORD);
         m.addAttribute("error", error);
-        boolean passkeyPage = !u.mustChangePassword() && !u.demo();
+        boolean passkeyPage = (byLink || !u.mustChangePassword()) && !u.demo();
         var mine = passkeyPage ? passkeys.list(u.username()) : List.<PasskeyService.Passkey>of();
         m.addAttribute("passkeyPage", passkeyPage);
         m.addAttribute("passkeys", mine);

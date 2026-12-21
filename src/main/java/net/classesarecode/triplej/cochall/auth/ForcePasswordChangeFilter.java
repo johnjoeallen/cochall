@@ -21,6 +21,9 @@ public class ForcePasswordChangeFilter extends OncePerRequestFilter {
     private static final Set<String> ALLOWED = Set.of("/account", "/logout", "/error", "/api/version", "/favicon.ico", "/favicon.svg",
             "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/logo.svg", "/site.webmanifest");
 
+    /** Also reachable after signing in by an emailed link, to add a passkey in place of choosing a password. */
+    private static final Set<String> PASSKEY_SETUP = Set.of("/webauthn/register/options", "/webauthn/register", "/js/passkeys.js");
+
     private final AppUserRepository users;
 
     public ForcePasswordChangeFilter(AppUserRepository users) { this.users = users; }
@@ -31,6 +34,7 @@ public class ForcePasswordChangeFilter extends OncePerRequestFilter {
         String path = req.getRequestURI().substring(req.getContextPath().length());
         if (a != null && a.isAuthenticated() && !(a instanceof AnonymousAuthenticationToken)
                 && !ALLOWED.contains(path) && !path.startsWith("/css/") && !path.startsWith("/fonts/") && !path.equals("/js/theme-init.js")
+                && !(PASSKEY_SETUP.contains(path) && LinkSignIn.marked(req, a.getName()))
                 && users.findByUsernameIgnoreCase(a.getName()).map(AppUser::mustChangePassword).orElse(false)) {
             if (path.startsWith("/api/")) res.sendError(HttpServletResponse.SC_FORBIDDEN, "password change required");
             else res.sendRedirect(req.getContextPath() + "/account");

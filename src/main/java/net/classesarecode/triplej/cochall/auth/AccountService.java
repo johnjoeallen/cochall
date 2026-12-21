@@ -55,6 +55,24 @@ public class AccountService {
     public String changeCredentials(String username, String current, String email, String next, String confirm) {
         AppUser u = users.findByUsernameIgnoreCase(username).orElseThrow();
         if (current == null || !encoder.matches(current, u.passwordHash())) return "The current password is not correct.";
+        return choose(u, email, next, confirm);
+    }
+
+    /** The same for someone signed in by an emailed link, who is not asked for the current password. */
+    @Transactional
+    public String chooseCredentials(String username, String email, String next, String confirm) {
+        return choose(users.findByUsernameIgnoreCase(username).orElseThrow(), email, next, confirm);
+    }
+
+    /** Replaces a one-time password with one nobody knows, for an account that will sign in with a passkey instead. */
+    @Transactional
+    public AppUser retireTemporaryPassword(String username) {
+        AppUser u = users.findByUsernameIgnoreCase(username).orElseThrow();
+        u.setChosenPassword(encoder.encode(randomPassword()), null);
+        return users.save(u);
+    }
+
+    private String choose(AppUser u, String email, String next, String confirm) {
         String newEmail = null;
         if (u.email() == null) {
             newEmail = normaliseEmail(email);
