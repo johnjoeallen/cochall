@@ -1,0 +1,87 @@
+/* =====================================================================
+   THEMES
+   Every colour in the app comes from the tokens below. A theme is one [data-theme="<id>"] block on <html> that
+   sets the core set; the rest are worked out from it in the last block, so a theme stays about fifteen lines.
+   The ids and labels are listed in js/theme-init.js, which also puts the saved one on <html> before the first paint.
+   The six themes are the "modern" ones from Ignition (three dark, three light).
+
+     --bg --panel --border --text --muted --accent --on-accent --ok --danger --link      Ignition's core set
+     --side --text-strong --yellow --blue --shadow-a                                      the rest of what Cochall draws with
+     --term-bg --term-fg --term-cursor --term-select                                      terminals stay dark in every theme
+   ===================================================================== */
+
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("../fonts/archivo-latin.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("../fonts/jetbrains-mono-latin.woff2") format("woff2"); }
+
+/* Midnight indigo: the default, and what the page looks like if scripts are off */
+:root, [data-theme="midnight"] {
+  --bg: #0f1424; --panel: #171d33; --border: #262e4a; --text: #e6e9f5; --muted: #98a1c4;
+  --accent: #7c8cff; --on-accent: #0f1424; --ok: #3ecf8e; --danger: #f0616d; --link: #9aa6ff;
+  --side: color-mix(in srgb, var(--bg) 82%, #000); --text-strong: #fff; --yellow: #e5b55d; --blue: #6a9be8; --shadow-a: .45;
+  --term-bg: #080b16; --term-fg: #e6e9f5; --term-cursor: #7c8cff; --term-select: rgba(124, 140, 255, .35);
+  color-scheme: dark;
+}
+/* Graphite ember */
+[data-theme="graphite"] {
+  --bg: #16181c; --panel: #1f2227; --border: #2e323a; --text: #e8eaed; --muted: #9aa0ab;
+  --accent: #f26a2e; --on-accent: #16181c; --ok: #3ecf8e; --danger: #f0616d; --link: #ff8a57;
+  --side: color-mix(in srgb, var(--bg) 82%, #000); --text-strong: #fff; --yellow: #e5b55d; --blue: #6a9be8; --shadow-a: .45;
+  --term-bg: #0e1013; --term-fg: #e8eaed; --term-cursor: #f26a2e; --term-select: rgba(242, 106, 46, .35);
+  color-scheme: dark;
+}
+/* Forest ops */
+[data-theme="forest"] {
+  --bg: #0e1a17; --panel: #14241f; --border: #223a32; --text: #e3f1ec; --muted: #86ab9d;
+  --accent: #2fbf8f; --on-accent: #0e1a17; --ok: #5fd68f; --danger: #f0616d; --link: #4fd6a6;
+  --side: color-mix(in srgb, var(--bg) 82%, #000); --text-strong: #fff; --yellow: #e5b55d; --blue: #6a9be8; --shadow-a: .45;
+  --term-bg: #07110e; --term-fg: #e3f1ec; --term-cursor: #2fbf8f; --term-select: rgba(47, 191, 143, .35);
+  color-scheme: dark;
+}
+/* Slate enterprise: light */
+[data-theme="slate"] {
+  --bg: #f5f7fa; --panel: #ffffff; --border: #dde2ea; --text: #1b2430; --muted: #5f6b7a;
+  --accent: #2f6fed; --on-accent: #ffffff; --ok: #1f9d63; --danger: #d1344a; --link: #2559c4;
+  --side: var(--bg); --text-strong: var(--text); --yellow: #a96a10; --blue: #2f6fed; --shadow-a: .14;
+  --term-bg: #0f1722; --term-fg: #dbe4ef; --term-cursor: #6a9be8; --term-select: rgba(106, 155, 232, .35);
+  color-scheme: light;
+}
+/* Paper mono: light */
+[data-theme="paper"] {
+  --bg: #f6f4ef; --panel: #fffdf9; --border: #e3dfd5; --text: #1c1b19; --muted: #6c685f;
+  --accent: #1c1b19; --on-accent: #fffdf9; --ok: #1f8f55; --danger: #c4303f; --link: #1c1b19;
+  --side: var(--bg); --text-strong: var(--text); --yellow: #96650c; --blue: #2f5fb8; --shadow-a: .12;
+  --term-bg: #1c1b19; --term-fg: #f0ede4; --term-cursor: #f0ede4; --term-select: rgba(240, 237, 228, .3);
+  color-scheme: light;
+}
+/* Teal glass: light */
+[data-theme="teal"] {
+  --bg: #f2f8f8; --panel: #ffffff; --border: #d6e5e6; --text: #13292b; --muted: #557376;
+  --accent: #0e8a8f; --on-accent: #ffffff; --ok: #1f9d63; --danger: #d1344a; --link: #0b6f73;
+  --side: var(--bg); --text-strong: var(--text); --yellow: #a96a10; --blue: #2f6fed; --shadow-a: .14;
+  --term-bg: #0a1f21; --term-fg: #dcefef; --term-cursor: #3fc9cf; --term-select: rgba(63, 201, 207, .3);
+  color-scheme: light;
+}
+
+/* Worked out from the core set, so every theme gets them */
+:root {
+  --line: var(--border); --grid: var(--border);
+  --teal: var(--ok); --red: var(--danger);
+  --panel-2: color-mix(in srgb, var(--text) 8%, var(--panel));
+  --track: color-mix(in srgb, var(--text) 20%, var(--panel));
+  --hover: color-mix(in srgb, var(--text) 6%, transparent);
+  --sel: color-mix(in srgb, var(--accent) 14%, transparent);
+  --sel-line: color-mix(in srgb, var(--accent) 42%, transparent);
+  --glass: color-mix(in srgb, var(--panel) 72%, transparent);
+  --glow: color-mix(in srgb, var(--accent) 14%, transparent);
+  --soft-text: color-mix(in srgb, var(--text) 86%, var(--muted));
+  --ai-bubble: color-mix(in srgb, var(--accent) 20%, var(--panel));
+  --ai-q: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  --chip-on: color-mix(in srgb, var(--accent) 28%, var(--panel));
+  --bar-bg: color-mix(in srgb, var(--accent) 12%, var(--bg)); --bar-line: color-mix(in srgb, var(--accent) 40%, var(--bg));
+  --warn-bg: color-mix(in srgb, var(--yellow) 14%, var(--bg)); --warn-line: color-mix(in srgb, var(--yellow) 45%, var(--bg));
+  --warn-text: color-mix(in srgb, var(--yellow) 55%, var(--text));
+  --err-line: color-mix(in srgb, var(--danger) 50%, var(--panel)); --err-text: color-mix(in srgb, var(--danger) 65%, var(--text));
+  --ok-line: color-mix(in srgb, var(--ok) 45%, var(--panel));
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+}

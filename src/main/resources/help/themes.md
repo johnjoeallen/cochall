@@ -1,0 +1,17 @@
+# Themes
+
+The **Theme** box at the bottom of the sidebar changes the colours of the whole app. There are six:
+
+| Theme | Look |
+| --- | --- |
+| Midnight indigo | dark, indigo accent (the default) |
+| Graphite ember | dark, orange accent |
+| Forest ops | dark, green accent |
+| Slate enterprise | light, blue accent |
+| Paper mono | light, black and white |
+| Teal glass | light, teal accent |
+
+- The choice is kept in this browser, and it applies to the sign-in and administration pages too. Other browsers and other people keep their own.
+- Until you choose, a browser set to a light appearance gets Slate enterprise and any other gets Midnight indigo.
+- Terminals stay dark in every theme, tinted to suit it, because programs in them draw for a dark background. A terminal that is open changes with the theme.
+- Charts, rings and the output of commands use the theme's colours, so green, amber and red keep their meaning in all six.

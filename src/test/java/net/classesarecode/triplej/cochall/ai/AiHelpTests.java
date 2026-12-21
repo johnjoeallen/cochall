@@ -86,6 +86,17 @@ class AiHelpTests {
     }
 
     @Test
+    void aQuestionAboutTheThemesIsGivenTheThemesPage() {
+        for (String q : new String[] { "how do I switch to dark mode", "can I change the colours of the app", "is there a light theme in cochall", "where is the theme picker", "what is Slate enterprise" }) {
+            assertThat(help.forQuestion(q)).as(q).isNotNull();
+            assertThat(help.forQuestion(q).pages()).as(q).contains("themes");
+        }
+        for (String q : new String[] { "how do I change the colours of ls output", "set a vim colour theme", "what is a zsh theme" }) {
+            assertThat(help.forQuestion(q)).as(q).isNull();
+        }
+    }
+
+    @Test
     void aVisualQuestionIsGivenTheExactCommandFormsThatAreDrawn() {
         AiHelp.Selection s = help.forQuestion("how do I visualise top output");
         assertThat(s.text()).contains("top -b -n 1").contains("COLUMNS=512").contains("du").contains("docker stats --no-stream").contains("ping -c N")

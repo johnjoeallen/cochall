@@ -75,6 +75,13 @@ class AuthTests {
         for (String asset : new String[] {"/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/logo.svg", "/site.webmanifest"}) {
             mvc.perform(get(asset)).andExpect(status().isOk());
         }
+        // So are the theme's colours, its script and its two fonts, because the sign-in page is themed too; the picker's script is not.
+        for (String asset : new String[] {"/css/pages.css", "/css/theme.css", "/js/theme-init.js", "/fonts/archivo-latin.woff2", "/fonts/jetbrains-mono-latin.woff2"}) {
+            mvc.perform(get(asset)).andExpect(status().isOk());
+        }
+        mvc.perform(get("/js/theme.js")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/login")).andExpect(content().string(org.hamcrest.Matchers.allOf(
+                org.hamcrest.Matchers.containsString("/js/theme-init.js"), org.hamcrest.Matchers.containsString("/css/theme.css"))));
     }
 
     @Test
