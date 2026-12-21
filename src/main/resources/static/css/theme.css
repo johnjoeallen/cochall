@@ -55,6 +55,21 @@
   --term-bg: #16161d; --term-fg: #dcd7ba; --term-cursor: #c8c093; --term-select: rgba(126, 156, 216, .3);
   color-scheme: dark;
 }
+/* macOS dark and light: Apple-like greys and system blue. Their shape and fonts are at the end of this file. */
+[data-theme="macos-dark"] {
+  --bg: #1e1e1e; --panel: #2a2a2c; --border: #3d3d41; --text: #f5f5f7; --muted: #a1a1a6;
+  --accent: #0a6fe0; --on-accent: #ffffff; --ok: #32d74b; --danger: #ff6961; --link: #4aa8ff;
+  --side: #262628; --text-strong: #fff; --yellow: #ffd60a; --blue: #4aa8ff; --shadow-a: .5;
+  --term-bg: #161616; --term-fg: #f5f5f7; --term-cursor: #a1a1a6; --term-select: rgba(10, 132, 255, .38);
+  color-scheme: dark;
+}
+[data-theme="macos"] {
+  --bg: #f5f5f7; --panel: #ffffff; --border: #d2d2d7; --text: #1d1d1f; --muted: #626267;
+  --accent: #0071e3; --on-accent: #ffffff; --ok: #1c7a33; --danger: #d70015; --link: #0066cc;
+  --side: #e9e9ee; --text-strong: #000; --yellow: #8a5a00; --blue: #0066cc; --shadow-a: .16;
+  --term-bg: #1e1e1e; --term-fg: #f5f5f7; --term-cursor: #a1a1a6; --term-select: rgba(10, 132, 255, .38);
+  color-scheme: light;
+}
 /* Slate enterprise: light */
 [data-theme="slate"] {
   --bg: #f5f7fa; --panel: #ffffff; --border: #dde2ea; --text: #1b2430; --muted: #5f6b7a;
@@ -111,3 +126,55 @@
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+
+/* =====================================================================
+   THE macOS LOOK: more than colours, for the two macOS themes only. These selectors start with :root[data-theme^="macos"],
+   which outranks the plain ones in app.css and pages.css even though those load later.
+   ===================================================================== */
+:root[data-theme^="macos"] {
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, "JetBrains Mono", Consolas, monospace;
+  --glow: transparent;
+  --glass: var(--panel);
+  --control: var(--panel);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+  --lift: 0 1px 2px rgba(0, 0, 0, var(--shadow-a));
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-theme="macos-dark"] { --control: #4a4a4e; }
+
+/* headings and labels in the system font and sentence case, not tracked mono capitals */
+:root[data-theme^="macos"] :is(.nav-title, label, th, table.data th) { font-family: var(--sans); letter-spacing: 0; text-transform: none; font-weight: 600; }
+:root[data-theme^="macos"] :is(.nav-title, label, th, table.data th) { font-size: 12px; }
+
+/* sidebar: the current item is a solid blue row */
+:root[data-theme^="macos"] .nav-item { border-radius: 6px; padding-top: 5px; padding-bottom: 5px; }
+:root[data-theme^="macos"] .nav-item.current { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+:root[data-theme^="macos"] .nav-item.current .chev { color: var(--on-accent); }
+
+/* buttons: raised, softly rounded; blue for the main one */
+:root[data-theme^="macos"] :is(.chip, .help-nav, .who button, .modal-actions button, .terminal-fs) { background: var(--control); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--lift); }
+:root[data-theme^="macos"] :is(.chip, .help-nav, .who button, .modal-actions button):hover:not(:disabled) { filter: brightness(.96); }
+:root[data-theme="macos-dark"] :is(.chip, .help-nav, .who button, .modal-actions button):hover:not(:disabled) { filter: brightness(1.12); }
+:root[data-theme^="macos"] .chip.on { background: var(--chip-on); }
+:root[data-theme^="macos"] :is(.chip.primary, .modal-actions button.primary) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:root[data-theme^="macos"] .chip.danger { border-color: var(--err-line); color: var(--err-text); }
+:root[data-theme^="macos"] button:not([class]) { border-radius: 6px; }
+:root[data-theme^="macos"] .tab.add { color: var(--link); }
+
+/* surfaces: flat, no accent glow */
+:root[data-theme^="macos"] .main { background: var(--bg); }
+:root[data-theme^="macos"] .card { border-radius: 10px; box-shadow: var(--lift); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme^="macos"] .bubble { border-radius: 16px; }
+:root[data-theme^="macos"] .composer-box { border-radius: 10px; box-shadow: var(--lift); }
+:root[data-theme^="macos"] :is(.composer-box:focus-within, .ai-input:focus, input:focus) { border-color: var(--accent); box-shadow: var(--ring); outline: none; }
+:root[data-theme^="macos"] .composer-box #input:focus { box-shadow: none; }
+
+/* what floats over the page is translucent */
+:root[data-theme^="macos"] :is(.palette, .modal) { background: color-mix(in srgb, var(--panel) 78%, transparent); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+:root[data-theme^="macos"] .palette-item { border-radius: 6px; }
+
+/* the sign-in and administration pages */
+:root[data-theme^="macos"] main { box-shadow: 0 8px 30px rgba(0, 0, 0, var(--shadow-a)); border-radius: 12px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme^="macos"] main .alert { border-radius: 8px; }
+:root[data-theme^="macos"].embedded main { box-shadow: none; }
