@@ -11,7 +11,7 @@ On the account page, give the new passkey a name such as "Laptop" and choose **A
 ## What changes once you have one
 
 - The sign-in page offers **Sign in with a passkey**.
-- **Your password stops working** for that account. An administrator needs two passkeys before this happens, so one lost device never locks an administrator out.
+- **Your password stops working** for that account. An administrator needs two passkeys before this happens, so one lost device never locks an administrator out. The sign-in page does not say which accounts use passkeys: after any failed password sign-in, it reminds you to try **Sign in with a passkey**.
 - An account with no email address keeps its password, because the recovery link below could not reach it. Add an address first.
 - Demo accounts do not use passkeys.
 
