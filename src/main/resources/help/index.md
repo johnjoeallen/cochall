@@ -73,4 +73,4 @@ Turn drawing on with [`/visual`](help:visual). Then `df -h`, `free`, `lsblk -J`,
 
 ## Appearance
 
-The **Theme** box at the bottom of the sidebar picks one of six colour themes, three dark and three light: [Themes](help:themes).
+The round theme button in the top bar cycles through six colour themes, three dark and three light: [Themes](help:themes).

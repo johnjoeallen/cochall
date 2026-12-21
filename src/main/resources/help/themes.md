@@ -1,6 +1,6 @@
 # Themes
 
-The **Theme** box at the bottom of the sidebar changes the colours of the whole app. There are six:
+The round **theme button** in the top bar, beside the connection status, changes the colours of the whole app. Each click moves to the next of six themes; hover it to see the name and which comes next, and the sidebar shows the current one under the version:
 
 | Theme | Look |
 | --- | --- |

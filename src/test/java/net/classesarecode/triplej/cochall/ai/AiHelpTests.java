@@ -87,7 +87,7 @@ class AiHelpTests {
 
     @Test
     void aQuestionAboutTheThemesIsGivenTheThemesPage() {
-        for (String q : new String[] { "how do I switch to dark mode", "can I change the colours of the app", "is there a light theme in cochall", "where is the theme picker", "what is Slate enterprise" }) {
+        for (String q : new String[] { "how do I switch to dark mode", "can I change the colours of the app", "is there a light theme in cochall", "where is the theme picker", "what does the theme button do", "what is Slate enterprise" }) {
             assertThat(help.forQuestion(q)).as(q).isNotNull();
             assertThat(help.forQuestion(q).pages()).as(q).contains("themes");
         }
