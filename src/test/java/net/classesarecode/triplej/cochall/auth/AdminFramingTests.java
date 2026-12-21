@@ -17,11 +17,12 @@ class AdminFramingTests {
     }
 
     @Test
-    void onlyAdminPathsGetTheFramablePolicy() {
-        for (String path : new String[] { "/admin/users", "/admin/hosts", "/admin/hosts/3", "/admin/demo", "/admin/audit", "/admin/terminal-programs" }) {
+    void onlyAdminPathsAndTheAccountPageGetTheFramablePolicy() {
+        // The account page is shown beside the sidebar like an administration page (the Account entry and the passkey offer open it there).
+        for (String path : new String[] { "/admin/users", "/admin/hosts", "/admin/hosts/3", "/admin/demo", "/admin/audit", "/admin/terminal-programs", "/account", "/account/passkeys/remove" }) {
             assertThat(SecurityConfig.ADMIN_PAGE.matches(new MockHttpServletRequest("GET", path))).as(path).isTrue();
         }
-        for (String path : new String[] { "/", "/account", "/login", "/api/me", "/terminal.html" }) {
+        for (String path : new String[] { "/", "/login", "/forgot", "/api/me", "/terminal.html", "/accounts", "/webauthn/register" }) {
             assertThat(SecurityConfig.ADMIN_PAGE.matches(new MockHttpServletRequest("GET", path))).as(path).isFalse();
         }
     }

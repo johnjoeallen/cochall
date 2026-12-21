@@ -34,12 +34,12 @@ public class SecurityConfig {
             + "base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     static final String TERMINAL_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
             + "base-uri 'self'; form-action 'none'; frame-ancestors 'self'";
-    /** The strict policy, except that the app itself (same origin) may show an administration page beside its sidebar. */
+    /** The strict policy, except that the app itself (same origin) may show an administration page, or the account page, beside its sidebar. */
     static final String ADMIN_CSP = STRICT_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'");
     static final org.springframework.security.web.util.matcher.RequestMatcher TERMINAL_PAGE =
             PathPatternRequestMatcher.withDefaults().matcher("/terminal.html");
-    static final org.springframework.security.web.util.matcher.RequestMatcher ADMIN_PAGE =
-            PathPatternRequestMatcher.withDefaults().matcher("/admin/**");
+    static final org.springframework.security.web.util.matcher.RequestMatcher ADMIN_PAGE = new org.springframework.security.web.util.matcher.OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher("/admin/**"), PathPatternRequestMatcher.withDefaults().matcher("/account/**"));
 
     /** Where Spring Security's WebAuthn support keeps the accounts that have passkeys, and the passkeys. */
     @Bean

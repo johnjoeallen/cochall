@@ -4,7 +4,9 @@ A passkey signs you in with your device's fingerprint, face or PIN, or with a se
 
 ## Adding one
 
-Open your account page (the name under the sidebar, or `/account`), give the new passkey a name such as "Laptop" and choose **Add a passkey**. Your browser asks you to confirm. Add one on each device you use.
+When you sign in with a password or an emailed link and have no passkey, Cochall offers to set one up: choose **Set up a passkey**, or **Not now** to be asked again at your next sign-in. You can also open **Account** in the sidebar (under Workspace), or click **Signed in as …** at the bottom of the sidebar.
+
+On the account page, give the new passkey a name such as "Laptop" and choose **Add a passkey**. Your browser asks you to confirm. Add one on each device you use.
 
 ## What changes once you have one
 

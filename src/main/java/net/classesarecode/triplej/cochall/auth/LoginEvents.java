@@ -30,6 +30,7 @@ public class LoginEvents implements AuthenticationSuccessHandler, Authentication
         String ip = ClientIp.of(req);
         throttle.success(req.getParameter("username"), ip);
         audit.recordQuietly(auth.getName(), "login.success", "", "", ip);
+        PasskeyPrompt.arm(req); // a password sign-in: the app offers a passkey if there is none
         res.sendRedirect(req.getContextPath() + "/");
     }
 
