@@ -54,6 +54,7 @@ class PasskeyTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
+        r.add("shellogue.allowed-origins", () -> "https://*.apps.example.test");
     }
 
     @Autowired MockMvc mvc;
@@ -200,6 +201,16 @@ class PasskeyTests {
         assertThat(passkeys.count("pk-target")).isZero();
         assertThat(passwordWorks("pk-target")).isTrue();
         assertThat(admin.admin()).isTrue();
+    }
+
+    @Test
+    void theSiteIsTheBrowsersOwnOriginWhenItIsAllowedAndNeverAnythingElse() throws Exception {
+        // Behind the proxy the app cannot see its public host, so a request from an allowed origin is for that origin.
+        mvc.perform(post("/webauthn/authenticate/options").header("Origin", "https://cochall.apps.example.test").with(csrf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rpId").value("cochall.apps.example.test"));
+        // An origin that is not on the list is not believed: the id stays the public URL's, which the browser will refuse.
+        mvc.perform(post("/webauthn/authenticate/options").header("Origin", "https://evil.example.org").with(csrf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rpId").value("localhost"));
     }
 
     @Test

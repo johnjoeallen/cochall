@@ -20,6 +20,7 @@ import org.springframework.security.web.webauthn.management.JdbcPublicKeyCredent
 import org.springframework.security.web.webauthn.management.JdbcUserCredentialRepository;
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository;
 import org.springframework.security.web.webauthn.management.UserCredentialRepository;
+import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
@@ -47,39 +48,17 @@ public class SecurityConfig {
     @Bean
     UserCredentialRepository passkeys(JdbcTemplate jdbc) { return new JdbcUserCredentialRepository(jdbc); }
 
-    /**
-     * The exact origins a passkey may be used from: the configured ones, else the exact (wildcard-free) entries of the allowed-origins
-     * setting, which behind a proxy is already the site's real address, else the public URL's.
-     */
-    static Set<String> passkeyOrigins(String[] configured, String[] allowedOrigins, String publicUrl) {
-        Set<String> out = origins(configured, false);
-        if (out.isEmpty()) out = origins(allowedOrigins, true);
-        if (out.isEmpty()) {
-            URI u = URI.create(publicUrl.strip());
-            out.add(u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""));
-        }
-        return out;
-    }
-
-    private static Set<String> origins(String[] in, boolean exactOnly) {
-        Set<String> out = new LinkedHashSet<>();
-        if (in != null) Arrays.stream(in).map(String::strip).filter(o -> !o.isEmpty()).filter(o -> !exactOnly || !o.contains("*"))
-                .map(o -> o.endsWith("/") ? o.substring(0, o.length() - 1) : o).forEach(out::add);
-        return out;
-    }
-
-    /** The relying-party id: the configured one, else the host of the first origin a passkey may be used from. */
-    static String relyingPartyId(String configured, Set<String> origins) {
-        return configured == null || configured.isBlank() ? URI.create(origins.iterator().next()).getHost() : configured.strip();
+    /** Which site a passkey is for is decided per request, see {@link RequestOriginRelyingParty}. */
+    @Bean
+    WebAuthnRelyingPartyOperations webAuthnRelyingParty(PublicKeyCredentialUserEntityRepository passkeyUsers, UserCredentialRepository passkeys,
+            @Value("${shellogue.passkeys.rp-id:}") String rpId, @Value("${shellogue.passkeys.origins:}") String[] origins,
+            @Value("${shellogue.allowed-origins:}") String[] allowedOrigins, @Value("${shellogue.public-url:http://localhost:8080}") String publicUrl) {
+        return new RequestOriginRelyingParty("Cochall", rpId, origins, allowedOrigins, publicUrl, passkeyUsers, passkeys);
     }
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, AppUserRepository users, LoginEvents events, LoginThrottle throttle,
-                                    PasskeyLoginEvents passkeyEvents, AuditService audit,
-                                    @Value("${shellogue.passkeys.rp-id:}") String rpId,
-                                    @Value("${shellogue.passkeys.origins:}") String[] passkeyOrigins,
-                                    @Value("${shellogue.allowed-origins:}") String[] allowedOrigins,
-                                    @Value("${shellogue.public-url:http://localhost:8080}") String publicUrl) throws Exception {
+                                    PasskeyLoginEvents passkeyEvents, AuditService audit) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/error", "/login", "/forgot", "/login/link", "/password/reset", "/demo/activate", "/api/version", "/css/pages.css", "/css/theme.css", "/js/theme-init.js", "/js/passkeys.js", "/webauthn/authenticate/options", "/login/webauthn", "/fonts/archivo-latin.woff2", "/fonts/jetbrains-mono-latin.woff2", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/logo.svg", "/site.webmanifest").permitAll()
@@ -94,8 +73,6 @@ public class SecurityConfig {
                         .failureHandler(events))
                 .webAuthn(w -> w
                         .rpName("Cochall")
-                        .rpId(relyingPartyId(rpId, passkeyOrigins(passkeyOrigins, allowedOrigins, publicUrl)))
-                        .allowedOrigins(passkeyOrigins(passkeyOrigins, allowedOrigins, publicUrl))
                         .disableDefaultRegistrationPage(true)
                         .withObjectPostProcessor(new ObjectPostProcessor<WebAuthnAuthenticationFilter>() {
                             @Override
