@@ -278,6 +278,42 @@ class PasskeyTests {
         assertThat(prompted(noSignIn)).as("no password or link sign-in happened in this session").isFalse();
     }
 
+    @Test
+    void anEmailedLinkNeverAsksForTheCurrentPasswordAndAOneTimeAccountCanAddAPasskey() throws Exception {
+        var u = users.save(new AppUser("pk-first", "pk-first@example.test", encoder.encode(PASSWORD), false));
+        var r = mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn();
+        assertThat(r.getResponse().getRedirectedUrl()).isEqualTo("/account");
+        var session = (MockHttpSession) r.getRequest().getSession();
+        mvc.perform(get("/account").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("data-passkey-add")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("name=\"current\""))));
+        mvc.perform(post("/webauthn/register/options").with(csrf()).session(session)).andExpect(status().isOk());
+        // Once there is a passkey the account is set up and the one-time password no longer works.
+        addPasskey("pk-first", "Laptop");
+        mvc.perform(get("/account").session(session)).andExpect(status().isOk());
+        var after = users.findByUsernameIgnoreCase("pk-first").orElseThrow();
+        assertThat(after.mustChangePassword()).isFalse();
+        assertThat(encoder.matches(PASSWORD, after.passwordHash())).isFalse();
+    }
+
+    @Test
+    void anEmailedLinkSessionMayChooseAPasswordWithoutTheOldOne() throws Exception {
+        var u = users.save(new AppUser("pk-choose", "pk-choose@example.test", encoder.encode("forgotten-one-time-pw"), false));
+        var session = (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn().getRequest().getSession();
+        mvc.perform(post("/account").session(session).with(csrf()).param("next", PASSWORD).param("confirm", PASSWORD))
+                .andExpect(status().is3xxRedirection());
+        assertThat(passwordWorks("pk-choose")).isTrue();
+        // The allowance is spent: a further change needs the current password again.
+        mvc.perform(get("/account").session(session)).andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"current\"")));
+    }
+
+    @Test
+    void aPasswordSignInOnAOneTimePasswordCannotAddAPasskeyYet() throws Exception {
+        users.save(new AppUser("pk-forced", "pk-forced@example.test", encoder.encode(PASSWORD), false));
+        var session = signIn("pk-forced");
+        mvc.perform(post("/webauthn/register/options").with(csrf()).session(session)).andExpect(status().is3xxRedirection());
+    }
+
     private MockHttpSession signInByLink(String username) throws Exception {
         var u = users.findByUsernameIgnoreCase(username).orElseThrow();
         return (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn().getRequest().getSession();
