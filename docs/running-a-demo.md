@@ -107,6 +107,8 @@ demo accounts is `COCHALL_DEMO_MAX_ACCOUNTS` (0, no cap, by default).
 An administrator makes a link on the Users page (Demo links) and sends it however they like. It needs `COCHALL_DEMO_ENABLED=true`,
 and a **username is required**: it becomes both the person's Cochall username's counterpart on the machines and their Linux account name.
 
+The Users page keeps demo users apart from ordinary ones: a **Demo users** table shows who each is for (the note typed when the link was made), the account, its state and when the demo ends, with an **End demo** button. A demo account can only be made by a link, so the create-an-account form has no demo option.
+
 - **One person per link.** The first press of "Start my demo" (opening the link only shows the button, so chat and mail scanners cannot start a demo) creates a demo account that lasts as long as the link is good and signs them in. The Cochall account has a placeholder address (`demo-xxxx@invite.invalid`) that can never receive mail.
 - **Checked when the link is made.** The username must be 3 to 31 lower case letters, digits, `-` or `_`, starting with a letter, not a name the machines use themselves, and free. A link that cannot work is never made.
 - **Going back.** Pressing the same link again signs in to that same demo while it runs, without extending it. If the demo has ended but the link is still good, the next press starts a new one.

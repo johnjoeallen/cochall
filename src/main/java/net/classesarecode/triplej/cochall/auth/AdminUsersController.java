@@ -68,11 +68,11 @@ public class AdminUsersController {
 
     @PostMapping("/admin/users")
     String create(Model m, java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @RequestParam String username, @RequestParam String email,
-                  @RequestParam(defaultValue = "false") boolean admin,
-                  @RequestParam(defaultValue = "false") boolean demo) {
+                  @RequestParam(defaultValue = "false") boolean admin) {
         try {
-            var created = accounts.createUser(username, email, admin, demo);
-            audit.record(p.getName(), "user.create", created.user().username(), admin ? "administrator" : demo ? "demo user" : "user");
+            // Never a demo account: the only way to have one is a demo link, which also names who it is for and sets when it ends.
+            var created = accounts.createUser(username, email, admin, false);
+            audit.record(p.getName(), "user.create", created.user().username(), admin ? "administrator" : "user");
             m.addAttribute("createdName", created.user().username());
             m.addAttribute("createdPassword", created.temporaryPassword());
         } catch (IllegalArgumentException e) {
@@ -83,12 +83,15 @@ public class AdminUsersController {
 
     private String page(Model m, jakarta.servlet.http.HttpServletRequest req) {
         m.addAttribute("baseUrl", links.baseUrl(req));
-        m.addAttribute("accounts", users.findAllByOrderByUsernameAsc());
+        var everyone = users.findAllByOrderByUsernameAsc();
+        m.addAttribute("accounts", everyone.stream().filter(a -> !a.demo()).toList());
+        m.addAttribute("demoAccounts", everyone.stream().filter(AppUser::demo).toList());
         m.addAttribute("admins", users.countByAdminTrueAndEnabledTrue());
         DemoSignupService demo = demos.getIfAvailable();
         m.addAttribute("demoLinks", demo != null);
         m.addAttribute("sharedMachine", shared.getIfAvailable() != null);
         m.addAttribute("invites", demo == null ? java.util.List.of() : demo.invites());
+        m.addAttribute("demoNotes", demo == null ? java.util.Map.of() : demo.notesByAccount());
         return "users";
     }
 }
