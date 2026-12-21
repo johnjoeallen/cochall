@@ -1,4 +1,4 @@
-# ADR 0008: Demos are named accounts on shared machines, one machine per distribution
+# ADR 0009: Demos are named accounts on shared machines, one machine per distribution
 
 Status: accepted and built (2026-12-20). Supersedes [ADR 0007](0007-demo-sandboxes.md).
 

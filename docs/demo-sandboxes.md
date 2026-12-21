@@ -1,6 +1,6 @@
 # Feature: demo sandbox machines
 
-Status: **historical: superseded by [ADR 0008](adr/0008-shared-demo-machines.md)**, which replaced the per-user containers described here with named accounts on shared demo machines. Was built for development (plan stage 4A); see [Running a demo](running-a-demo.md). Off by default. Revised 2026-12-17: sandboxes run
+Status: **historical: superseded by [ADR 0009](adr/0009-shared-demo-machines.md)**, which replaced the per-user containers described here with named accounts on shared demo machines. Was built for development (plan stage 4A); see [Running a demo](running-a-demo.md). Off by default. Revised 2026-12-17: sandboxes run
 in rootless Podman on a dedicated virtual machine, driven through a forced-command wrapper, instead of a Docker-in-Docker
 daemon the web app controls (see [ADR 0007](adr/0007-demo-sandboxes.md)).
 
@@ -171,7 +171,7 @@ security trade-offs made.
 - **Sign-in.** Sign-in is a password or a passkey; demo accounts are exempt from the rule that refuses the
   password once an account has a passkey. This was left open (a role, a flag, or anyone signed in). It is settled
   now: a demo user exists only through an administrator's demo link, and there is no flag to set by hand (see
-  [ADR 0008](adr/0008-shared-demo-machines.md)).
+  [ADR 0009](adr/0009-shared-demo-machines.md)).
 - **Pinned host key.** A recreated container generates a new host key, so the service re-pins it on every provision from
   the wrapper's output, as an action by the service and never by a user.
 - **Egress policy.** Sandboxes are at a private address (the sandbox VM). The service registers each host so it passes

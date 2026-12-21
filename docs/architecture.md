@@ -1,6 +1,6 @@
 # Cochall — Architectural Overview
 
-Status: **early development — not yet safe to expose to the internet.** This document describes the architecture as it stands, including the temporary arrangements that are scheduled to be replaced. It is written for people who need to understand the system's shape, its trust boundaries, and why the decisions were made — before changing it. The code is the source of truth; class and file names below name the places to look.
+Status: **early development. It should be safe to use, but use it at your own risk.** This document describes the architecture as it stands, including the temporary arrangements that are scheduled to be replaced. It is written for people who need to understand the system's shape, its trust boundaries, and why the decisions were made — before changing it. The code is the source of truth; class and file names below name the places to look.
 
 - [Purpose and position](#purpose-and-position)
 - [Architectural drivers](#architectural-drivers)
@@ -66,7 +66,7 @@ flowchart LR
 ## Runtime and deployment topology
 
 - **Language/runtime:** Java 25, Spring Boot 4.2, Spring Security. Apache MINA SSHD (`2.20.1`) is the SSH library; commonmark-java parses Markdown on the server; Jackson 3 (`tools.jackson`) handles JSON.
-- **Persistence:** PostgreSQL with Flyway migrations (`V1`–`V16` in `src/main/resources/db/migration/`). Spring Data JPA for accounts; plain `JdbcTemplate` for the audit log and other append-heavy paths.
+- **Persistence:** PostgreSQL with Flyway migrations (`V1`–`V20` in `src/main/resources/db/migration/`). Spring Data JPA for accounts; plain `JdbcTemplate` for the audit log and other append-heavy paths.
 - **Packaging/deployment:** a single Spring Boot jar (`Dockerfile`), deployed by the "Ignition" platform via `compose.yaml` (the web app plus its private PostgreSQL). Preview, dev and release builds are distinguished by a `VERSION` build arg (`Version` component).
 - **No front-end build.** The UI is ES modules, plain CSS and vendored xterm.js under `src/main/resources/static/`. There is no Node toolchain.
 
@@ -203,6 +203,10 @@ Flyway migrations, in order, tell the story of what exists:
 | `V12`–`V13` | Demo invites and invite links |
 | `V14` | Chat transcript (saved, redacted history) |
 | `V16` | Shared demo machine (named accounts on one VM) |
+| `V17` | The view (raw, table, chart and so on) each saved chat entry was last left in |
+| `V18` | Drops the per-user demo container table |
+| `V19` | Demo machines, managed on the demo administration page |
+| `V20` | Passkeys (the WebAuthn user and credential tables) |
 
 Two tables warrant emphasis because they carry the security model: `audit_event` (the hash chain) and the SSH key tables (`user_host_key`, `admin_key`, `service_key`), whose private halves are ciphertext. `MigrationsAreNeverEditedTests` enforces the rule that migrations are immutable once merged.
 
@@ -237,7 +241,8 @@ Decisions are recorded as ADRs in `docs/adr/`:
 | `0004` | Temporary default admin |
 | `0005` | Temporary SSH credentials (management account + helper) |
 | `0006` | Audit log, throttling and email links |
-| `0007` | Demo sandboxes (superseded by `0008-shared-demo-machines`) |
+| `0007` | Demo sandboxes (superseded by `0009`) |
 | `0008` | Terminal mode |
+| `0009` | Demos are named accounts on shared machines, one per distribution |
 
 Companion documents: `docs/threat-model.md` (trust boundaries and compromise reach), `docs/plan.md` (staged build plan and gates), `docs/visualisation-recipes.md` (recipe language reference).

@@ -19,7 +19,7 @@ Cochall is fully functional without an AI provider, an API key or any external A
 
 *A real conversation on a demo machine: `df -hl` drawn as a chart, the assistant's answer in its own panel beside the chat (with its suggested commands), and `/man df` open on the right. The raw output is always one click away. The assistant's answer here was written by a local stand-in service that reads the `df` output it is sent, not by a real model: no particular AI service is needed or assumed.*
 
-> **Status: early development, not yet safe to expose to the internet.** Working today: accounts with passkeys and an audit log, an admin-managed host inventory with pinned keys, real persistent SSH shells, a real terminal, native visualisation of command output and files, manual pages beside the chat, and throwaway demo machines. Not built yet: the separate signer and approval flow, a refreshing dashboard, and AI that can act (the advice-only assistant works). The sign-in uses a temporary default administrator. See [What works today](#what-works-today) and the [Roadmap](#roadmap).
+> **Status: early development. It should be safe to use, but use it at your own risk.** Working today: accounts with passkeys and an audit log, an admin-managed host inventory with pinned keys, real persistent SSH shells, a real terminal, native visualisation of command output and files, manual pages beside the chat, and throwaway demo machines. Not built yet: the separate signer and approval flow, a refreshing dashboard, and AI that can act (the advice-only assistant works). The sign-in uses a temporary default administrator. See [What works today](#what-works-today) and the [Roadmap](#roadmap).
 >
 > The interface screenshots below are of the running application, connected over SSH to a real host. The AI approval images and the diagrams are design mock-ups of features that are not built yet, and are labelled as such.
 
@@ -217,7 +217,7 @@ Nothing is re-run for you. **The audit log records that a terminal was opened an
 
 ### Monitoring and dashboards
 
-`/watch 5s uptime` creates a cancellable scheduled collection job with an explicit host, command, interval and resource limits. Pin charts, tables and status views to a dashboard; none of this needs AI. Each visual panel has copy, export, pin and "make live" buttons. A pinned panel keeps the output it was pinned with.
+**Not built for real hosts yet:** `/watch` works only on the simulated demo hosts, and says so on a real one. The design is that `/watch 5s uptime` creates a cancellable scheduled collection job with an explicit host, command, interval and resource limits. Pin charts, tables and status views to a dashboard; none of this needs AI. Each visual panel has copy, export, pin and "make live" buttons. A pinned panel keeps the output it was pinned with.
 
 **Live panels.** The live button (the circular arrow) on a panel from a real shell runs its command again (every 5 seconds, or every 2, 10 or 30 seconds or a minute: pick the time in the box beside the button) and redraws the panel in place, so `top -b -n 1`, `df -h`, `ss -tn` or `vmstat 1 2` can be left open and watched. The panel keeps how you were looking at it: the view (visual or raw), the table's sort order, which tree branches are open and its fold. A line under the panel says when it was last updated. The server does the repeating, under these rules:
 - **Not every command can be live.** Trees (`pstree`, `lsblk`, `findmnt`, JSON files) are drawn again from scratch each time, so they could not stay open or closed; documents (`cat` of a markdown file, `git diff`) are not a state that changes; and `du`, `ping -c`, `git log`, `docker images`, `crontab -l` and CSV or TSV files are slow or change too rarely to repeat. On those the live button is greyed out and its tooltip gives the reason, and the server refuses the request too. A recipe says so with a `"live"` sentence (see [visualisation recipes](docs/visualisation-recipes.md)); trees and documents are refused without one. Output with no visual form (`date`, `tail`) can be live as before. On a live panel the expand arrows on bar rows are not shown, since the rows are redrawn every few seconds.
@@ -290,25 +290,25 @@ The threat model is in [docs/threat-model.md](docs/threat-model.md) and the deci
 - **Terminal mode.** `/terminal` opens a real PTY on its own SSH connection for `vim`, `htop` and the like, and offers it when a command needs one ([ADR 0008](docs/adr/0008-terminal.md)).
 - **Manual pages.** `/man` and `/info` show the host's manual pages and Info nodes beside the conversation, with cross-references as links.
 - **Command history.** Up and Down in the command box walk the commands you sent in this tab.
-- **Demo machines (off by default).** A demo person has a named Linux account on each of the shared demo machines, one machine per distribution (Debian 13, Ubuntu 26.04 LTS and Rocky Linux 10 are what `demo-vm/vm.sh` builds), and chooses a distribution by choosing a machine. The machines run with no network access, and Cochall reaches each only through one restricted SSH command (`cochall-accounts`), so the web app holds no root credential on them. There is no public sign-up. An administrator makes a **demo link** on the Users page for one named person: the first press creates their account on every machine, the same link goes back to it while it runs and starts a new one if it has ended, until the link's own end date (1 to 30 days) or until it is revoked, and their files are removed when the demo ends. See [Running a demo](docs/running-a-demo.md) and [ADR 0008](docs/adr/0008-shared-demo-machines.md).
+- **Demo machines (off by default).** A demo person has a named Linux account on each of the shared demo machines, one machine per distribution (Debian 13, Ubuntu 26.04 LTS and Rocky Linux 10 are what `demo-vm/vm.sh` builds), and chooses a distribution by choosing a machine. The machines run with no network access, and Cochall reaches each only through one restricted SSH command (`cochall-accounts`), so the web app holds no root credential on them. There is no public sign-up. An administrator makes a **demo link** on the Users page for one named person: the first press creates their account on every machine, the same link goes back to it while it runs and starts a new one if it has ended, until the link's own end date (1 to 30 days) or until it is revoked, and their files are removed when the demo ends. See [Running a demo](docs/running-a-demo.md) and [ADR 0009](docs/adr/0009-shared-demo-machines.md).
 - **UI prototype.** The conversational interface described above, running on simulated hosts and a simulated shell: the `/` palette, persistent shell state, streaming output, visualisation for `df`, `free`, `lsblk -J` and `ps`, retrospective Raw/Table/Chart/Tree views, CSV export, `/watch`, pinned dashboards, a host configuration form and a simulated AI approval card. A "Demo · simulated data" badge is always shown.
 - **Version display.** The running build is shown in the sidebar, and open pages notice when a newer version has been deployed.
 - **SSH test harness.** A key-only OpenSSH target with password login disabled, under `harness/`.
 
-Not built yet: the separate signer and approval flow, off-host shipping of the audit log, `/watch` and dashboards on live hosts, SFTP, multi-host operations and the AI layer. Stop on a live command restarts the shell, so its working directory and environment are reset.
+Not built yet: the separate signer and approval flow, off-host shipping of the audit log, `/watch` on live hosts, persistent dashboards, SFTP and multi-host operations. The AI assistant gives advice only: tools it can call, and approval of them, are not built. Stop on a live command restarts the shell, so its working directory and environment are reset.
 
 **Known issue.** Changing `COCHALL_SECRET` makes every stored per-user SSH key unreadable, and the failure looks like "The host refused the key for ... The public key may not be installed". It should say the secret changed, or the application should refuse to start with a clear message. Until it is fixed, keep the secret stable; after a change, each user's new public key has to be installed on their hosts again.
 
 ## Roadmap
 
-The full staged plan, with exit gates and open questions, is [docs/plan.md](docs/plan.md). The build did not follow its order: the interface came first, then real shells, with temporary arrangements standing in for the signer and passkeys. The next steps, in order:
+The full staged plan, with exit gates and open questions, is [docs/plan.md](docs/plan.md). The build did not follow its order: the interface came first, then real shells, with a temporary arrangement standing in for the signer. The next steps, in order:
 
 1. Make a changed `COCHALL_SECRET` fail with a clear message (the known issue above).
 2. A local-CLI admin bootstrap, so the temporary default `admin` can go (passkeys are done).
-3. Persisted output blocks and execution timeouts, so a reload keeps the conversation.
+3. Execution timeouts for shell commands (output already survives a reload, as saved history).
 4. The separate signer and the request-and-approval flow.
 5. Real `/watch`, persistent dashboards and SFTP, then multi-host operations.
-6. The optional AI assistant, last, because it uses everything above.
+6. Tools the AI assistant can call, and approval of them, last, because they use everything above (the assistant itself already answers questions).
 
 ## Running locally
 
