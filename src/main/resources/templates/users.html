@@ -30,16 +30,32 @@
         <tr th:each="a : ${accounts}">
           <td th:text="${a.username()}">admin</td>
           <td th:text="${a.email() != null} ? ${a.email()} : '(not set yet)'">email</td>
-          <td th:text="${a.admin()} ? 'Administrator' : (${a.demo()} ? 'Demo user' : 'User')">role</td>
+          <td th:text="${a.admin()} ? 'Administrator' : 'User'">role</td>
           <td th:text="${!a.enabled()} ? 'Disabled' : (${a.expired()} ? 'Expired' : (${a.mustChangePassword()} ? 'Must change password' : 'Active'))">state</td>
-          <td class="actions">
-            <form method="post" th:action="@{/admin/users/{id}/end-demo(id=${a.id()})}" th:if="${a.demo() && !a.expired()}">
-              <button type="submit" class="chip danger" title="End this demo now. Its machines, and any files on the shared demo machine, are removed.">End demo</button>
-            </form>
-          </td>
+          <td class="actions"></td>
         </tr>
       </tbody>
     </table>
+    <th:block th:if="${demoLinks || !demoAccounts.isEmpty()}">
+      <h2>Demo users</h2>
+      <p class="muted" th:if="${demoAccounts.isEmpty()}">No demo users yet. They are made by demo links, below.</p>
+      <table th:if="${!demoAccounts.isEmpty()}">
+        <thead><tr><th>For</th><th>Account</th><th>State</th><th>Demo ends</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="a : ${demoAccounts}">
+            <td th:text="${demoNotes.containsKey(a.id())} ? ${demoNotes.get(a.id())} : '(no note)'">Sam from Acme</td>
+            <td th:text="${a.username()}">demo-1234abcd</td>
+            <td th:text="${!a.enabled()} ? (${a.expired()} ? 'Ended' : 'Disabled') : 'Running'">state</td>
+            <td th:text="${a.expiresAt() != null} ? (${#temporals.format(a.expiresAt().atZone(T(java.time.ZoneOffset).UTC), 'yyyy-MM-dd HH:mm')} + ' UTC') : ''">ends</td>
+            <td class="actions">
+              <form method="post" th:action="@{/admin/users/{id}/end-demo(id=${a.id()})}" th:if="${!a.expired()}">
+                <button type="submit" class="chip danger" title="End this demo now. Its machines, and any files on the shared demo machine, are removed.">End demo</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </th:block>
     <th:block th:if="${demoLinks}">
       <h2>Demo links</h2>
       <p>Make a link for one person. Whoever opens it gets their own account on the shared demo machine, and can come back to it with the same link while the demo runs. If the demo has ended but the link is still good, opening it starts a new one. Send one link per person.</p>
@@ -85,7 +101,6 @@
       <label for="email">Email address</label>
       <input id="email" name="email" type="email" autocomplete="off" required>
       <label class="check"><input name="admin" type="checkbox" value="true"> Administrator</label>
-      <label class="check"><input name="demo" type="checkbox" value="true"> Demo user (can only use demo sandboxes)</label>
       <button type="submit">Create account</button>
     </form>
   </main>

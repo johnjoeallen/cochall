@@ -186,6 +186,14 @@ public class DemoSignupService {
         return baseUrl + "/demo/activate?token=" + token;
     }
 
+    /** Who each demo account is for: the note typed when its link was made, by account id. A demo with no link (or no note) is absent. */
+    public java.util.Map<UUID, String> notesByAccount() {
+        var out = new java.util.HashMap<UUID, String>();
+        jdbc.query("select user_id, note from demo_request where invite and user_id is not null and note is not null and note <> ''",
+                rs -> { out.put((UUID) rs.getObject(1), rs.getString(2)); });
+        return out;
+    }
+
     /** The links administrators made, newest first. */
     public List<Invite> invites() {
         return jdbc.query("""
