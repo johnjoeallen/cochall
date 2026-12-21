@@ -169,8 +169,9 @@ security trade-offs made.
 - **Same pattern as the management account.** The wrapper is the sandbox equivalent of `shellogue-authkeys`: one fixed
   command behind a restricted key, validated arguments, nothing the caller can widen.
 - **Sign-in.** Sign-in is a password or a passkey; demo accounts are exempt from the rule that refuses the
-  password once an account has a passkey. Which users count as demo users (a role, a flag, or
-  anyone signed in) is undecided.
+  password once an account has a passkey. This was left open (a role, a flag, or anyone signed in). It is settled
+  now: a demo user exists only through an administrator's demo link, and there is no flag to set by hand (see
+  [ADR 0008](adr/0008-shared-demo-machines.md)).
 - **Pinned host key.** A recreated container generates a new host key, so the service re-pins it on every provision from
   the wrapper's output, as an action by the service and never by a user.
 - **Egress policy.** Sandboxes are at a private address (the sandbox VM). The service registers each host so it passes
