@@ -168,7 +168,8 @@ security trade-offs made.
   to create or modify a `DEMO` host or its grants. Once stage 3 exists the bypass branches on `kind` there.
 - **Same pattern as the management account.** The wrapper is the sandbox equivalent of `shellogue-authkeys`: one fixed
   command behind a restricted key, validated arguments, nothing the caller can widen.
-- **Sign-in.** Sign-in is a password today; passkeys are stage 1. Which users count as demo users (a role, a flag, or
+- **Sign-in.** Sign-in is a password or a passkey; demo accounts are exempt from the rule that refuses the
+  password once an account has a passkey. Which users count as demo users (a role, a flag, or
   anyone signed in) is undecided.
 - **Pinned host key.** A recreated container generates a new host key, so the service re-pins it on every provision from
   the wrapper's output, as an action by the service and never by a user.
