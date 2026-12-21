@@ -71,7 +71,7 @@ final class AiHelp {
             new Rule("\\bfull ?screen\\b|\\bctrl ?\\+ ?[wtn]\\b.{0,40}\\b(tab|close|terminal)|\\bclos\\w+ (the |my )?(browser )?(tab|window)\\b.{0,40}\\bterminal|\\bterminal\\b.{0,40}\\bclos\\w+ (the |my )?(browser )?(tab|window)", "terminal", "shortcuts"),
             new Rule("\\bdemo (machine|account|sandbox|host)s?\\b|\\bsandbox\\b", "demo"),
             new Rule("\\bexport\\b.{0,20}\\bcsv\\b|\\bcsv export\\b", "export"),
-            new Rule("\\b(app|cochall|sidebar|ui|interface|screen)\\b.{0,40}\\b(themes?|dark|light|colou?rs?)\\b|\\b(themes?|dark|light|colou?rs?)\\b.{0,40}\\b(app|cochall|sidebar|ui|interface)\\b|\\b(dark|light) mode\\b|\\btheme (picker|box|switcher|selector)\\b|\\b(midnight indigo|graphite ember|forest ops|slate enterprise|paper mono|teal glass)\\b", "themes"),
+            new Rule("\\b(app|cochall|sidebar|ui|interface|screen)\\b.{0,40}\\b(themes?|dark|light|colou?rs?)\\b|\\b(themes?|dark|light|colou?rs?)\\b.{0,40}\\b(app|cochall|sidebar|ui|interface)\\b|\\b(dark|light) mode\\b|\\btheme (picker|box|button|toggle|switcher|selector)\\b|\\b(midnight indigo|graphite ember|forest ops|slate enterprise|paper mono|teal glass)\\b", "themes"),
             new Rule("\\bsidebar\\b|\\bthis app\\b|\\bin shellogue\\b", "index"),
             new Rule("\\b(command box|command palette|slash commands?)\\b|\\bwhat can i type\\b", "input"));
 
