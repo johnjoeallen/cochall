@@ -30,6 +30,9 @@ public class ShellApiController {
     private final net.classesarecode.triplej.cochall.visual.Visualiser visualiser;
     private final net.classesarecode.triplej.cochall.auth.RateLimiter limiter = new net.classesarecode.triplej.cochall.auth.RateLimiter(60, java.time.Duration.ofMinutes(1));
 
+    /** Tab completion is asked for often, so it has a limit of its own. */
+    private final net.classesarecode.triplej.cochall.auth.RateLimiter completionLimiter = new net.classesarecode.triplej.cochall.auth.RateLimiter(240, java.time.Duration.ofMinutes(1));
+
     static final int MAX_TITLE = 80;
 
     ShellApiController(HostService hosts, ConversationRepository conversations, AppUserRepository users, ShellSessions sessions,
@@ -234,6 +237,29 @@ public class ShellApiController {
         if (conv == null) return null;
         AppUser u = user(p);
         return conversations.findById(conv).filter(c -> c.userId().equals(u.id())).orElse(null);
+    }
+
+    public record CompleteBody(String line) { }
+
+    /**
+     * Tab completion for the command box: what the host's bash would offer for the end of the line. It runs on a channel of
+     * its own and never runs the line. Not offered in restricted mode, where only a fixed list of commands may run.
+     */
+    @PostMapping("/api/conversations/{conversation}/complete")
+    ResponseEntity<Map<String, Object>> complete(Principal p, @org.springframework.web.bind.annotation.PathVariable String conversation,
+                                                 @RequestBody CompleteBody body) {
+        Conversation c = mine(p, conversation);
+        if (c == null) return ResponseEntity.notFound().build();
+        if (policy.enabled() || body == null || !Completion.acceptable(body.line())) return ResponseEntity.badRequest().build();
+        if (!completionLimiter.tryAcquire(p.getName())) return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        try {
+            ShellSession session = sessions.forUser(p.getName(), c.id());
+            ShellSession.ExecResult res = session.exec(Completion.command(body.line(), session.cwd()), Completion.TIMEOUT, Completion.MAX_OUTPUT_BYTES);
+            Completion.Result r = Completion.parse(body.line(), res.timedOut() ? "" : res.output());
+            return ResponseEntity.ok(Map.of("word", r.word(), "candidates", r.candidates()));
+        } catch (SshFailure e) {
+            return ResponseEntity.ok(Map.of("word", Completion.wordAtEnd(body.line()), "candidates", List.of()));
+        }
     }
 
     /** Gives a chat a name. */

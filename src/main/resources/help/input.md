@@ -13,4 +13,6 @@ Paths and shell inputs that merely look like commands are left alone: `/usr/bin/
 
 A command keeps running until it finishes. If it needs a terminal (an editor, a pager, a program that asks questions), Cochall offers to open one: see [terminals](help:terminal).
 
+Tab completes the word you are typing in a shell command, the way it does in a terminal.
+
 See also [keyboard shortcuts](help:shortcuts).

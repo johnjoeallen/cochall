@@ -1889,8 +1889,42 @@ function renderComposer() {
     input.focus();
   };
   input.addEventListener('input', () => { state.paletteIndex = 0; drawPalette(); });
+  // Tab in a shell command asks the host's bash what could finish the word before the cursor.
+  let completing = false;
+  const completeWord = async () => {
+    const c = active();
+    const value = input.value, pos = input.selectionStart;
+    if (completing || !c.live || !c.serverId || !value.trim() || /^[/?]/.test(value)) return;
+    const before = value.slice(0, pos), lead = before.startsWith('\\') ? 1 : 0;
+    if (!before.slice(lead).trim()) return;
+    completing = true;
+    let r = null;
+    try {
+      const res = await fetch(`/api/conversations/${encodeURIComponent(c.serverId)}/complete`, { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ line: before.slice(lead) }) });
+      r = res.ok ? await res.json() : null;
+    } catch { /* no completion; the box is left as it was */ }
+    completing = false;
+    if (!r || input.value !== value || input.selectionStart !== pos) return; // the text moved on while we waited
+    const found = (r.candidates || []).filter((x) => x.startsWith(r.word));
+    if (!found.length) return;
+    let common = found[0];
+    for (const x of found) while (!x.startsWith(common)) common = common.slice(0, -1);
+    const start = pos - r.word.length;
+    const put = (text, finish) => {
+      input.value = value.slice(0, start) + text + (finish && !text.endsWith('/') ? ' ' : '') + value.slice(pos);
+      const at = start + text.length + (finish && !text.endsWith('/') ? 1 : 0);
+      input.setSelectionRange(at, at);
+      drawPalette();
+      input.focus();
+    };
+    if (found.length === 1) { put(found[0], true); return; }
+    if (common.length > r.word.length) put(common, false);
+    clear(palette).append(...found.slice(0, 50).map((x) => h('div', { class: 'palette-item complete', role: 'option', onmousedown: (ev) => { ev.preventDefault(); put(x, true); } }, h('code', { text: x }))));
+    palette.hidden = false;
+  };
   input.addEventListener('keydown', (e) => {
     const list = items();
+    if (e.key === 'Tab' && !e.shiftKey && !list.length && input.value.trim() && !/^[/?]/.test(input.value)) { e.preventDefault(); completeWord(); return; }
     if (list.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
       e.preventDefault();
       state.paletteIndex = (state.paletteIndex + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length;
@@ -2057,7 +2091,7 @@ function onServerMessage(m) {
     case 'attached':
       if (!conv) return;
       conv.status = 'connected';
-      if (m.cwd) conv.shell.cwd = m.cwd;
+      conv.shell.cwd = m.cwd || ''; // the server's view is the truth: a new shell has lost the old directory
       if (m.fresh && conv.blocks.some((b) => b.type === 'out')) note(conv, 'New shell started', 'The previous shell is gone, so its working directory and environment were reset. Earlier output below is history only.');
       updateHeader();
       renderNav();

@@ -106,6 +106,7 @@ public class ShellSession {
             this.session = s;
             this.channel = ch;
             this.stdin = ch.getInvertedIn();
+            this.cwd = ""; // a new shell starts in the home directory, whatever the last one was in
             ch.addCloseFutureListener(f -> shellClosed(ch));
             // Merge stderr into stdout, allow aliases to expand in a non-interactive shell, then wait for the first command.
             stdin.write("exec 2>&1; shopt -s expand_aliases 2>/dev/null; unset PROMPT_COMMAND; PS1=; PS2=\n".getBytes(StandardCharsets.UTF_8));
