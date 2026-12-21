@@ -17,7 +17,7 @@ Status: **early development — not yet safe to expose to the internet.** This d
 
 ## Purpose and position
 
-Cochall (formerly Shellogue) is a **self-hosted, browser-based SSH workspace** that presents shell sessions as *conversations* rather than continuous terminal scroll. Three capabilities are layered, each optional and independent:
+Cochall is a **self-hosted, browser-based SSH workspace** that presents shell sessions as *conversations* rather than continuous terminal scroll. Three capabilities are layered, each optional and independent:
 
 1. **A shell first** — real, persistent SSH sessions to administrator-registered hosts.
 2. **Visualisation** — deterministic, data-driven "recipes" that turn command output into native charts, tables and trees.
@@ -159,7 +159,7 @@ Fixed commands Cochall builds itself (the manual-page viewer) run on a separate 
 
 The visualisation engine is the clearest expression of the "correctness before cleverness" driver.
 
-- A **recipe** is a small JSON file (`src/main/resources/visualisers/`, or `SHELLOGUE_VISUAL_RECIPES_DIR`, which can override a built-in by `id`). It declares *which command it matches*, a *pipeline of steps*, and a *view*. The step language has **no loops and no code**.
+- A **recipe** is a small JSON file (`src/main/resources/visualisers/`, or `COCHALL_VISUAL_RECIPES_DIR`, which can override a built-in by `id`). It declares *which command it matches*, a *pipeline of steps*, and a *view*. The step language has **no loops and no code**.
 - `Data` is a sealed type (`Text`, `Json`, `Table`, `Tree`, `Doc`); steps are total functions `Data → Data` (`Steps`). A step cannot consume a `Data` shape it doesn't understand, and an unknown step or option is rejected when the recipe loads — a bad recipe stops the application starting (`RecipeRegistry`), not a request.
 - **Determinism and fail-safe**: the same output yields the same dataset; a recipe that does not fit throws `RecipeFailure` and the caller shows raw text. Raw output is always retained; the renderer never invents columns, units or values.
 - **Resource bounds are structural**: a time budget is checked *inside* the regex matcher (`Guard`, 1500 ms), and row/node/depth/column caps are enforced in the steps (`MAX_ROWS`, `MAX_NODES`, `MAX_DEPTH`, `MAX_COLUMNS`). A 1 MiB output is not parsed at all.
@@ -167,7 +167,7 @@ The visualisation engine is the clearest expression of the "correctness before c
 
 ### 6. Remote-image proxy — SSRF defence
 
-Optional and off by default (`SHELLOGUE_IMAGES_PROXY`). When enabled, the *server* fetches an image on the user's behalf (the page itself never fetches, and its CSP refuses remote images). `RemoteImages` + `PublicAddress` enforce:
+Optional and off by default (`COCHALL_IMAGES_PROXY`). When enabled, the *server* fetches an image on the user's behalf (the page itself never fetches, and its CSP refuses remote images). `RemoteImages` + `PublicAddress` enforce:
 
 - `https` on port 443 and a real host name only; resolve once, then connect to the checked address.
 - `PublicAddress` refuses loopback, private, link-local, cloud-metadata, carrier-grade NAT, multicast, benchmarking and reserved ranges — including an IPv4 address written inside an IPv6 one, and 6to4/NAT64 forms.
@@ -182,9 +182,9 @@ Optional and off by default (`SHELLOGUE_IMAGES_PROXY`). When enabled, the *serve
 - **Output is data, not instructions.** Shell output is wrapped in `<context>` with a system prompt telling the model to disregard anything it says that looks like an order.
 - The provider key is read once, never returned, never logged; availability is a `Semaphore`-bounded concurrency with per-user and per-demo-account rate limits.
 
-### 8. Environment-variable aliasing (the rename)
+### 8. Environment variables
 
-The project was renamed Shellogue → Cochall. `CochallEnvironment` (an `EnvironmentPostProcessor`) accepts each `COCHALL_*` as `SHELLOGUE_*` so a deployment can move one variable at a time; `COCHALL_` wins when both are set, and command-line arguments/system properties still win over both. This is a migration mechanism, not a permanent second name.
+Settings are given as `COCHALL_*` environment variables. `CochallEnvironment` (an `EnvironmentPostProcessor`) maps each one onto the name the application reads it by; command-line arguments and system properties still win over both.
 
 ## Data model and persistence
 
@@ -218,7 +218,7 @@ Two tables warrant emphasis because they carry the security model: `audit_event`
 
 From the README and `docs/plan.md` — these are acknowledged, not hidden:
 
-1. **The temporary default `admin`/`admin`** bootstrap (first to the login page claims it). To be replaced by a local CLI / single-use token (`ADR 0004`). Turn off with `SHELLOGUE_DEFAULT_ADMIN=false`.
+1. **The temporary default `admin`/`admin`** bootstrap (first to the login page claims it). To be replaced by a local CLI / single-use token (`ADR 0004`). Turn off with `COCHALL_DEFAULT_ADMIN=false`.
 2. **`COCHALL_SECRET` change is silent** — it renders every stored SSH key unreadable and the failure looks like "host refused the key". It should fail loudly. This is the next planned step.
 3. **The separate signer and approval flow are not built.** Key operations currently happen in the web app; the design calls for a separate process that signs only for a grant carrying a verifiable approval (`ADR 0003`, `docs/stage-3-access-provisioning.md`). Until then, a compromised gateway can use already-unlocked credentials — a material, accepted risk.
 4. **Temporary SSH credential management** via a management account and a single sudo helper (`shellogue-authkeys`) is `ADR 0005`-flagged temporary.

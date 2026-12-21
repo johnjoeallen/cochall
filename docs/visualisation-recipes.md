@@ -162,7 +162,7 @@ ESTAB   0       0           10.0.0.138:22         10.0.0.1:51234
 ```
 
 The header has spaces in its names, so the columns are named explicitly. `ragged` lets the second row, which has no
-process, through. Save the file in a directory and set `SHELLOGUE_VISUAL_RECIPES_DIR` to it; restart Cochall. Recipes there
+process, through. Save the file in a directory and set `COCHALL_VISUAL_RECIPES_DIR` to it; restart Cochall. Recipes there
 are tried before the built-in ones, and a file whose `id` matches a built-in one replaces it. A recipe that does not load
 stops Cochall starting, with the file name and the reason, rather than failing later.
 
