@@ -5,6 +5,7 @@
 | Up, Down | command box | recall earlier commands from this tab (they are not stored on the server). Up only recalls when the cursor is on the first line. |
 | `/` | command box | open the list of commands |
 | Up, Down, Tab | the command list | choose a command, and Tab completes it |
+| Tab | command box, on a shell command | complete the word before the cursor the way the host's bash would: command names, file names and, where the host has bash-completion, options and the like. One match is filled in; several fill in what they share and list the rest, and you can click one. Not in restricted mode. |
 | Enter | command box | run it (Enter on a half-typed command completes it first) |
 | Shift+Enter | command box | a new line |
 | Up, Down | the box at the bottom of the AI panel ([`/ai`](help:ai)) | recall the questions you asked earlier in this tab, from here or with `?` in the command box (not stored on the server). Up only recalls when the cursor is on the first line. |

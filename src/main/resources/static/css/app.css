@@ -203,6 +203,7 @@ table.data th.sortable:hover, table.data th.sortable:focus-visible { color: var(
 .palette { position: absolute; left: 22px; right: 22px; bottom: 74px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, var(--shadow-a)); max-height: 300px; overflow-y: auto; z-index: 5; }
 .palette[hidden] { display: none; }
 .palette-item { display: grid; grid-template-columns: 120px 1fr auto; gap: 12px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.palette-item.complete { display: block; }
 .palette-item.on, .palette-item:hover { background: var(--panel-2); }
 .palette-item code { color: var(--link); } .palette-item span { color: var(--muted); } .palette-item small { color: var(--muted); font-family: var(--mono); }
 
