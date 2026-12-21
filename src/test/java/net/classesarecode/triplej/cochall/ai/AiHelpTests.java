@@ -97,6 +97,18 @@ class AiHelpTests {
     }
 
     @Test
+    void aQuestionAboutPasskeysIsGivenThePasskeysPage() {
+        for (String q : new String[] { "how do I add a passkey", "I lost my passkey, how do I sign in", "does cochall support webauthn", "can I use a security key to log in", "can I sign in with my fingerprint" }) {
+            assertThat(help.forQuestion(q)).as(q).isNotNull();
+            assertThat(help.forQuestion(q).pages()).as(q).contains("passkeys");
+        }
+        for (String q : new String[] { "how do I add an ssh key to authorized_keys", "how do I sign in to a server over ssh" }) {
+            var a = help.forQuestion(q);
+            if (a != null) assertThat(a.pages()).as(q).doesNotContain("passkeys");
+        }
+    }
+
+    @Test
     void aVisualQuestionIsGivenTheExactCommandFormsThatAreDrawn() {
         AiHelp.Selection s = help.forQuestion("how do I visualise top output");
         assertThat(s.text()).contains("top -b -n 1").contains("COLUMNS=512").contains("du").contains("docker stats --no-stream").contains("ping -c N")

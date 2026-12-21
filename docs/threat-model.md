@@ -47,6 +47,8 @@ Cannot (by design, tested in Stage 3):
 | --- | --- | --- |
 | First-visitor admin takeover | Admin only via local CLI or single-use expiring token | 1 |
 | Session theft, CSRF, XSS, cross-site WebSocket | Secure cookies, CSRF, strict CSP, origin checks | 1 |
+| A stolen password for an account that uses passkeys | The password is refused once an account has a passkey (administrators: two); a passkey cannot be phished for another site, because it is bound to this site's domain | 1 |
+| The emailed recovery link as the weak point for a passkey account | Single use, hashed at rest, rate limited per address and per account, 5 minutes for an administrator, the owner is emailed when it is used, and it is an audit event; a mailbox takeover is still a takeover | 1 |
 | Self-approval or tampered approval | Different approver; passkey challenge is the hash of the request | 3 |
 | SSRF via host names | Inventory-only hosts; egress allowlist; block loopback, link-local, metadata; DNS pinned | 2 |
 | Host impersonation | Admin-pinned host keys; changed key blocks | 2 |

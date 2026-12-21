@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class AdminUsersController {
 
+    private final PasskeyService passkeys;
     private final AppUserRepository users;
     private final AccountService accounts;
     private final AuditService audit;
@@ -19,8 +20,9 @@ public class AdminUsersController {
 
     public AdminUsersController(AppUserRepository users, AccountService accounts, AuditService audit,
                                 org.springframework.beans.factory.ObjectProvider<DemoSignupService> demos, LoginLinkService links,
-                                org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared) {
+                                org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared, PasskeyService passkeys) {
         this.shared = shared;
+        this.passkeys = passkeys;
         this.users = users;
         this.accounts = accounts;
         this.audit = audit;
@@ -51,6 +53,16 @@ public class AdminUsersController {
     @PostMapping("/admin/users/{id}/end-demo")
     String endDemo(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
         if (accounts.endDemo(id)) audit.record(p.getName(), "demo.account.end", id.toString(), "ended by an administrator", ClientIp.of(req));
+        return "redirect:/admin/users";
+    }
+
+    /** Removes every passkey of an account, so it signs in with its password again (for someone who has lost their devices and their mailbox). */
+    @PostMapping("/admin/users/{id}/clear-passkeys")
+    String clearPasskeys(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
+        users.findById(id).ifPresent(u -> {
+            int n = passkeys.removeAll(u.username());
+            audit.record(p.getName(), "passkey.cleared", u.username(), n + " removed by an administrator", ClientIp.of(req));
+        });
         return "redirect:/admin/users";
     }
 
@@ -86,6 +98,7 @@ public class AdminUsersController {
         var everyone = users.findAllByOrderByUsernameAsc();
         m.addAttribute("accounts", everyone.stream().filter(a -> !a.demo()).toList());
         m.addAttribute("demoAccounts", everyone.stream().filter(AppUser::demo).toList());
+        m.addAttribute("passkeyCounts", passkeys.counts());
         m.addAttribute("admins", users.countByAdminTrueAndEnabledTrue());
         DemoSignupService demo = demos.getIfAvailable();
         m.addAttribute("demoLinks", demo != null);

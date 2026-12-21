@@ -25,10 +25,12 @@ public class PasswordLinkController {
     private final PasswordEncoder encoder;
     private final LoginThrottle throttle;
     private final AuditService audit;
+    private final PasskeyService passkeys;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     public PasswordLinkController(LoginLinkService links, AppUserRepository users, ShelloguUserDetailsService details,
-                                  PasswordEncoder encoder, LoginThrottle throttle, AuditService audit) {
+                                  PasswordEncoder encoder, LoginThrottle throttle, AuditService audit, PasskeyService passkeys) {
+        this.passkeys = passkeys;
         this.links = links;
         this.users = users;
         this.details = details;
@@ -86,7 +88,12 @@ public class PasswordLinkController {
         SecurityContextHolder.setContext(ctx);
         contexts.saveContext(ctx, req, res);
         throttle.reset(u.username());
-        audit.recordQuietly(u.username(), "login.success", "", "by emailed link", ip);
+        boolean recovery = passkeys.passwordRefused(u);
+        audit.recordQuietly(u.username(), "login.success", "", recovery ? "by emailed recovery link (passkey account)" : "by emailed link", ip);
+        if (recovery) {
+            links.notifyRecovery(u);
+            return "redirect:/account?recovered"; // to add a new passkey and remove the lost one
+        }
         return "redirect:/";
     }
 

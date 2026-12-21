@@ -1,12 +1,25 @@
 package net.classesarecode.triplej.cochall.auth;
 
+import java.net.URI;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter;
+import org.springframework.security.web.webauthn.management.JdbcPublicKeyCredentialUserEntityRepository;
+import org.springframework.security.web.webauthn.management.JdbcUserCredentialRepository;
+import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository;
+import org.springframework.security.web.webauthn.management.UserCredentialRepository;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
@@ -27,11 +40,38 @@ public class SecurityConfig {
     static final org.springframework.security.web.util.matcher.RequestMatcher ADMIN_PAGE =
             PathPatternRequestMatcher.withDefaults().matcher("/admin/**");
 
+    /** Where Spring Security's WebAuthn support keeps the accounts that have passkeys, and the passkeys. */
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, AppUserRepository users, LoginEvents events, LoginThrottle throttle) throws Exception {
+    PublicKeyCredentialUserEntityRepository passkeyUsers(JdbcTemplate jdbc) { return new JdbcPublicKeyCredentialUserEntityRepository(jdbc); }
+
+    @Bean
+    UserCredentialRepository passkeys(JdbcTemplate jdbc) { return new JdbcUserCredentialRepository(jdbc); }
+
+    /** The relying-party id: the configured one, else the host of the public URL. */
+    static String relyingPartyId(String configured, String publicUrl) {
+        return configured == null || configured.isBlank() ? URI.create(publicUrl.strip()).getHost() : configured.strip();
+    }
+
+    /** The exact origins a passkey may be used from: the configured ones, else the public URL's. */
+    static Set<String> passkeyOrigins(String[] configured, String publicUrl) {
+        Set<String> out = new LinkedHashSet<>();
+        if (configured != null) Arrays.stream(configured).map(String::strip).filter(o -> !o.isEmpty()).map(o -> o.endsWith("/") ? o.substring(0, o.length() - 1) : o).forEach(out::add);
+        if (out.isEmpty()) {
+            URI u = URI.create(publicUrl.strip());
+            out.add(u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : ""));
+        }
+        return out;
+    }
+
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http, AppUserRepository users, LoginEvents events, LoginThrottle throttle,
+                                    PasskeyLoginEvents passkeyEvents, AuditService audit,
+                                    @Value("${shellogue.passkeys.rp-id:}") String rpId,
+                                    @Value("${shellogue.passkeys.origins:}") String[] passkeyOrigins,
+                                    @Value("${shellogue.public-url:http://localhost:8080}") String publicUrl) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/error", "/login", "/forgot", "/login/link", "/password/reset", "/demo/activate", "/api/version", "/css/pages.css", "/css/theme.css", "/js/theme-init.js", "/fonts/archivo-latin.woff2", "/fonts/jetbrains-mono-latin.woff2", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/logo.svg", "/site.webmanifest").permitAll()
+                        .requestMatchers("/actuator/health/**", "/error", "/login", "/forgot", "/login/link", "/password/reset", "/demo/activate", "/api/version", "/css/pages.css", "/css/theme.css", "/js/theme-init.js", "/js/passkeys.js", "/webauthn/authenticate/options", "/login/webauthn", "/fonts/archivo-latin.woff2", "/fonts/jetbrains-mono-latin.woff2", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/logo.svg", "/site.webmanifest").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(form -> form
@@ -41,6 +81,19 @@ public class SecurityConfig {
                         .passwordParameter("password")
                         .successHandler(events)
                         .failureHandler(events))
+                .webAuthn(w -> w
+                        .rpName("Cochall")
+                        .rpId(relyingPartyId(rpId, publicUrl))
+                        .allowedOrigins(passkeyOrigins(passkeyOrigins, publicUrl))
+                        .disableDefaultRegistrationPage(true)
+                        .withObjectPostProcessor(new ObjectPostProcessor<WebAuthnAuthenticationFilter>() {
+                            @Override
+                            public <O extends WebAuthnAuthenticationFilter> O postProcess(O filter) {
+                                filter.setAuthenticationSuccessHandler(passkeyEvents);
+                                filter.setAuthenticationFailureHandler(passkeyEvents);
+                                return filter;
+                            }
+                        }))
                 .logout(out -> out.logoutUrl("/logout").logoutSuccessUrl("/login?out").addLogoutHandler(events))
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .headers(h -> h
@@ -55,7 +108,8 @@ public class SecurityConfig {
                         // which is how a mailed link learns the public address (no-referrer makes browsers send "Origin: null").
                         .referrerPolicy(r -> r.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))
                 .addFilterBefore(new LoginThrottleFilter(throttle), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(new ForcePasswordChangeFilter(users), AnonymousAuthenticationFilter.class);
+                .addFilterAfter(new ForcePasswordChangeFilter(users), AnonymousAuthenticationFilter.class)
+                .addFilterAfter(new PasskeyAuditFilter(audit, users), AnonymousAuthenticationFilter.class);
         return http.build();
     }
 }
