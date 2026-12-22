@@ -357,6 +357,16 @@ class ShellTests {
         assertThatThrownBy(() -> hosts.addAccount(host.id(), "root")).hasMessageContaining("root");
     }
 
+    @Test
+    @Order(15)
+    void onlySomeoneGrantedAHostAsksAboutItsPowerAndAHostThatAnswersIsUp(@Autowired HostPower power) {
+        accounts.createUser("no-access", "none@example.com", false);
+        assertThatThrownBy(() -> api.power(() -> "no-access", "harness")).hasMessageContaining("404");
+        assertThatThrownBy(() -> api.wake(() -> "no-access", "harness")).hasMessageContaining("404");
+        assertThat(api.power(() -> "alice", "harness")).as("nothing set to wake it with").containsEntry("wakeable", false);
+        assertThat(power.reachable(hosts.find(host.id()).orElseThrow())).isTrue();
+    }
+
     private static String sh(String command) throws Exception {
         var r = target.execInContainer("sh", "-c", command);
         assertThat(r.getExitCode()).as(r.getStderr()).isZero();

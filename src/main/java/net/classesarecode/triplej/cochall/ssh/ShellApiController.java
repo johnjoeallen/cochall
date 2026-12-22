@@ -24,6 +24,7 @@ public class ShellApiController {
     private final ConversationRepository conversations;
     private final AppUserRepository users;
     private final ShellSessions sessions;
+    private final HostPower power;
     private final net.classesarecode.triplej.cochall.auth.AuditService audit;
     private final CommandPolicy policy;
     private final Transcript transcript;
@@ -36,7 +37,8 @@ public class ShellApiController {
     static final int MAX_TITLE = 80;
 
     ShellApiController(HostService hosts, ConversationRepository conversations, AppUserRepository users, ShellSessions sessions,
-                       net.classesarecode.triplej.cochall.auth.AuditService audit, CommandPolicy policy, Transcript transcript, net.classesarecode.triplej.cochall.visual.Visualiser visualiser) {
+                       net.classesarecode.triplej.cochall.auth.AuditService audit, CommandPolicy policy, Transcript transcript, net.classesarecode.triplej.cochall.visual.Visualiser visualiser, HostPower power) {
+        this.power = power;
         this.transcript = transcript;
         this.visualiser = visualiser;
         this.hosts = hosts;
@@ -61,6 +63,35 @@ public class ShellApiController {
                         // Restricted mode has no terminal, so the page leaves the terminal tabs out.
                         "terminals", !policy.enabled()))
                 .toList();
+    }
+
+    /** For the Wake button, which everyone who may use the host has: whether this host can be woken, and whether it answers now. */
+    @GetMapping("/api/hosts/{name}/power")
+    Map<String, Boolean> power(Principal p, @org.springframework.web.bind.annotation.PathVariable String name) {
+        Host h = grantedHost(p, name);
+        boolean wakeable = HostPower.wakeable(h);
+        return Map.of("wakeable", wakeable, "up", wakeable && power.reachable(h));
+    }
+
+    @PostMapping("/api/hosts/{name}/wake")
+    ResponseEntity<Map<String, String>> wake(Principal p, @org.springframework.web.bind.annotation.PathVariable String name) {
+        Host h = grantedHost(p, name);
+        if (!limiter.tryAcquire(p.getName())) return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+        try {
+            power.wake(h, user(p).id());
+        } catch (IllegalArgumentException e) {
+            audit.record(p.getName(), "host.power.wake", h.name(), "failed: " + e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+        audit.record(p.getName(), "host.power.wake", h.name(), "");
+        return ResponseEntity.ok(Map.of("message", "Sent the wake packet to " + h.name() + "."));
+    }
+
+    /** A host the caller has been granted. */
+    private Host grantedHost(Principal p, String name) {
+        AppUser u = user(p);
+        return hosts.accessibleTo(u.id()).stream().filter(h -> h.name().equals(name)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     @GetMapping("/api/conversations")
