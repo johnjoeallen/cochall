@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 
 import net.classesarecode.triplej.cochall.auth.AuditService;
 
-/** Administrators can see which programs Cochall has learned need a terminal on which host, and remove one that was wrong. */
+/** Administrators can see which programs Cochall has learned need a terminal, and remove one that was wrong. */
 @Controller
 class AdminTerminalController {
 
@@ -33,7 +33,7 @@ class AdminTerminalController {
     String remove(@PathVariable UUID id, Principal p) {
         var entry = programs.all().stream().filter(e -> e.id().equals(id)).findFirst();
         if (entry.isPresent() && programs.remove(id)) {
-            audit.record(p.getName(), "terminal.forgot", entry.get().hostName(), entry.get().program());
+            audit.record(p.getName(), "terminal.forgot", "", entry.get().program());
         }
         return "redirect:/admin/terminal-programs";
     }

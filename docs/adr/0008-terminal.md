@@ -41,18 +41,19 @@ the user chooses to start from a "needs a terminal" prompt are recorded as the t
 **Noticing that a command needs one.** Three independent layers, all of them hints the user acts on:
 
 1. *Before running.* One simple command (not a pipeline, list, redirect or substitution) whose program is on a list of
-   always-interactive programs is not run; the page offers "Open in terminal" or "Run here anyway". Non-interactive forms
-   are left alone (`top -b`, `tmux ls`, `python script.py`, `vim --version`, `docker exec` without `-t`).
+   always-interactive programs, or has been learned, is opened in a terminal instead; the chat keeps a note with "Run here
+   instead". Non-interactive forms are left alone (`top -b`, `tmux ls`, `python script.py`, `vim --version`, `docker exec`
+   without `-t`).
 2. *After a failure.* A non-zero exit whose output ends with a recognised message ("not a tty", "TERM environment
    variable not set", "a terminal is required", ...) offers "Run in terminal". The program's name, and the one matching
-   line, are remembered for that host, so next time layer 1 offers the terminal first. Arguments are never stored.
+   line, are remembered for every host, so next time layer 1 opens it in a terminal. Arguments are never stored.
    Shells, interpreters, wrappers and tools with many subcommands (`sh`, `python`, `sudo`, `ssh`, `git`, `docker`, ...) are
    told about but never remembered, because their failure says little about the program. Administrators can see and
    remove what has been learned at `/admin/terminal-programs`; removal is audited.
-3. *A command that goes quiet.* After eight seconds without output the page says so and offers a terminal or Stop. This is
-   the only layer for programs that neither fail nor print.
+3. *A command that is still running.* Its output panel has Stop and Open a terminal buttons. This is the only layer for
+   programs that neither fail nor print.
 
-Nothing is ever re-run automatically: a command that failed may have partly run, so the user clicks.
+A command that failed is never re-run automatically: it may have partly run, so the user clicks.
 
 ## Consequences
 

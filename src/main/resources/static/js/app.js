@@ -2046,23 +2046,25 @@ function runLive(conv, text, force = false, plain = false, fromAi = false) {
   sendMessage({ t: 'run', conv: conv.serverId, id: String(block.id), cmd: text, ...(force ? { force: true } : {}) }).catch(() => failBlock(block, 'Could not reach the Cochall server.'));
 }
 
-/** This program needs a terminal (or has before). Offer it instead of running it here. */
-function offerTerminal(conv, program, command, learned) {
-  // Whichever is chosen, the offer has done its job and goes; the close box is for dismissing it without choosing.
-  const panel = note(conv, `${program} needs a terminal`, () => h('div', {},
+/**
+ * This program needs a terminal (or has before), so it is opened in one straight away. The note left in the chat says
+ * why, and can run it in the chat instead for the time that is wrong.
+ */
+function runInTerminal(conv, program, command, learned) {
+  const panel = note(conv, `${program} opened in a terminal`, () => h('div', {},
     h('p', { text: learned
-      ? `${program} has failed here before for want of a terminal, so it was not run. Open it in a terminal, or run it here anyway.`
-      : `${program} is an interactive or full-screen program. The conversation has no terminal, so it would fail or wait for keys that never come.` }),
+      ? `${program} has failed before for want of a terminal.`
+      : `${program} is an interactive or full-screen program, and the conversation has no terminal.` }),
     h('div', { class: 'toolbar' },
-      h('button', { class: 'chip primary', text: 'Open in terminal', onclick: () => { closeNote(panel); openTerminal(conv, command, true); } }),
-      h('button', { class: 'chip', text: 'Run here anyway', onclick: () => { closeNote(panel); runLive(conv, command, true); } }))), undefined, true);
+      h('button', { class: 'chip', text: 'Run here instead', onclick: () => { closeNote(panel); runLive(conv, command, true); } }))), undefined, true);
+  openTerminal(conv, command, true);
 }
 
 /** It ran and failed in a way that says it needed a terminal. */
 function offerTerminalAfterFailure(conv, info, command) {
   const panel = note(conv, `${info.program} needed a terminal`, () => h('div', {},
     h('p', {}, 'It failed with: ', h('code', { text: info.evidence })),
-    h('p', { text: info.learned ? 'Cochall will offer the terminal first next time on this host.' : 'This kind of program does not always need one, so Cochall will not assume it next time.' }),
+    h('p', { text: info.learned ? 'Cochall will open it in a terminal from now on.' : 'This kind of program does not always need one, so Cochall will not assume it next time.' }),
     h('div', { class: 'toolbar' }, h('button', { class: 'chip primary', text: 'Run in terminal', onclick: () => { closeNote(panel); openTerminal(conv, command, true); } }))), 'error', true);
 }
 
@@ -2160,7 +2162,7 @@ function onServerMessage(m) {
       conv.blocks.splice(conv.blocks.indexOf(block), 1); // it never ran: no output block
       mounted.get(block.id)?.remove();
       mounted.delete(block.id);
-      offerTerminal(conv, m.program, block.cmd, !!m.learned);
+      runInTerminal(conv, m.program, block.cmd, !!m.learned);
       break;
     }
     case 'end': {

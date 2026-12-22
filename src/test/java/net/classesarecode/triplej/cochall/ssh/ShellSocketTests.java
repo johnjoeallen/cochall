@@ -769,15 +769,15 @@ class ShellSocketTests {
         assertThat(forced.path("exit").asInt()).isEqualTo(127);
         assertThat(forced.has("needsTerminal")).isFalse();
 
-        // After a failure that says it needed a terminal: told, and remembered for this host.
-        assertThat(terminalPrograms.known(f.host().id(), "needstty")).isFalse();
+        // After a failure that says it needed a terminal: told, and remembered.
+        assertThat(terminalPrograms.known("needstty")).isFalse();
         send(ws, java.util.Map.of("t", "run", "conv", conv, "id", "4", "cmd", "needstty --flag secret-argument"));
         JsonNode failed = next(in, "end");
         assertThat(failed.path("exit").asInt()).isEqualTo(1);
         assertThat(failed.path("needsTerminal").path("program").asString()).isEqualTo("needstty");
         assertThat(failed.path("needsTerminal").path("learned").asBoolean()).isTrue();
         assertThat(failed.path("needsTerminal").path("evidence").asString()).contains("stdin is not a tty");
-        assertThat(terminalPrograms.known(f.host().id(), "needstty")).isTrue();
+        assertThat(terminalPrograms.known("needstty")).isTrue();
         assertThat(audit.recent(200, null)).anyMatch(e -> e.action().equals("terminal.learned") && e.detail().startsWith("needstty:"));
         assertThat(terminalPrograms.all()).as("the program's name is kept, never its arguments")
                 .noneMatch(e -> e.evidence().contains("secret-argument") || e.program().contains("secret"));
@@ -793,7 +793,7 @@ class ShellSocketTests {
         JsonNode amb = next(in, "end");
         assertThat(amb.path("needsTerminal").path("program").asString()).isEqualTo("sh");
         assertThat(amb.path("needsTerminal").path("learned").asBoolean()).isFalse();
-        assertThat(terminalPrograms.known(f.host().id(), "sh")).isFalse();
+        assertThat(terminalPrograms.known("sh")).isFalse();
         send(ws, java.util.Map.of("t", "run", "conv", conv, "id", "7", "cmd", "sh /dev/null"));
         assertThat(next(in, "end").path("exit").asInt()).isZero();
 
@@ -806,7 +806,7 @@ class ShellSocketTests {
     @Test
     void onlyAdministratorsSeeOrRemoveLearnedProgramsAndRemovalIsAudited() throws Exception {
         Fixture f = fixture("jules", "term-host-7");
-        terminalPrograms.learn(f.host().id(), "mytool", "error: not a terminal");
+        terminalPrograms.learn("mytool", "error: not a terminal");
         var admin = accounts.createUser("boss", "boss@example.com", true);
         assertThat(accounts.changeCredentials("boss", admin.temporaryPassword(), "", "a long boss passphrase", "a long boss passphrase")).isNull();
 
@@ -815,8 +815,8 @@ class ShellSocketTests {
 
         signIn("boss", "a long boss passphrase");
         String page = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/admin/terminal-programs")).build(), HttpResponse.BodyHandlers.ofString()).body();
-        assertThat(page).contains("mytool").contains("term-host-7").contains("not a terminal");
-        // The Remove button on the row for this program (other tests have learned others, on other hosts).
+        assertThat(page).contains("mytool").contains("not a terminal");
+        // The Remove button on the row for this program (other tests have learned others).
         Matcher id = Pattern.compile("mytool.*?/admin/terminal-programs/([0-9a-f-]{36})/remove", Pattern.DOTALL).matcher(page);
         assertThat(id.find()).isTrue();
         Matcher csrf = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(page);
@@ -824,7 +824,7 @@ class ShellSocketTests {
         var removed = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/admin/terminal-programs/" + id.group(1) + "/remove"))
                 .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString("_csrf=" + csrf.group(1))).build(), HttpResponse.BodyHandlers.ofString());
         assertThat(removed.statusCode()).isEqualTo(302);
-        assertThat(terminalPrograms.known(f.host().id(), "mytool")).isFalse();
+        assertThat(terminalPrograms.known("mytool")).isFalse();
         assertThat(audit.recent(100, null)).anyMatch(e -> e.actor().equals("boss") && e.action().equals("terminal.forgot") && e.detail().equals("mytool"));
     }
 

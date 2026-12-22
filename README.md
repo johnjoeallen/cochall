@@ -187,7 +187,7 @@ A host account (you as `demo` on `web-01`, say) opens with one **Chat** and one 
 - **Several chats.** **+ Chat** (or `/chat`, or `/chat Deploys` to name it) opens another conversation on the same host account, with its own shell, working directory and history. The first is called Chat 1, the next Chat 2, and so on. Double-click a tab to rename it, or type `/title Deploys` (`/title terminal 2 logs` for a terminal; one line of plain text, up to 80 characters for a chat and 40 for a terminal); closing a chat ends its shell and deletes it.
 - **Terminals belong to the host account, not to a chat.** A new terminal starts in the working directory of the chat you opened it from, then lives on its own: closing that chat does not touch it, and any of your chats on that host account shows the same terminals. Terminals can be renamed the same way (40 characters).
 - **Full screen.** A button in the corner of every terminal shows it full screen (and **Restore** brings it back), and Ctrl+click on **+ Terminal** opens a new one that way. In Chrome and Edge, full screen also hands Ctrl+W, Ctrl+T and Ctrl+N to the shell, so Ctrl+W cuts a word as in bash. A page cannot take those keys otherwise, so elsewhere the browser asks "Leave this page?" when Ctrl+W is pressed on a terminal.
-- **Programs that need a terminal close theirs.** When Cochall offers *Open in terminal* for `vim`, `top` and the like, the terminal it opens closes itself when the program ends well. If the program fails (command not found, Ctrl-C) the tab stays so you can read the error. A terminal you open yourself is never closed for you.
+- **Programs that need a terminal close theirs.** When Cochall opens `vim`, `top` and the like in a terminal, that terminal closes itself when the program ends well. If the program fails (command not found, Ctrl-C) the tab stays so you can read the error. A terminal you open yourself is never closed for you.
 
 ### Terminal mode
 
@@ -207,13 +207,11 @@ Access is checked on every message, so removing a user's access closes every ter
 
 You rarely need to ask for it. Cochall notices when a command needs a terminal:
 
-![A prompt saying vi needs a terminal, with Open in terminal and Run here anyway buttons](docs/images/ui-terminal-offer.png)
+- **Before running**, a single command such as `vim`, `htop`, `nano`, `tmux` or `python3` with no arguments is opened in a terminal instead, with "Run here instead" left in the chat. Non-interactive forms such as `top -b`, `tmux ls` and `python3 script.py` run normally.
+- **After a failure** that says it needed a terminal ("not a tty", "TERM environment variable not set", "a terminal is required"), you are offered "Run in terminal", and the program's name is remembered, for every host, so it opens in a terminal from then on. Only the name is kept, never its arguments, and shells, interpreters and `sudo`, `git`, `docker` and similar are never remembered. Administrators can review and remove what was learned under *Terminal programs* in the admin pages.
+- **A command that is still running** has Stop and Open a terminal buttons on its output panel.
 
-- **Before running**, a single command such as `vim`, `htop`, `nano`, `tmux` or `python3` with no arguments is not run; you are offered the terminal, or "Run here anyway". Non-interactive forms such as `top -b`, `tmux ls` and `python3 script.py` run normally.
-- **After a failure** that says it needed a terminal ("not a tty", "TERM environment variable not set", "a terminal is required"), you are offered "Run in terminal", and the program's name is remembered for that host so the terminal is offered first next time. Only the name is kept, never its arguments, and shells, interpreters and `sudo`, `git`, `docker` and similar are never remembered. Administrators can review and remove what was learned under *Terminal programs* in the admin pages.
-- **A command that goes quiet** for eight seconds gets a note offering a terminal or Stop.
-
-Nothing is re-run for you. **The audit log records that a terminal was opened and closed, not what was typed or shown in it**, because passwords are typed there; in restricted mode (`COCHALL_RESTRICT_COMMANDS=true`) the terminal is refused. See [ADR 0008](docs/adr/0008-terminal.md).
+A command that has already failed is not re-run for you. **The audit log records that a terminal was opened and closed, not what was typed or shown in it**, because passwords are typed there; in restricted mode (`COCHALL_RESTRICT_COMMANDS=true`) the terminal is refused. See [ADR 0008](docs/adr/0008-terminal.md).
 
 ### Monitoring and dashboards
 
