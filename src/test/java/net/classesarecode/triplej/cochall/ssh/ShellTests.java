@@ -363,7 +363,7 @@ class ShellTests {
         accounts.createUser("no-access", "none@example.com", false);
         assertThatThrownBy(() -> api.power(() -> "no-access", "harness")).hasMessageContaining("404");
         assertThatThrownBy(() -> api.wake(() -> "no-access", "harness")).hasMessageContaining("404");
-        assertThat(api.power(() -> "alice", "harness")).as("nothing set to wake it with").containsEntry("wakeable", false);
+        assertThat(api.power(() -> "alice", "harness")).as("nothing set to wake it with").containsEntry("wakeable", false).containsEntry("up", true);
         assertThat(power.reachable(hosts.find(host.id()).orElseThrow())).isTrue();
     }
 

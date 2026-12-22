@@ -1701,8 +1701,8 @@ function render() {
 }
 
 // ---------- waking the host on show ----------
-// For a host that can be woken, the Live badge on its chats and terminals is a button: it is enabled while the host
-// does not answer, which is asked again every few seconds while the page is on screen.
+// On a live host's chats and terminals the badge says whether the host answers, asked again every few seconds while the
+// page is on screen. While it does not, and it can be woken, the badge is the button that wakes it.
 const WAKE_CHECK_MS = 10000;
 const wake = new Map(); // host name -> { wakeable, up, checked, sent }
 
@@ -1714,15 +1714,23 @@ function wakeHost() {
 function showWake() {
   const button = document.getElementById('wakeBtn');
   const name = wakeHost();
-  const w = name && wake.get(name);
-  button.hidden = !w?.wakeable;
-  document.getElementById('badge').hidden = !button.hidden; // the button stands in for the badge
-  if (button.hidden) return;
-  const waking = !w.up && Date.now() - (w.sent || 0) < 60000;
-  button.disabled = w.up || waking;
-  button.classList.toggle('off', !w.up);
-  button.replaceChildren(bulb(w.up), w.up ? 'Live' : waking ? 'Waking…' : 'Wake');
-  button.title = w.up ? `${name} is on` : waking ? `The wake packet was sent; ${name} can take a minute to come up` : `${name} is not answering. Send it a Wake-on-LAN packet`;
+  button.hidden = !name;
+  document.getElementById('badge').hidden = !!name; // on a live host the button stands in for the badge
+  if (!name) return;
+  const w = wake.get(name) || {};
+  // Not "Live" until the host has answered, and not on the strength of an answer from a while ago.
+  const known = Date.now() - (w.answered || 0) < 2 * WAKE_CHECK_MS;
+  const up = known && w.up;
+  const waking = known && !up && w.wakeable && Date.now() - (w.sent || 0) < 60000;
+  const [text, why] = !known ? ['Checking…', `Asking whether ${name} is on`]
+    : up ? ['Live', `${name} is on`]
+      : waking ? ['Waking…', `The wake packet was sent; ${name} can take a minute to come up`]
+        : w.wakeable ? ['Wake', `${name} is not answering. Send it a Wake-on-LAN packet`]
+          : ['Offline', `${name} is not answering, and has no Wake-on-LAN set up`];
+  button.disabled = !known || up || waking || !w.wakeable;
+  button.classList.toggle('off', !up);
+  button.replaceChildren(bulb(up), text);
+  button.title = why;
 }
 
 /** A light bulb that is lit while the host is on. The button's text says the same, so it is decoration to a screen reader. */
@@ -1741,7 +1749,7 @@ async function checkWake() {
   wake.set(name, Object.assign(w, { checked: Date.now() }));
   const r = await fetch(`/api/hosts/${encodeURIComponent(name)}/power`, { cache: 'no-store' }).catch(() => null);
   if (!r?.ok) return;
-  Object.assign(w, await r.json());
+  Object.assign(w, await r.json(), { answered: Date.now() });
   showWake();
 }
 
@@ -1757,6 +1765,7 @@ async function sendWake() {
 
 document.getElementById('wakeBtn').addEventListener('click', sendWake);
 setInterval(checkWake, WAKE_CHECK_MS);
+document.addEventListener('visibilitychange', checkWake);
 
 function updateHeader() {
   checkWake();
