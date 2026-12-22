@@ -50,12 +50,26 @@ public class HostPower {
         return mac;
     }
 
-    /** {@code mac} has been through {@link HostService#macAddress}, so it holds only hex digits and colons. */
+    /**
+     * Sends the packet to the limited broadcast address and to the broadcast address of each subnet the sending host is on:
+     * 255.255.255.255 alone leaves by one interface only, which need not be the sleeping host's.
+     * {@code mac} has been through {@link HostService#macAddress}, so it holds only hex digits and colons.
+     */
     static String wakeCommand(String mac) {
-        return "if command -v wakeonlan >/dev/null 2>&1; then wakeonlan " + mac + " >/dev/null; "
-                + "elif command -v python3 >/dev/null 2>&1; then python3 -c 'import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); "
-                + "s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1); "
-                + "s.sendto(bytes([255])*6 + bytes.fromhex(\"" + mac.replace(":", "") + "\")*16, (\"255.255.255.255\", 9))'; "
+        return "to=\"255.255.255.255 $(ip -o -4 addr show up 2>/dev/null | sed -n 's/.* brd \\([0-9.]*\\).*/\\1/p')\"; "
+                + "if command -v wakeonlan >/dev/null 2>&1; then sent=; for b in $to; do wakeonlan -i \"$b\" " + mac + " >/dev/null && sent=1; done; [ -n \"$sent\" ]; "
+                + "elif command -v python3 >/dev/null 2>&1; then python3 -c 'import socket, sys\n"
+                + "s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+                + "s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)\n"
+                + "packet = bytes([255]) * 6 + bytes.fromhex(\"" + mac.replace(":", "") + "\") * 16\n"
+                + "sent = 0\n"
+                + "for to in sys.argv[1:]:\n"
+                + "    try:\n"
+                + "        s.sendto(packet, (to, 9))\n"
+                + "        sent += 1\n"
+                + "    except OSError as e:\n"
+                + "        print(to, e, file=sys.stderr)\n"
+                + "sys.exit(0 if sent else 1)' $to; "
                 + "else echo 'install wakeonlan or python3 on this host' >&2; exit 127; fi";
     }
 
