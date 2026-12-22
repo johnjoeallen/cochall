@@ -1811,7 +1811,7 @@ function renderNav() {
     h('div', { class: 'nav-title', text: 'Workspace' }),
     h('button', { class: 'nav-item conv' + (state.view === 'dashboard' ? ' current' : ''), onclick: () => { state.view = 'dashboard'; render(); }, text: 'Dashboard' }),
     h('button', { class: 'nav-item conv' + (accountOpen() ? ' current' : ''), title: 'Your passkeys and password', onclick: () => openAdmin(ACCOUNT_PAGE.path), text: 'Account' }),
-    ...(state.me?.admin ? [...pageTree('Demo', DEMO_PAGES, 'demoOpen'), ...pageTree('Administration', ADMIN_PAGES, 'adminOpen')] : []),
+    ...(state.me?.admin ? [...pageTree('Administration', ADMIN_PAGES, 'adminOpen'), ...pageTree('Demo', DEMO_PAGES, 'demoOpen')] : []),
   );
 }
 
