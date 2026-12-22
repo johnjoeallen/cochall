@@ -38,6 +38,9 @@ button.icon-btn.danger:hover, button.icon-btn.danger:focus-visible { color: var(
 button.icon-btn.done { color: var(--teal); border-color: var(--teal); }
 button.icon-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 
+/* Administration pages are wide, so a button there fits its label; the narrow sign-in and account forms keep full-width ones. */
+main.wide button:not(.icon-btn), main.wide .button { width: auto; padding: 8px 18px; }
+
 /* A command with its Copy button beside it. */
 .command { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .command pre { flex: 1; min-width: 0; margin: 0; }
