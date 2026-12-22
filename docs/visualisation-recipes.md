@@ -88,6 +88,10 @@ stays whole. Any step can carry `"when": {"var": "human", "is": true}` to run on
 object form to scale or label: `{"as": "int", "times": 1024, "unit": "bytes"}`. `times` is a number or a declared
 variable (`"$unit"`). Converted columns become numbers, so they sort and chart. The name `"*"` stands for every column not named (`{"*": "int"}` turns the whole table into numbers); give it the object form with `"except": ["Device"]` to leave some columns as they are.
 
+## Sections
+
+A recipe can read further tables from the same output, for figures that do not belong in its view. `"sections"` is a list of `{ "title", "steps" }`; each is drawn as a table under its heading, above the view, both as a chart and as a table. A section whose steps do not fit the output is left out. `uptime` uses one for how long the host has been up and how many users are on it. The dataset carries them as `sections`, each `{ title, columns, rows }`; CSV export covers the main table only.
+
 ## Variables
 
 Some output depends on how the command was run. `free -m` prints mebibytes and `free -h` prints suffixes. A variable is

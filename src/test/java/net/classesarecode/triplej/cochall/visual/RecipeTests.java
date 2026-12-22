@@ -526,6 +526,12 @@ class RecipeTests {
         assertThat(ds.get("adapter").asString()).isEqualTo("load");
         assertThat(ds.get("rows")).extracting(r -> r.get("Period").asString()).containsExactly("1 minute", "5 minutes", "15 minutes");
         assertThat(ds.get("rows").get(0).get("Load").asDouble()).isEqualTo(0.87);
+        JsonNode up = ds.get("sections").get(0);
+        assertThat(up.get("title").asString()).isEqualTo("Uptime");
+        assertThat(up.get("rows").get(0).get("Up").asString()).isEqualTo("11 days,  7:39");
+        assertThat(up.get("rows").get(0).get("Users").asString()).isEqualTo("2");
+        JsonNode noUsers = run("uptime", " 10:00:00 up 1 min,  load average: 0.87, 0.52, 0.31\n"); // BusyBox says nothing about users
+        assertThat(noUsers.get("sections").get(0).get("rows").get(0).get("Up").asString()).isEqualTo("1 min");
         assertThat(run("uptime", " 10:00:00 up 1 min,  1 user,  load average: 0,87, 0,52, 0,31\n")).as("a decimal comma is ambiguous: nothing is guessed").isNull();
         assertThat(run("uptime -p", "up 11 days, 7 hours, 39 minutes\n")).isNull();
     }

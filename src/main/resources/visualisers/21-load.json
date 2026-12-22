@@ -1,10 +1,15 @@
 {
   "id": "load",
-  "title": "Load average",
+  "title": "Uptime and load",
   "match": {
     "command": "^uptime(\\s|$)",
     "firstLine": "\\bup\\s"
   },
+  "sections": [
+    { "title": "Uptime", "steps": [
+      { "extract": { "pattern": "\\bup\\s+(.+?),\\s+(?:(\\d+)\\s+users?,\\s+)?load averages?:", "columns": ["Up", "Users"] } }
+    ] }
+  ],
   "steps": [
     { "extract": { "pattern": "load averages?:\\s+(\\d+\\.\\d+),?\\s+(\\d+\\.\\d+),?\\s+(\\d+\\.\\d+)", "columns": ["1 minute", "5 minutes", "15 minutes"] } },
     { "unpivot": { "nameColumn": "Period", "valueColumn": "Load" } },
