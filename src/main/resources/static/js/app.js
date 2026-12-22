@@ -72,6 +72,17 @@ function closeNote(b) {
   mounted.delete(b.id);
 }
 
+/** A note that only says something closes itself this long after it is first on screen. One with a list or buttons in it stays. */
+const NOTE_MS = 15000;
+const noteWatch = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    noteWatch.unobserve(entry.target);
+    const b = entry.target.note;
+    b.expiry ??= setTimeout(() => closeNote(b), NOTE_MS);
+  }
+});
+
 // ---------- shell execution ----------
 /** {@code plain}: the command was typed with a leading backslash, so its output is shown as the text it is, never as a document, table or tree. */
 function runShell(conv, text, plain = false, fromAi = false) {
@@ -1182,6 +1193,10 @@ function mountBlock(b) {
   b.el = el;
   mounted.set(b.id, el);
   list.append(el);
+  if (b.type === 'note' && b.closable && typeof b.body !== 'function' && !b.expiry) {
+    el.note = b;
+    noteWatch.observe(el);
+  }
   scrollToEnd();
 }
 
