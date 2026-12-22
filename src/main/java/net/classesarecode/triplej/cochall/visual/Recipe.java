@@ -28,6 +28,9 @@ final class Recipe {
         record Rule(Pattern arg, Object value) { }
     }
 
+    /** A further table read from the same output, shown above the recipe's own view under its own heading. */
+    private record Section(String title, List<Steps.Step> steps) { }
+
     private final String id;
     private final String title;
     private final Pattern command;
@@ -35,6 +38,7 @@ final class Recipe {
     private final Set<String> names;
     private final Map<String, Var> vars;
     private final List<Steps.Step> steps;
+    private final List<Section> sections;
     private final JsonNode view;
     private final String defaultView; // "table" or "chart" when the recipe says which to open with, else null
     private final Map<String, String> env; // what the command is run with when this recipe matches it (COLUMNS only), else empty
@@ -44,7 +48,7 @@ final class Recipe {
     private static final String TREE_REFUSAL = "A tree is drawn again from scratch each time, so it cannot stay open or closed as you left it. Run the command again to see it fresh.";
     private static final String DOCUMENT_REFUSAL = "A document is not a state that changes, so repeating it shows nothing new. Run the command again if the file changes.";
 
-    private Recipe(String id, String title, Pattern command, Pattern firstLine, Set<String> names, Map<String, Var> vars, List<Steps.Step> steps, JsonNode view, String defaultView, Map<String, String> env, String liveRefusal) {
+    private Recipe(String id, String title, Pattern command, Pattern firstLine, Set<String> names, Map<String, Var> vars, List<Steps.Step> steps, List<Section> sections, JsonNode view, String defaultView, Map<String, String> env, String liveRefusal) {
         this.env = env;
         this.liveRefusal = liveRefusal;
         this.id = id;
@@ -54,6 +58,7 @@ final class Recipe {
         this.names = names;
         this.vars = vars;
         this.steps = steps;
+        this.sections = sections;
         this.view = view;
         this.defaultView = defaultView;
     }
@@ -68,7 +73,7 @@ final class Recipe {
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("not valid JSON: " + e.getMessage());
         }
-        Steps.known(r, "id", "title", "match", "vars", "steps", "view", "default", "env", "live");
+        Steps.known(r, "id", "title", "match", "vars", "steps", "sections", "view", "default", "env", "live");
         String id = Steps.text(r, "id", null, true);
         if (!id.matches("[a-z][a-z0-9-]{0,40}")) throw new IllegalArgumentException("\"id\" must be lower case letters, digits and dashes");
         try {
@@ -105,16 +110,19 @@ final class Recipe {
                 }
             }
 
-            JsonNode defs = r.get("steps");
-            if (defs == null || !defs.isArray() || defs.size() == 0) throw new IllegalArgumentException("\"steps\" must be a non-empty list");
-            List<Steps.Step> steps = new ArrayList<>();
-            int n = 0;
-            for (JsonNode def : defs) {
-                n++;
-                try {
-                    steps.add(Steps.parse(def, vars.keySet()));
-                } catch (IllegalArgumentException e) {
-                    throw new IllegalArgumentException("step " + n + ": " + e.getMessage());
+            List<Steps.Step> steps = steps(r.get("steps"), vars.keySet());
+
+            List<Section> sections = new ArrayList<>();
+            if (r.has("sections")) {
+                if (!r.get("sections").isArray()) throw new IllegalArgumentException("\"sections\" must be a list");
+                for (JsonNode section : r.get("sections")) {
+                    Steps.known(section, "title", "steps");
+                    String heading = Steps.text(section, "title", null, true);
+                    try {
+                        sections.add(new Section(heading, steps(section.get("steps"), vars.keySet())));
+                    } catch (IllegalArgumentException e) {
+                        throw new IllegalArgumentException("section \"" + heading + "\": " + e.getMessage());
+                    }
                 }
             }
 
@@ -157,10 +165,25 @@ final class Recipe {
             if (live != null && (live.isEmpty() || live.length() > 240)) throw new IllegalArgumentException("\"live\" is the reason this cannot be made live, in a sentence of up to 240 characters");
             if (live == null && type.equals("tree")) live = TREE_REFUSAL;
             if (live == null && type.equals("document")) live = DOCUMENT_REFUSAL;
-            return new Recipe(id, title, command, firstLine, Set.copyOf(names), vars, List.copyOf(steps), view, defaultView, environment(r.get("env")), live);
+            return new Recipe(id, title, command, firstLine, Set.copyOf(names), vars, steps, List.copyOf(sections), view, defaultView, environment(r.get("env")), live);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("recipe \"" + id + "\": " + e.getMessage());
         }
+    }
+
+    private static List<Steps.Step> steps(JsonNode defs, Set<String> vars) {
+        if (defs == null || !defs.isArray() || defs.size() == 0) throw new IllegalArgumentException("\"steps\" must be a non-empty list");
+        List<Steps.Step> steps = new ArrayList<>();
+        int n = 0;
+        for (JsonNode def : defs) {
+            n++;
+            try {
+                steps.add(Steps.parse(def, vars));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("step " + n + ": " + e.getMessage());
+            }
+        }
+        return List.copyOf(steps);
     }
 
     /**
@@ -230,7 +253,9 @@ final class Recipe {
             Steps.Run run = new Steps.Run(values, guard);
             Data data = new Data.Text(output);
             for (Steps.Step s : steps) data = s.apply(data, run);
-            return assemble(cmd, data, run.partial());
+            ObjectNode ds = assemble(cmd, data, run.partial());
+            for (Section section : sections) addSection(ds, section, output, values, guard);
+            return ds;
         } catch (RecipeFailure e) {
             return null;
         } catch (RuntimeException e) {
@@ -258,15 +283,7 @@ final class Recipe {
         } else if (data instanceof Data.Table table) {
             if (type.equals("tree") || type.equals("document")) throw new RecipeFailure("the " + type + " view needs a " + (type.equals("tree") ? "tree" : "document"));
             ds.put("kind", "table");
-            ArrayNode cols = ds.putArray("columns");
-            for (Data.Col c : table.columns()) {
-                ObjectNode o = cols.addObject();
-                o.put("name", c.name());
-                o.put("type", c.type() != null ? c.type() : allNumbers(table, c.name()) ? "number" : "string");
-                if (c.unit() != null) o.put("unit", c.unit());
-            }
-            ArrayNode rows = ds.putArray("rows");
-            for (Map<String, Object> r : table.rows()) rows.add(MAPPER.valueToTree(r));
+            putTable(ds, table);
             checkView(table);
             if (view.has("label")) ds.put("labelColumn", view.get("label").asString());
             if (view.has("value")) ds.put("valueColumn", view.get("value").asString());
@@ -291,6 +308,33 @@ final class Recipe {
         }
         if (defaultView != null) ds.put("defaultView", defaultView); // parse() refused it for a tree or a document
         return ds;
+    }
+
+    private static void putTable(ObjectNode into, Data.Table table) {
+        ArrayNode cols = into.putArray("columns");
+        for (Data.Col c : table.columns()) {
+            ObjectNode o = cols.addObject();
+            o.put("name", c.name());
+            o.put("type", c.type() != null ? c.type() : allNumbers(table, c.name()) ? "number" : "string");
+            if (c.unit() != null) o.put("unit", c.unit());
+        }
+        ArrayNode rows = into.putArray("rows");
+        for (Map<String, Object> r : table.rows()) rows.add(MAPPER.valueToTree(r));
+    }
+
+    /** A section that does not fit the output is left out; the rest is still drawn. */
+    private static void addSection(ObjectNode ds, Section section, String output, Map<String, Object> values, Guard guard) {
+        try {
+            Steps.Run run = new Steps.Run(values, guard);
+            Data data = new Data.Text(output);
+            for (Steps.Step s : section.steps()) data = s.apply(data, run);
+            if (!(data instanceof Data.Table table) || run.partial().set()) return;
+            ObjectNode o = ds.withArray("sections").addObject();
+            o.put("title", section.title());
+            putTable(o, table);
+        } catch (RuntimeException e) {
+            // left out
+        }
     }
 
     /** The view may only name columns (and, for the donut, rows) that exist, with numbers where numbers are needed. */

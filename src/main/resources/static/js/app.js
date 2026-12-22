@@ -782,8 +782,16 @@ function restoredView(c, e) {
   return c.visual && e.dataset ? initialView(e.dataset) : 'raw';
 }
 
+/** A recipe can read more than one table from an output (uptime: how long and how many users, then the load): each is drawn under its heading, above the main view. */
 function renderView(b) {
   if (b.view === 'raw' || !b.dataset) return renderRaw(b.raw);
+  const main = renderMainView(b);
+  if (!b.dataset.sections) return main;
+  b.ui.sections ??= [];
+  return h('div', {}, b.dataset.sections.map((x, i) => h('div', { class: 'output-section' }, h('h4', { text: x.title }), renderTable(x, b.ui.sections[i] ??= {}))), main);
+}
+
+function renderMainView(b) {
   const ds = b.dataset;
   b.ui ??= {};
   b.ui.live = !!b.liveOn; // a live panel is redrawn every few seconds: no expand arrows to lose track of
