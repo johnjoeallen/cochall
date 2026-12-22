@@ -23,6 +23,10 @@ once as root on the target. It creates the management account only if absent (an
 installs the helper, writes the single sudoers rule, and authorises the downloading administrator's public key under a
 `cochall-admin:<user>` tag. Every value in it is validated before it is generated, and it is safe to run again.
 
+So that the host can fetch it with `curl`, the page also shows a link (`/setup/<token>`) that needs no sign-in. The token is
+random, tied to that host and administrator, held in memory and good for 15 minutes. The script holds no secrets. Anyone
+who gets the link in that time can read the script: the host and account names and the administrator's public key.
+
 What this does not give you, and the plan requires: a compromised web app can use every stored key (it
 holds the secret), there is no request and approval flow, and the administrator's key is a standing credential for the management account. Removing a
 user's access ends their live shells and stops new ones; the key is removed from the target too when the host has a management account, and stays there otherwise.
