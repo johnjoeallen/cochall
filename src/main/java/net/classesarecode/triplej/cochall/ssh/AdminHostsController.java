@@ -120,12 +120,12 @@ public class AdminHostsController {
     }
 
     /** What to paste on the host: fetch the script by a short-lived link, read it, run it. */
-    private String setupCommands(Host h, AppUser admin) {
+    private List<String> setupCommands(Host h, AppUser admin) {
         // The address the administrator is using, as forwarded by any proxy (server.forward-headers-strategy).
         String url = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath()
                 .path("/setup/").path(setupLinks.create(h.id(), admin.id())).toUriString();
         String file = ManagementSetupScript.fileName(h.name());
-        return "curl -fsSL -o " + file + " '" + url + "'\nless " + file + "\nsudo sh " + file;
+        return List.of("curl -fsSL -o " + file + " '" + url + "'", "less " + file, "sudo sh " + file);
     }
 
     /** Lets users be granted another account on this host. */

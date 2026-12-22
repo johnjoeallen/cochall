@@ -1,4 +1,4 @@
-// Copy buttons on the Users page: a button with data-link puts that link on the clipboard.
+// Copy buttons on the Users and host pages: a button with data-link puts that text (a link or a command) on the clipboard.
 // The content security policy forbids inline scripts, so this is a file of its own.
 async function copy(text) {
   try {
@@ -23,7 +23,7 @@ document.addEventListener('click', async (e) => {
   if (!button) return;
   const title = button.title;
   const ok = await copy(button.dataset.link);
-  if (!ok) window.prompt('Copy this link', button.dataset.link); // the browser refused: let the person copy it by hand
+  if (!ok) window.prompt('Copy this', button.dataset.link); // the browser refused: let the person copy it by hand
   if (ok) { button.classList.add('done'); button.title = 'Copied'; }
   setTimeout(() => { button.classList.remove('done'); button.title = title; }, 1500);
 });
