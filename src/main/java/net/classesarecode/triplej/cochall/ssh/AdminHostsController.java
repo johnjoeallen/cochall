@@ -111,7 +111,7 @@ public class AdminHostsController {
                 .map(g -> new GrantRow(byId.get(g.userId()), g.account(), connector.publicKeyFor(h, g.userId()) + " cochall:" + byId.get(g.userId()).username()))
                 .sorted(java.util.Comparator.comparing((GrantRow r) -> r.user().username()).thenComparing(GrantRow::account)).toList());
         m.addAttribute("candidates", all.stream().filter(AppUser::enabled).toList());
-        m.addAttribute("adminKey", connector.adminPublicKey(admin(p).id()) + " shellogue-admin:" + p.getName());
+        m.addAttribute("adminKey", connector.adminPublicKey(admin(p).id()) + " cochall-admin:" + p.getName());
         m.addAttribute("helper", AccessProvisioner.HELPER);
         return "host";
     }
