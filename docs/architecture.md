@@ -196,7 +196,7 @@ Flyway migrations, in order, tell the story of what exists:
 | `V2`–`V3` | Hosts, shells, per-host accounts, admin keys |
 | `V4` | Audit log + login tokens |
 | `V5`–`V7` | Demo sandboxes, demo sign-up, demo link reuse (the sandbox table is dropped again in `V18`) |
-| `V8` | Terminal programs (remembered "needs a terminal" names) |
+| `V8`, `V21` | Terminal programs (remembered "needs a terminal" names, shared by all hosts) |
 | `V9`, `V15` | Visual + user preferences (per-user, survive reload) |
 | `V10` | Chat default names |
 | `V11` | AI usage (demo allowance) |

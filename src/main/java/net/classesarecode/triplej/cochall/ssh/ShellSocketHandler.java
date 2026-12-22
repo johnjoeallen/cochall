@@ -129,7 +129,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
                             var call = TerminalNeeds.parse(cmd);
                             if (call.isPresent()) {
                                 boolean listed = TerminalNeeds.needsTerminal(call.get());
-                                if (listed || terminalPrograms.known(s.host().id(), call.get().program())) {
+                                if (listed || terminalPrograms.known(call.get().program())) {
                                     send(out, java.util.Map.of("t", "needs-terminal", "conv", conv, "id", id, "program", call.get().program(), "learned", !listed));
                                     break;
                                 }
@@ -222,7 +222,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
     }
 
     /**
-     * After a failure whose output says the program needed a terminal: remember that for this host (unless the program is one
+     * After a failure whose output says the program needed a terminal: remember that (unless the program is one
      * whose need depends on how it is called) and tell the page, which offers to open a terminal. Never fails the command.
      */
     private java.util.Optional<java.util.Map<String, Object>> needsTerminal(String cmd, int exit, String output, ShellSession s, String user, String ip) {
@@ -233,7 +233,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
             if (evidence.isEmpty()) return java.util.Optional.empty();
             String program = call.get().program();
             boolean learn = TerminalNeeds.learnable(program);
-            if (learn && terminalPrograms.learn(s.host().id(), program, evidence.get())) {
+            if (learn && terminalPrograms.learn(program, evidence.get())) {
                 audit.recordQuietly(user, "terminal.learned", s.account() + "@" + s.host().name(), program + ": " + evidence.get(), ip);
             }
             return java.util.Optional.of(java.util.Map.of("program", program, "evidence", evidence.get(), "learned", learn));

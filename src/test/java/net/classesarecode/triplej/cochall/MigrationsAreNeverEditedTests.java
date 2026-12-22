@@ -39,7 +39,8 @@ class MigrationsAreNeverEditedTests {
             Map.entry("V17", "eba1a2e9b821739da7ba5587dece8e797367b8a303eac0dbde6ec7fffeedb697"),
             Map.entry("V18", "a1de551f299e375c06eee7fa3c7212091370836b73b9d80c53a27ef12a2dc839"),
             Map.entry("V19", "9b1e26652f306017d104edd561776f39206d667a425e8742a7be980ce58eb78a"),
-            Map.entry("V20", "6706c5cc931cac4d0faa8e4b2fe1a8069ebd01ac24278eb3b3362cbb56fda80d"));
+            Map.entry("V20", "6706c5cc931cac4d0faa8e4b2fe1a8069ebd01ac24278eb3b3362cbb56fda80d"),
+            Map.entry("V21", "d24f428a3cdc359e8b875e72e63d82dc8b64671fb5ebd8f3ef3b3bc858cedb94"));
 
     @Test
     void everyMigrationIsExactlyAsReleasedAndANewOneIsListedHere() throws Exception {
