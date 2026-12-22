@@ -380,3 +380,10 @@ a.who-link:hover { color: var(--accent); }
 
 .output-section { margin-bottom: 12px; }
 .output-section h4 { margin: 0 0 4px; font-size: 13px; }
+
+/* Disabled while the host is awake or waking, but it is also the status, so it stays as readable as any text. */
+#wakeBtn:disabled { color: var(--text); opacity: 1; cursor: default; }
+#wakeBtn { display: inline-flex; align-items: center; gap: 6px; }
+#wakeBtn[hidden] { display: none; }
+#wakeBtn .bulb.on { stroke: #b7791f; }
+#wakeBtn .bulb.on .glass { fill: #ffd43b; }

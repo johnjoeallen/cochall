@@ -1719,8 +1719,15 @@ function showWake() {
   if (button.hidden) return;
   const waking = !w.up && Date.now() - (w.sent || 0) < 60000;
   button.disabled = w.up || waking;
-  button.textContent = waking ? 'Waking…' : 'Wake';
+  button.replaceChildren(bulb(w.up), w.up ? 'Awake' : waking ? 'Waking…' : 'Wake');
   button.title = w.up ? `${name} is on` : waking ? `The wake packet was sent; ${name} can take a minute to come up` : `${name} is not answering. Send it a Wake-on-LAN packet`;
+}
+
+/** A light bulb that is lit while the host is on. The button's text says the same, so it is decoration to a screen reader. */
+function bulb(on) {
+  return s('svg', { class: 'bulb' + (on ? ' on' : ''), viewBox: '0 0 24 24', width: 15, height: 15, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+    s('path', { class: 'glass', d: 'M9 17c0-2-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 5-3 7z' }),
+    s('path', { d: 'M9 21h6' }));
 }
 
 async function checkWake() {
