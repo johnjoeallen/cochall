@@ -32,9 +32,11 @@ public class AdminHostsController {
     private final AppUserRepository users;
     private final AccessProvisioner provisioner;
     private final net.classesarecode.triplej.cochall.auth.AuditService audit;
+    private final SetupScriptLinks setupLinks;
 
     AdminHostsController(HostService hosts, SshConnector connector, AppUserRepository users, AccessProvisioner provisioner,
-                         net.classesarecode.triplej.cochall.auth.AuditService audit) {
+                         net.classesarecode.triplej.cochall.auth.AuditService audit, SetupScriptLinks setupLinks) {
+        this.setupLinks = setupLinks;
         this.audit = audit;
         this.hosts = hosts;
         this.connector = connector;
@@ -113,7 +115,17 @@ public class AdminHostsController {
         m.addAttribute("candidates", all.stream().filter(AppUser::enabled).toList());
         m.addAttribute("adminKey", connector.adminPublicKey(admin(p).id()) + " cochall-admin:" + p.getName());
         m.addAttribute("helper", AccessProvisioner.HELPER);
+        if (h.managementAccount() != null) m.addAttribute("setupCommands", setupCommands(h, admin(p)));
         return "host";
+    }
+
+    /** What to paste on the host: fetch the script by a short-lived link, read it, run it. */
+    private String setupCommands(Host h, AppUser admin) {
+        // The address the administrator is using, as forwarded by any proxy (server.forward-headers-strategy).
+        String url = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/setup/").path(setupLinks.create(h.id(), admin.id())).toUriString();
+        String file = ManagementSetupScript.fileName(h.name());
+        return "curl -fsSL -o " + file + " '" + url + "'\nless " + file + "\nsudo sh " + file;
     }
 
     /** Lets users be granted another account on this host. */

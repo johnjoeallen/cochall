@@ -75,9 +75,9 @@
     <div th:if="${host.managementAccount() != null}">
       <p>Management account: <code th:text="${host.managementAccount()}">account</code>. Cochall installs keys when you grant or remove access, or on demand:</p>
       <form method="post" th:action="@{/admin/hosts/{id}/install(id=${host.id()})}"><button type="submit">Install keys now</button></form>
-      <p>One-off setup on the host, as root. Download the script for this host, read it, and run it there:</p>
-      <p><a th:href="@{/admin/hosts/{id}/enable-management.sh(id=${host.id()})}">Download the setup script</a>, then run it on the host:</p>
-      <pre><code th:text="'sudo sh ' + 'cochall-enable-management-' + ${host.name()} + '.sh'">sudo sh script.sh</code></pre>
+      <p>One-off setup, run on the host. These fetch the script for this host, let you read it, then run it as root:</p>
+      <pre><code th:text="${setupCommands}">curl … &amp;&amp; sudo sh script.sh</code></pre>
+      <p class="muted">The link works without signing in, for 15 minutes; reload this page for a new one. You can also <a th:href="@{/admin/hosts/{id}/enable-management.sh(id=${host.id()})}">download the script in your browser</a> and copy it across.</p>
       <p class="muted">It creates <code th:text="${host.managementAccount()}">account</code> only if it does not already exist, installs <code th:text="${helper}">helper</code>, lets that account run only that helper through sudo, and authorises <strong>your</strong> admin key. It is safe to run again, and each administrator downloads their own copy. Prefer to do it by hand? The pieces are <a th:href="@{/admin/provisioner/cochall-authkeys}">the helper</a>, the sudoers line and your key:</p>
       <pre><code th:text="${host.managementAccount() + ' ALL=(root) NOPASSWD: ' + helper + ' *'}">sudoers</code></pre>
       <pre><code th:text="${adminKey}">ssh-ed25519 AAAA…</code></pre>
