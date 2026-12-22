@@ -1701,7 +1701,7 @@ function render() {
 }
 
 // ---------- waking the host on show ----------
-// A button on a host's chats and terminals, for a host that can be woken. It is enabled while the host
+// For a host that can be woken, the Live badge on its chats and terminals is a button: it is enabled while the host
 // does not answer, which is asked again every few seconds while the page is on screen.
 const WAKE_CHECK_MS = 10000;
 const wake = new Map(); // host name -> { wakeable, up, checked, sent }
@@ -1716,10 +1716,12 @@ function showWake() {
   const name = wakeHost();
   const w = name && wake.get(name);
   button.hidden = !w?.wakeable;
+  document.getElementById('badge').hidden = !button.hidden; // the button stands in for the badge
   if (button.hidden) return;
   const waking = !w.up && Date.now() - (w.sent || 0) < 60000;
   button.disabled = w.up || waking;
-  button.replaceChildren(bulb(w.up), w.up ? 'Awake' : waking ? 'Waking…' : 'Wake');
+  button.classList.toggle('off', !w.up);
+  button.replaceChildren(bulb(w.up), w.up ? 'Live' : waking ? 'Waking…' : 'Wake');
   button.title = w.up ? `${name} is on` : waking ? `The wake packet was sent; ${name} can take a minute to come up` : `${name} is not answering. Send it a Wake-on-LAN packet`;
 }
 
@@ -1770,6 +1772,7 @@ function updateHeader() {
   const badge = document.getElementById('badge');
   badge.textContent = c.live ? 'Live' : 'Demo · simulated data';
   badge.classList.toggle('live', c.live);
+  badge.title = c.live ? '' : 'No SSH connection is made; all data is simulated';
   if (c.live) {
     sub.textContent = `${c.account || hostOf(c.host)?.account || ''}@${c.host}:${c.shell.cwd}`;
     const term = terminalOf(c);
