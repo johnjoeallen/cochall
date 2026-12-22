@@ -32,6 +32,21 @@ public class HostPower {
         this.hosts = hosts;
     }
 
+    /** Whether everything needed to wake the host has been set. */
+    static boolean wakeable(Host host) {
+        return !host.isDemo() && host.macAddress() != null && host.wakeVia() != null;
+    }
+
+    /** Whether the host accepts a connection on its SSH port. One that does not is taken to be off (or asleep). */
+    public boolean reachable(Host host) {
+        try (var socket = new java.net.Socket()) {
+            socket.connect(new java.net.InetSocketAddress(host.hostname(), host.port()), 2000);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     public void powerOff(Host host, UUID adminId) {
         if (!host.powerOff()) throw new IllegalArgumentException("Power off is not enabled for this host.");
         run(host, adminId, "sudo -n " + HELPER);

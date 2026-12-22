@@ -1700,7 +1700,57 @@ function render() {
   if (state.view !== 'admin' && (location.hash.startsWith('#admin/') || location.hash === '#account')) history.replaceState(null, '', location.pathname + location.search);
 }
 
+// ---------- waking the host on show ----------
+// A button on a host's chats and terminals, for a host that can be woken. It is enabled while the host
+// does not answer, which is asked again every few seconds while the page is on screen.
+const WAKE_CHECK_MS = 10000;
+const wake = new Map(); // host name -> { wakeable, up, checked, sent }
+
+function wakeHost() {
+  const c = state.view === 'conversation' ? active() : null;
+  return c && c.live ? c.host : null;
+}
+
+function showWake() {
+  const button = document.getElementById('wakeBtn');
+  const name = wakeHost();
+  const w = name && wake.get(name);
+  button.hidden = !w?.wakeable;
+  if (button.hidden) return;
+  const waking = !w.up && Date.now() - (w.sent || 0) < 60000;
+  button.disabled = w.up || waking;
+  button.textContent = waking ? 'Waking…' : 'Wake';
+  button.title = w.up ? `${name} is on` : waking ? `The wake packet was sent; ${name} can take a minute to come up` : `${name} is not answering. Send it a Wake-on-LAN packet`;
+}
+
+async function checkWake() {
+  const name = wakeHost();
+  showWake();
+  if (!name || document.hidden) return;
+  const w = wake.get(name) || {};
+  if (Date.now() - (w.checked || 0) < WAKE_CHECK_MS - 500) return;
+  wake.set(name, Object.assign(w, { checked: Date.now() }));
+  const r = await fetch(`/api/hosts/${encodeURIComponent(name)}/power`, { cache: 'no-store' }).catch(() => null);
+  if (!r?.ok) return;
+  Object.assign(w, await r.json());
+  showWake();
+}
+
+async function sendWake() {
+  const name = wakeHost();
+  const conv = active();
+  if (!name) return;
+  const r = await fetch(`/api/hosts/${encodeURIComponent(name)}/wake`, { method: 'POST', headers: csrfHeaders() }).catch(() => null);
+  if (r?.ok) wake.get(name).sent = Date.now();
+  else note(conv, `Could not wake ${name}`, (await r?.json().catch(() => null))?.message || 'Try again in a moment.', 'error');
+  showWake();
+}
+
+document.getElementById('wakeBtn').addEventListener('click', sendWake);
+setInterval(checkWake, WAKE_CHECK_MS);
+
 function updateHeader() {
+  checkWake();
   const c = active();
   const title = document.getElementById('title');
   const sub = document.getElementById('subtitle');
