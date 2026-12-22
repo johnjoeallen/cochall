@@ -1,4 +1,4 @@
-// The theme button in the top bar. One click moves to the next theme (the list and how a theme is applied are in js/theme-init.js);
+// The theme button beside the name at the top of the sidebar, so it is there on every page. One click moves to the next theme (the list and how a theme is applied are in js/theme-init.js);
 // the button shows an icon for the theme it is on, its tooltip names the theme and the one a click brings, and the sidebar shows the
 // name under the version.
 (function () {

@@ -360,6 +360,7 @@ th.doc-cell { background: var(--panel-2); }
 .topbar { background: color-mix(in srgb, var(--bg) 72%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .card:not(.card-error) { border-color: var(--line); }
 .card { background: var(--glass); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-strong) 4%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.brand .theme-btn { margin-left: auto; flex: none; }
 .theme-btn { width: 30px; height: 30px; display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--muted); }
 .theme-btn:hover, .theme-btn:focus-visible { color: var(--accent); border-color: var(--sel-line); background: var(--sel); box-shadow: 0 0 12px -2px var(--glow); outline: none; }
 .theme-name { padding-top: 0; margin-top: -2px; }
