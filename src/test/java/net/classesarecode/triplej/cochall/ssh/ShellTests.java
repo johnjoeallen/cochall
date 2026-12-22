@@ -247,7 +247,7 @@ class ShellTests {
 
     @Test
     @Order(11)
-    void theManagementAccountInstallsAndRemovesKeysAndLeavesOtherLinesAlone() throws Exception {
+    void anOlderHostWithOnlyTheOldHelperStillGetsItsKeysInstalledAndRemoved() throws Exception {
         var admin = accounts.createUser("ops", "ops@example.com", true).user();
         String handWritten = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHandWrittenKeyNotReal0000000000000000 handwritten";
         sh("mkdir -p /home/tester/.ssh && echo '" + handWritten + "' > /home/tester/.ssh/authorized_keys"
@@ -270,7 +270,7 @@ class ShellTests {
 
     @Test
     @Order(12)
-    void theHelperRefusesAnythingButPlainShellogueKeysAndSystemAccounts() throws Exception {
+    void theHelperRefusesAnythingButPlainShellogueeKeysAndSystemAccounts() throws Exception {
         String bad = "command=\"id\" ssh-ed25519 AAAA shellogue:alice";
         var r = target.execInContainer("sh", "-c", "echo '" + bad + "' | sudo -n -u shellogue-admin sudo -n /usr/local/sbin/shellogue-authkeys tester");
         assertThat(r.getExitCode()).isNotZero();
@@ -290,23 +290,27 @@ class ShellTests {
         var first = target.execInContainer("sh", "/tmp/enable.sh");
         assertThat(first.getExitCode()).as(first.getStderr()).isZero();
         assertThat(first.getStdout()).contains("created account fleet-ops");
-        assertThat(sh("cat /etc/sudoers.d/shellogue-fleet-ops")).contains("fleet-ops ALL=(root) NOPASSWD: /usr/local/sbin/shellogue-authkeys *");
-        assertThat(sh("stat -c '%U %a' /usr/local/sbin/shellogue-authkeys")).contains("root 755");
-        assertThat(sh("stat -c '%a' /etc/sudoers.d/shellogue-fleet-ops")).contains("440");
+        assertThat(sh("cat /etc/sudoers.d/cochall-fleet-ops")).contains("fleet-ops ALL=(root) NOPASSWD: /usr/local/sbin/cochall-authkeys *");
+        assertThat(sh("stat -c '%U %a' /usr/local/sbin/cochall-authkeys")).contains("root 755");
+        assertThat(sh("stat -c '%a' /etc/sudoers.d/cochall-fleet-ops")).contains("440");
 
         // A second run keeps the account, leaves a hand-written key alone and does not duplicate the administrator's.
         sh("echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHandWrittenKeyNotReal0000000000000000 mine' >> /home/fleet-ops/.ssh/authorized_keys");
+        // An administrator line written by the older script is replaced, not kept beside the new one.
+        sh("echo '" + key + " shellogue-admin:setup-admin' >> /home/fleet-ops/.ssh/authorized_keys");
         var second = target.execInContainer("sh", "/tmp/enable.sh");
         assertThat(second.getExitCode()).as(second.getStderr()).isZero();
         assertThat(second.getStdout()).contains("account fleet-ops exists").doesNotContain("created account");
         String keys = sh("cat /home/fleet-ops/.ssh/authorized_keys");
-        assertThat(keys.lines().filter(l -> l.endsWith(" shellogue-admin:setup-admin"))).hasSize(1);
-        assertThat(keys).contains(" mine");
+        assertThat(keys.lines().filter(l -> l.endsWith(" cochall-admin:setup-admin"))).hasSize(1);
+        assertThat(keys).contains(" mine").doesNotContain("shellogue-admin:");
 
         // The account it enabled really is usable as a management account.
         hosts.setManagementAccount(host.id(), "fleet-ops");
         assertThat(provisioner.apply(hosts.find(host.id()).orElseThrow(), admin.id()))
                 .filteredOn(r -> r.account().equals("tester")).hasSize(1).allMatch(AccessProvisioner.Result::ok);
+        // The new helper took over from the older one: its lines carry the new tag, and the older tag is gone.
+        assertThat(sh("cat /home/tester/.ssh/authorized_keys")).contains(" cochall:alice").doesNotContain(" shellogue:");
 
         // It refuses to turn an existing system account into a management account.
         target.copyFileToContainer(org.testcontainers.images.builder.Transferable.of(

@@ -24,7 +24,11 @@ import net.classesarecode.triplej.cochall.auth.AppUserRepository;
 @Service
 public class AccessProvisioner {
 
-    public static final String HELPER = "/usr/local/sbin/shellogue-authkeys";
+    public static final String HELPER = "/usr/local/sbin/cochall-authkeys";
+    /** What hosts set up before the rename still have; used when {@link #HELPER} is not there. It only accepts the older key tag. */
+    static final String LEGACY_HELPER = "/usr/local/sbin/shellogue-authkeys";
+    private static final String TAG = "cochall";
+    private static final String LEGACY_TAG = "shellogue";
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
     public record Result(String account, boolean ok, String message) { }
@@ -46,13 +50,13 @@ public class AccessProvisioner {
         List<Result> results = new ArrayList<>();
         try (ClientSession session = connector.connectManagement(host, adminId)) {
             for (String account : hosts.accounts(host.id())) {
-                StringBuilder keys = new StringBuilder();
+                List<String[]> keys = new ArrayList<>();
                 for (var g : grants) {
                     if (!g.account().equals(account)) continue;
                     users.findById(g.userId()).filter(u -> u.enabled()).ifPresent(u ->
-                            keys.append(connector.publicKeyFor(host, u.id())).append(" shellogue:").append(u.username()).append('\n'));
+                            keys.add(new String[] { connector.publicKeyFor(host, u.id()), u.username() }));
                 }
-                results.add(install(session, account, keys.toString()));
+                results.add(install(session, account, keys));
             }
         } catch (SshFailure e) {
             throw new IllegalArgumentException(e.getMessage());
@@ -62,8 +66,30 @@ public class AccessProvisioner {
         return results;
     }
 
-    private Result install(ClientSession session, String account, String keys) {
-        try (ChannelExec ch = session.createExecChannel("sudo -n " + HELPER + " " + account)) {
+    /** Tries the current helper; if the host does not have it (or will not let us run it), tries the older one. */
+    private Result install(ClientSession session, String account, List<String[]> keys) {
+        Run run = run(session, HELPER, account, lines(keys, TAG));
+        if (run.ok() || run.status() == null || HELPER_REFUSED.contains(run.status())) return run.result(account);
+        Run legacy = run(session, LEGACY_HELPER, account, lines(keys, LEGACY_TAG));
+        if (legacy.ok()) return legacy.result(account);
+        return new Result(account, false, run.message() + " (the older helper did not work either: " + legacy.message() + ")");
+    }
+
+    /** Exit codes cochall-authkeys itself returns for a bad account or key line: the helper ran, so there is no older one to try. */
+    private static final java.util.Set<Integer> HELPER_REFUSED = java.util.Set.of(2, 3, 4);
+
+    private static String lines(List<String[]> keys, String tag) {
+        StringBuilder out = new StringBuilder();
+        for (String[] k : keys) out.append(k[0]).append(' ').append(tag).append(':').append(k[1]).append('\n');
+        return out.toString();
+    }
+
+    private record Run(boolean ok, Integer status, String message) {
+        Result result(String account) { return new Result(account, ok, message); }
+    }
+
+    private Run run(ClientSession session, String helper, String account, String keys) {
+        try (ChannelExec ch = session.createExecChannel("sudo -n " + helper + " " + account)) {
             ByteArrayOutputStream err = new ByteArrayOutputStream();
             ch.setIn(new ByteArrayInputStream(keys.getBytes(StandardCharsets.UTF_8)));
             ch.setOut(new ByteArrayOutputStream());
@@ -71,12 +97,12 @@ public class AccessProvisioner {
             ch.open().verify(TIMEOUT);
             ch.waitFor(EnumSet.of(ClientChannelEvent.CLOSED), TIMEOUT);
             Integer status = ch.getExitStatus();
-            if (status != null && status == 0) return new Result(account, true, "Keys installed.");
+            if (status != null && status == 0) return new Run(true, 0, "Keys installed.");
             String why = err.toString(StandardCharsets.UTF_8).strip();
             if (why.length() > 300) why = why.substring(0, 300);
-            return new Result(account, false, status == null ? "No result from the host." : "Exit " + status + (why.isEmpty() ? "" : ": " + why));
+            return new Run(false, status, status == null ? "No result from the host." : "Exit " + status + (why.isEmpty() ? "" : ": " + why));
         } catch (IOException e) {
-            return new Result(account, false, SshConnector.rootMessage(e));
+            return new Run(false, null, SshConnector.rootMessage(e));
         }
     }
 }

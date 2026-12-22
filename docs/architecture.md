@@ -225,7 +225,7 @@ From the README and `docs/plan.md` — these are acknowledged, not hidden:
 1. **The temporary default `admin`/`admin`** bootstrap (first to the login page claims it). To be replaced by a local CLI / single-use token (`ADR 0004`). Turn off with `COCHALL_DEFAULT_ADMIN=false`.
 2. **`COCHALL_SECRET` change is silent** — it renders every stored SSH key unreadable and the failure looks like "host refused the key". It should fail loudly. This is the next planned step.
 3. **The separate signer and approval flow are not built.** Key operations currently happen in the web app; the design calls for a separate process that signs only for a grant carrying a verifiable approval (`ADR 0003`, `docs/stage-3-access-provisioning.md`). Until then, a compromised gateway can use already-unlocked credentials — a material, accepted risk.
-4. **Temporary SSH credential management** via a management account and a single sudo helper (`shellogue-authkeys`) is `ADR 0005`-flagged temporary.
+4. **Temporary SSH credential management** via a management account and a single sudo helper (`cochall-authkeys`; hosts set up earlier with `shellogue-authkeys` keep working, and Cochall falls back to it) is `ADR 0005`-flagged temporary.
 5. No off-host audit-log shipping, no SFTP, no persistent dashboards/watch on live hosts yet.
 6. **Command stop restarts the shell** (state reset) — an accepted consequence of the no-PTY interrupt model.
 

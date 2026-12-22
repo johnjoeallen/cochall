@@ -166,7 +166,7 @@ security trade-offs made.
 - **Approval workflow.** Today an administrator grants access directly; the request and approval flow is plan stage 3.
   Until then the bypass means "`DemoSandboxService` creates the grant itself", and the admin grant endpoints must refuse
   to create or modify a `DEMO` host or its grants. Once stage 3 exists the bypass branches on `kind` there.
-- **Same pattern as the management account.** The wrapper is the sandbox equivalent of `shellogue-authkeys`: one fixed
+- **Same pattern as the management account.** The wrapper is the sandbox equivalent of `cochall-authkeys`: one fixed
   command behind a restricted key, validated arguments, nothing the caller can widen.
 - **Sign-in.** Sign-in is a password or a passkey; demo accounts are exempt from the rule that refuses the
   password once an account has a passkey. This was left open (a role, a flag, or anyone signed in). It is settled
