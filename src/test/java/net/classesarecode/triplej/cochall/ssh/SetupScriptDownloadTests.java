@@ -61,6 +61,9 @@ class SetupScriptDownloadTests {
         var m = Pattern.compile("curl -fsSL -o cochall-enable-management-setup-host\\.sh &#39;http://localhost(/setup/[A-Za-z0-9_-]+)&#39;").matcher(page);
         assertThat(m.find()).as("the page shows the curl command").isTrue();
 
+        assertThat(page).contains("data-link=\"less cochall-enable-management-setup-host.sh\"")
+                .contains("data-link=\"sudo sh cochall-enable-management-setup-host.sh\"").contains("/js/copy-link.js");
+
         String script = mvc.perform(get(m.group(1))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(script).contains("cochall-admin:setup-admin").contains("ACCOUNT='fleet-ops'");
         mvc.perform(get("/setup/not-a-token")).andExpect(status().isNotFound());

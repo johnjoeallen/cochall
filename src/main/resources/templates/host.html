@@ -13,6 +13,7 @@
   <link rel="stylesheet" th:href="@{/css/theme.css}">
   <link rel="stylesheet" th:href="@{/css/pages.css}">
   <script th:src="@{/js/embedded.js}"></script>
+  <script th:src="@{/js/copy-link.js}" defer></script>
 </head>
 <body>
   <main class="wide">
@@ -76,7 +77,12 @@
       <p>Management account: <code th:text="${host.managementAccount()}">account</code>. Cochall installs keys when you grant or remove access, or on demand:</p>
       <form method="post" th:action="@{/admin/hosts/{id}/install(id=${host.id()})}"><button type="submit">Install keys now</button></form>
       <p>One-off setup, run on the host. These fetch the script for this host, let you read it, then run it as root:</p>
-      <pre><code th:text="${setupCommands}">curl … &amp;&amp; sudo sh script.sh</code></pre>
+      <div class="command" th:each="command : ${setupCommands}">
+        <pre><code th:text="${command}">command</code></pre>
+        <button type="button" class="icon-btn" th:attr="data-link=${command}" title="Copy command" aria-label="Copy command">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+        </button>
+      </div>
       <p class="muted">The link works without signing in, for 15 minutes; reload this page for a new one. You can also <a th:href="@{/admin/hosts/{id}/enable-management.sh(id=${host.id()})}">download the script in your browser</a> and copy it across.</p>
       <p class="muted">It creates <code th:text="${host.managementAccount()}">account</code> only if it does not already exist, installs <code th:text="${helper}">helper</code>, lets that account run only that helper through sudo, and authorises <strong>your</strong> admin key. It is safe to run again, and each administrator downloads their own copy. Prefer to do it by hand? The pieces are <a th:href="@{/admin/provisioner/cochall-authkeys}">the helper</a>, the sudoers line and your key:</p>
       <pre><code th:text="${host.managementAccount() + ' ALL=(root) NOPASSWD: ' + helper + ' *'}">sudoers</code></pre>
