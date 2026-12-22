@@ -63,5 +63,9 @@ html.embedded main { background: none; border: 0; box-shadow: none; -webkit-back
 
 /* Administration pages with several sections: each is a panel of its own, and the page behind them is bare. */
 main.panels { background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
-section.panel { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; margin: 0 0 16px; }
+section.panel, details.panel { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; margin: 0 0 16px; }
 section.panel > h1:first-child, section.panel > h2:first-child { margin-top: 0; }
+/* A panel that starts closed: its heading opens it. */
+details.panel > summary { cursor: pointer; }
+details.panel > summary h2 { display: inline; margin: 0; }
+details.panel[open] > summary { margin-bottom: 8px; }

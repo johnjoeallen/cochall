@@ -20,21 +20,9 @@
     <h1>Hosts</h1>
     <p class="admin-nav"><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/users}">Users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
-    <table>
-      <thead><tr><th>Name</th><th>Address</th><th>Management account</th><th>Pinned key</th></tr></thead>
-      <tbody>
-        <tr th:each="h : ${hosts}">
-          <td><a th:href="@{/admin/hosts/{id}(id=${h.id()})}" th:text="${h.name()}">host</a></td>
-          <td th:text="${h.hostname() + ':' + h.port()}">host:22</td>
-          <td><code th:text="${h.managementAccount() != null} ? ${h.managementAccount()} : 'none (keys installed by hand)'">account</code></td>
-          <td><code th:text="${h.hostKeyFingerprint()}">SHA256:</code></td>
-        </tr>
-        <tr th:if="${hosts.isEmpty()}"><td colspan="4" class="muted">No hosts yet.</td></tr>
-      </tbody>
-    </table>
     </section>
-    <section class="panel">
-    <h2>Add a host</h2>
+    <details class="panel" th:open="${error != null}">
+    <summary><h2>Add a host</h2></summary>
     <p class="muted">Cochall fetches the key the host presents. Check its fingerprint against a trusted source before pinning it.</p>
     <form method="post" th:action="@{/admin/hosts/scan}">
       <label for="name">Name</label>
@@ -48,6 +36,20 @@
       <p class="muted">An account on the host with sudo rights to manage authorized_keys, reached with an administrator's key. Leave blank to install keys by hand. You add the accounts users may connect as on the next page.</p>
       <button type="submit">Fetch host key</button>
     </form>
+    </details>
+    <section class="panel">
+    <table>
+      <thead><tr><th>Name</th><th>Address</th><th>Management account</th><th>Pinned key</th></tr></thead>
+      <tbody>
+        <tr th:each="h : ${hosts}">
+          <td><a th:href="@{/admin/hosts/{id}(id=${h.id()})}" th:text="${h.name()}">host</a></td>
+          <td th:text="${h.hostname() + ':' + h.port()}">host:22</td>
+          <td><code th:text="${h.managementAccount() != null} ? ${h.managementAccount()} : 'none (keys installed by hand)'">account</code></td>
+          <td><code th:text="${h.hostKeyFingerprint()}">SHA256:</code></td>
+        </tr>
+        <tr th:if="${hosts.isEmpty()}"><td colspan="4" class="muted">No hosts yet.</td></tr>
+      </tbody>
+    </table>
     </section>
   </main>
 </body>
