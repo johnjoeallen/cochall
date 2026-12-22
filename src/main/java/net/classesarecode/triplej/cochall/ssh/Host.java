@@ -24,6 +24,10 @@ public class Host {
     @Column(name = "created_at", nullable = false) private Instant createdAt = Instant.now();
     @Enumerated(EnumType.STRING) @Column(nullable = false) private Kind kind = Kind.MANAGED;
 
+    @Column(name = "power_off", nullable = false) private boolean powerOff;
+    @Column(name = "mac_address") private String macAddress;
+    @Column(name = "wake_via") private UUID wakeVia;
+
     /** Who registered the host. Approval logic branches on this and nothing else (ADR 0007). */
     public enum Kind { MANAGED, DEMO }
 
@@ -62,6 +66,16 @@ public class Host {
     /** The account with sudo that Cochall uses to manage authorized_keys; null if keys are installed by hand. */
     public String managementAccount() { return managementAccount; }
     public void manageWith(String account) { this.managementAccount = account; }
+    /** Whether the setup script installs the power-off helper and administrators are offered it. */
+    public boolean powerOff() { return powerOff; }
+    public String macAddress() { return macAddress; }
+    /** The host that sends this one its Wake-on-LAN packet. */
+    public UUID wakeVia() { return wakeVia; }
+    void powerSettings(boolean powerOff, String macAddress, UUID wakeVia) {
+        this.powerOff = powerOff;
+        this.macAddress = macAddress;
+        this.wakeVia = wakeVia;
+    }
     public String hostKey() { return hostKey; }
     public String hostKeyFingerprint() { return hostKeyFingerprint; }
 
