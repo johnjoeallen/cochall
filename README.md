@@ -403,4 +403,4 @@ docs/                               plan, threat model, ADRs and guides
 
 ## Stack
 
-Spring Boot 4.2 on Java 25, PostgreSQL with Flyway, Spring Security. Apache MINA SSHD is the SSH library, commonmark-java parses markdown files on the server, and xterm.js 6.0.0 provides the terminal view (vendored under `static/vendor/xterm/`, not installed through npm). The fonts are Archivo and JetBrains Mono, bundled under `static/fonts/` with their licences.
+Spring Boot 4.2 on Java 25, PostgreSQL with Flyway, Spring Security. Apache MINA SSHD is the SSH library, commonmark-java parses markdown files on the server, and [xterm.js](https://github.com/xtermjs/xterm.js) 6.0.0 and its fit add-on 0.11.0 provide the terminal view; both are MIT licensed, © the xterm.js authors and earlier contributors (vendored under `static/vendor/xterm/` with their [licence](src/main/resources/static/vendor/xterm/LICENSE), not installed through npm). The fonts are Archivo and JetBrains Mono, bundled under `static/fonts/` with their licences.
