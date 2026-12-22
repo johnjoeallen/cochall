@@ -2026,8 +2026,9 @@ function attach(conv) {
 function runLive(conv, text, force = false, plain = false, fromAi = false) {
   if (!force) addBlock(conv, { type: 'cmd', text, ...(fromAi ? { fromAi: true } : {}) });
   if ([...conv.blocks].some((b) => b.type === 'out' && b.running)) {
-    return note(conv, 'A command is already running', 'Wait for it to finish, or type /stop to interrupt it.', 'error');
+    return busyNote(conv, [...conv.blocks].find((b) => b.type === 'out' && b.running).cmd);
   }
+  closeBusy(conv);
   const block = addBlock(conv, { type: 'out', cmd: text, host: conv.host, raw: '', exit: null, started: new Date(), running: true, dataset: null, view: 'raw', live: true, truncated: false, plain });
   if (conv.status === 'disconnected') attach(conv); // the socket dropped and came back: say so to the server and refresh the status
   sendMessage({ t: 'run', conv: conv.serverId, id: String(block.id), cmd: text, ...(force ? { force: true } : {}) }).catch(() => failBlock(block, 'Could not reach the Cochall server.'));
@@ -2051,6 +2052,21 @@ function offerTerminalAfterFailure(conv, info, command) {
     h('p', {}, 'It failed with: ', h('code', { text: info.evidence })),
     h('p', { text: info.learned ? 'Cochall will offer the terminal first next time on this host.' : 'This kind of program does not always need one, so Cochall will not assume it next time.' }),
     h('div', { class: 'toolbar' }, h('button', { class: 'chip primary', text: 'Run in terminal', onclick: () => { closeNote(panel); openTerminal(conv, command, true); } }))), 'error', true);
+}
+
+/** A command was refused because another is still running: say which, and offer to stop it. */
+function busyNote(conv, cmd) {
+  closeBusy(conv);
+  const shown = cmd.length > 200 ? `${cmd.slice(0, 200)}…` : cmd;
+  const panel = conv.busyPanel = note(conv, 'A command is already running', () => h('div', {},
+    h('p', {}, h('code', { text: shown })),
+    h('p', { text: 'Wait for it to finish, or stop it. Stopping restarts the shell, so its working directory and environment are reset.' }),
+    h('div', { class: 'toolbar' }, h('button', { class: 'chip danger', text: 'Stop', onclick: () => { closeNote(panel); interrupt(conv); } }))), 'error');
+}
+
+function closeBusy(conv) {
+  if (conv.busyPanel) closeNote(conv.busyPanel);
+  conv.busyPanel = null;
 }
 
 function interrupt(conv) {
@@ -2138,6 +2154,7 @@ function onServerMessage(m) {
     case 'end': {
       const block = conv?.blocks.find((b) => String(b.id) === m.id);
       if (!block) return;
+      closeBusy(conv);
       block.running = false;
       block.exit = m.exit;
       block.durationMs = m.ms;
@@ -2154,7 +2171,16 @@ function onServerMessage(m) {
       break;
     }
     case 'error': {
-      if (conv) {
+      if (conv && m.running !== undefined) {
+        const refused = conv.blocks.find((b) => String(b.id) === m.id && b.running);
+        if (refused) { // it never ran: no output block
+          conv.blocks.splice(conv.blocks.indexOf(refused), 1);
+          mounted.get(refused.id)?.remove();
+          mounted.delete(refused.id);
+        }
+        busyNote(conv, m.running);
+        updateHeader();
+      } else if (conv) {
         const pending = conv.blocks.find((b) => String(b.id) === m.id && b.livePending);
         if (pending) { pending.livePending = false; refreshBlock(pending); }
         const running = conv.blocks.find((b) => String(b.id) === m.id && b.running);
