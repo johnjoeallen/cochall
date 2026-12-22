@@ -23,10 +23,25 @@
 
     <p>Each demo person has a named account on every machine below, one machine per distribution. They choose a distribution by choosing a machine.</p>
     </section>
+    <details class="panel" th:open="${error != null}">
+    <summary><h2>Add a machine</h2></summary>
+    <p class="muted">Cochall fetches the key the machine presents. Check its fingerprint against <code>demo-vm/vm.sh host-key</code> before pinning it. Using the key of a machine that is already listed changes it, which is how a rebuilt machine is pinned again.</p>
+    <form method="post" th:action="@{/admin/demo/machines/scan}">
+      <label for="mkey">Key (lower case letters and digits, for example debian13)</label>
+      <input id="mkey" name="key" type="text" autocomplete="off" required maxlength="20" pattern="[a-z0-9]{1,20}">
+      <label for="mlabel">Label people see (for example Debian 13)</label>
+      <input id="mlabel" name="label" type="text" autocomplete="off" required maxlength="40">
+      <label for="mhost">Host name or address</label>
+      <input id="mhost" name="host" type="text" autocomplete="off" required>
+      <label for="mport">SSH port</label>
+      <input id="mport" name="port" type="text" value="2200" autocomplete="off" required>
+      <button type="submit">Fetch host key</button>
+    </form>
+    </details>
 
     <section class="panel">
     <h2>Machines</h2>
-    <p th:if="${machines.isEmpty()}">There are no machines yet, so nobody can start a demo. Add one below.</p>
+    <p th:if="${machines.isEmpty()}">There are no machines yet, so nobody can start a demo. Add one above.</p>
     <th:block th:each="mc : ${machines}">
       <h3><span th:text="${mc.label}">Debian 13</span> <span class="muted" th:text="${'(' + mc.key + ')'}">(debian13)</span></h3>
       <p>Address <code th:text="${mc.target}">127.0.0.1:2200</code> · pinned key <code th:text="${mc.fingerprint}">SHA256:</code></p>
@@ -34,7 +49,7 @@
       <div class="alert error" th:unless="${mc.problem.isEmpty()}">
         Cannot use this machine: <span th:text="${mc.problem}">reason</span><br>
         Visitors are told machines are not available. Check that the VM is running and reachable from this server, that its address and host key are right
-        (use <strong>Fetch host key</strong> below with the same key to pin a new one), and that the control key below is installed on it.
+        (use <strong>Fetch host key</strong> above with the same key to pin a new one), and that the control key below is installed on it.
       </div>
       <p>Install the control key on this machine, from the machine that runs the VM:</p>
       <pre><code th:text="${mc.authorize}">demo-vm/vm.sh authorize-accounts 'ssh-ed25519 AAAA…'</code></pre>
@@ -61,21 +76,6 @@
     </div>
     </section>
 
-    <section class="panel">
-    <h2>Add a machine</h2>
-    <p class="muted">Cochall fetches the key the machine presents. Check its fingerprint against <code>demo-vm/vm.sh host-key</code> before pinning it. Using the key of a machine that is already listed changes it, which is how a rebuilt machine is pinned again.</p>
-    <form method="post" th:action="@{/admin/demo/machines/scan}">
-      <label for="mkey">Key (lower case letters and digits, for example debian13)</label>
-      <input id="mkey" name="key" type="text" autocomplete="off" required maxlength="20" pattern="[a-z0-9]{1,20}">
-      <label for="mlabel">Label people see (for example Debian 13)</label>
-      <input id="mlabel" name="label" type="text" autocomplete="off" required maxlength="40">
-      <label for="mhost">Host name or address</label>
-      <input id="mhost" name="host" type="text" autocomplete="off" required>
-      <label for="mport">SSH port</label>
-      <input id="mport" name="port" type="text" value="2200" autocomplete="off" required>
-      <button type="submit">Fetch host key</button>
-    </form>
-    </section>
 
     <section class="panel">
     <h2>Control key</h2>

@@ -34,7 +34,8 @@ public class AdminUsersController {
     @PostMapping("/admin/users/demo-links")
     String createDemoLink(Model m, java.security.Principal p, jakarta.servlet.http.HttpServletRequest req,
                           @RequestParam(defaultValue = "") String note, @RequestParam(defaultValue = "7") int days,
-                          @RequestParam(defaultValue = "") String username) {
+                          @RequestParam(defaultValue = "") String username,
+                          org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
         DemoSignupService demo = demos.getIfAvailable();
         if (demo == null) {
             m.addAttribute("error", "Demos are not switched on for this server.");
@@ -46,6 +47,7 @@ public class AdminUsersController {
             m.addAttribute("error", e.getMessage());
             return demoPage(m, req);
         }
+        flash.addFlashAttribute("openLinks", true); // the panel stays open, so the link is there to copy
         return "redirect:/admin/demo/users"; // the new link is the first row of the list, with a Copy button
     }
 
@@ -67,9 +69,11 @@ public class AdminUsersController {
     }
 
     @PostMapping("/admin/users/demo-links/{id}/revoke")
-    String revokeDemoLink(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
+    String revokeDemoLink(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+                          org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
         DemoSignupService demo = demos.getIfAvailable();
         if (demo != null) demo.revokeInvite(id, p.getName(), ClientIp.of(req));
+        flash.addFlashAttribute("openLinks", true); // the panel stays open, so the link is there to copy
         return "redirect:/admin/demo/users";
     }
 

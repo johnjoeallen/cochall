@@ -88,7 +88,8 @@ class DemoInviteTests {
     private String makeLink(int days) throws Exception {
         String who = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("note", "Dana from Acme").param("days", String.valueOf(days)).param("username", who))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/demo/users"));
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/demo/users"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attribute("openLinks", true));
         String page = mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         Matcher m = LINK.matcher(page);
         assertThat(m.find()).as(page).isTrue();

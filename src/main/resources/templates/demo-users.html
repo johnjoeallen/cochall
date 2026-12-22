@@ -22,31 +22,9 @@
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
     <p th:if="${!demoLinks && demoAccounts.isEmpty()}">Demos are not switched on for this server.</p>
     </section>
-    <th:block th:if="${demoLinks || !demoAccounts.isEmpty()}">
-      <section class="panel">
-      <h2>Demo users</h2>
-      <p class="muted" th:if="${demoAccounts.isEmpty()}">No demo users yet. They are made by demo links, below.</p>
-      <table th:if="${!demoAccounts.isEmpty()}">
-        <thead><tr><th>For</th><th>Account</th><th>State</th><th>Demo ends</th><th></th></tr></thead>
-        <tbody>
-          <tr th:each="a : ${demoAccounts}">
-            <td th:text="${demoNotes.containsKey(a.id())} ? ${demoNotes.get(a.id())} : '(no note)'">Sam from Acme</td>
-            <td th:text="${a.username()}">demo-1234abcd</td>
-            <td th:text="${!a.enabled()} ? (${a.expired()} ? 'Ended' : 'Disabled') : 'Running'">state</td>
-            <td th:text="${a.expiresAt() != null} ? (${#temporals.format(a.expiresAt().atZone(T(java.time.ZoneOffset).UTC), 'yyyy-MM-dd HH:mm')} + ' UTC') : ''">ends</td>
-            <td class="actions">
-              <form method="post" th:action="@{/admin/users/{id}/end-demo(id=${a.id()})}" th:if="${!a.expired()}">
-                <button type="submit" class="chip danger" title="End this demo now. Its machines, and any files on the shared demo machine, are removed.">End demo</button>
-              </form>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      </section>
-    </th:block>
     <th:block th:if="${demoLinks}">
-      <section class="panel">
-      <h2>Demo links</h2>
+      <details class="panel" th:open="${error != null or openLinks != null}">
+      <summary><h2>Demo links</h2></summary>
       <p>Make a link for one person. Whoever opens it gets their own account on the shared demo machine, and can come back to it with the same link while the demo runs. If the demo has ended but the link is still good, opening it starts a new one. Send one link per person.</p>
       <form method="post" th:action="@{/admin/users/demo-links}">
         <label for="note">Who is it for? (only you see this)</label>
@@ -77,6 +55,28 @@
                 <button type="submit" class="icon-btn danger" title="Revoke link" aria-label="Revoke link">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
                 </button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      </details>
+    </th:block>
+    <th:block th:if="${demoLinks || !demoAccounts.isEmpty()}">
+      <section class="panel">
+      <h2>Demo users</h2>
+      <p class="muted" th:if="${demoAccounts.isEmpty()}">No demo users yet. They are made by demo links, above.</p>
+      <table th:if="${!demoAccounts.isEmpty()}">
+        <thead><tr><th>For</th><th>Account</th><th>State</th><th>Demo ends</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="a : ${demoAccounts}">
+            <td th:text="${demoNotes.containsKey(a.id())} ? ${demoNotes.get(a.id())} : '(no note)'">Sam from Acme</td>
+            <td th:text="${a.username()}">demo-1234abcd</td>
+            <td th:text="${!a.enabled()} ? (${a.expired()} ? 'Ended' : 'Disabled') : 'Running'">state</td>
+            <td th:text="${a.expiresAt() != null} ? (${#temporals.format(a.expiresAt().atZone(T(java.time.ZoneOffset).UTC), 'yyyy-MM-dd HH:mm')} + ' UTC') : ''">ends</td>
+            <td class="actions">
+              <form method="post" th:action="@{/admin/users/{id}/end-demo(id=${a.id()})}" th:if="${!a.expired()}">
+                <button type="submit" class="chip danger" title="End this demo now. Its machines, and any files on the shared demo machine, are removed.">End demo</button>
               </form>
             </td>
           </tr>
