@@ -16,7 +16,8 @@
   <script th:src="@{/js/copy-link.js}" defer></script>
 </head>
 <body>
-  <main class="wide">
+  <main class="wide panels">
+    <section class="panel">
     <h1 th:text="${host.name()}">host</h1>
     <p><a th:href="@{/admin/hosts}">All hosts</a></p>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
@@ -24,7 +25,9 @@
     <p><span th:text="${host.hostname() + ':' + host.port()}">host:22</span></p>
     <p>Pinned host key: <code th:text="${host.hostKeyFingerprint()}">SHA256:</code></p>
     <form method="post" th:action="@{/admin/hosts/{id}/check(id=${host.id()})}"><button type="submit">Check the host key now</button></form>
+    </section>
 
+    <section class="panel">
     <h2>Accounts users may connect as</h2>
     <p class="muted">Only accounts listed here can ever be granted. <code>root</code> is not allowed.</p>
     <ul>
@@ -42,7 +45,9 @@
       <input id="newaccount" name="account" type="text" autocomplete="off" required>
       <button type="submit">Add account</button>
     </form>
+    </section>
 
+    <section class="panel">
     <h2>Who may connect as which account</h2>
     <table th:if="${!grants.isEmpty()}">
       <thead><tr><th>Cochall user</th><th>Connects as</th><th></th></tr></thead>
@@ -70,7 +75,9 @@
       <label th:each="a : ${accounts}" style="display:block"><input type="checkbox" name="account" th:value="${a}"> <code th:text="${a}">account</code></label>
       <button type="submit">Grant</button>
     </form>
+    </section>
 
+    <section class="panel">
     <h2>Installing keys on the host</h2>
     <p class="muted">Each user has one key for this host. It is added to <code>~/.ssh/authorized_keys</code> of every account they are granted, tagged <code>cochall:&lt;user&gt;</code>. Other lines in those files are never touched.</p>
     <div th:if="${host.managementAccount() != null}">
@@ -98,11 +105,14 @@
       <input id="mgmt" name="account" type="text" autocomplete="off" th:value="${host.managementAccount()}" placeholder="blank: install keys by hand">
       <button type="submit">Save</button>
     </form>
+    </section>
 
+    <section class="panel">
     <h2>Remove this host</h2>
     <form method="post" th:action="@{/admin/hosts/{id}/delete(id=${host.id()})}">
       <button type="submit" style="background:#8a3b37">Delete host and end all its shells</button>
     </form>
+    </section>
   </main>
 </body>
 </html>

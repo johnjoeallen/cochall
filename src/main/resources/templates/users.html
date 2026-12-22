@@ -15,7 +15,8 @@
   <script th:src="@{/js/embedded.js}"></script>
 </head>
 <body>
-  <main class="wide">
+  <main class="wide panels">
+    <section class="panel">
     <h1>Users</h1>
     <p class="admin-nav"><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/hosts}">Hosts</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
     <div class="alert warn" th:if="${admins < 2}">Only one administrator account exists. Create a second administrator so access can be recovered if this one is lost.</div>
@@ -41,7 +42,9 @@
         </tr>
       </tbody>
     </table>
+    </section>
     <th:block th:if="${demoLinks || !demoAccounts.isEmpty()}">
+      <section class="panel">
       <h2>Demo users</h2>
       <p class="muted" th:if="${demoAccounts.isEmpty()}">No demo users yet. They are made by demo links, below.</p>
       <table th:if="${!demoAccounts.isEmpty()}">
@@ -60,8 +63,10 @@
           </tr>
         </tbody>
       </table>
+      </section>
     </th:block>
     <th:block th:if="${demoLinks}">
+      <section class="panel">
       <h2>Demo links</h2>
       <p>Make a link for one person. Whoever opens it gets their own account on the shared demo machine, and can come back to it with the same link while the demo runs. If the demo has ended but the link is still good, opening it starts a new one. Send one link per person.</p>
       <form method="post" th:action="@{/admin/users/demo-links}">
@@ -98,7 +103,9 @@
           </tr>
         </tbody>
       </table>
+      </section>
     </th:block>
+    <section class="panel">
     <h2>Create an account</h2>
     <form method="post" th:action="@{/admin/users}">
       <label for="username">Username</label>
@@ -108,6 +115,7 @@
       <label class="check"><input name="admin" type="checkbox" value="true"> Administrator</label>
       <button type="submit">Create account</button>
     </form>
+    </section>
   </main>
   <script th:src="@{/js/copy-link.js}" defer></script>
 </body>
