@@ -37,8 +37,30 @@ public class HostPower {
         return !host.isDemo() && host.macAddress() != null && host.wakeVia() != null;
     }
 
-    /** Whether the host accepts a connection on its SSH port. One that does not is taken to be off (or asleep). */
+    /**
+     * Whether the host answers a ping, or else accepts a connection on its SSH port (for a host or network that drops
+     * pings, and an image without the ping program). One that does neither is taken to be off or asleep.
+     */
     public boolean reachable(Host host) {
+        return pings(host.hostname()) || accepts(host);
+    }
+
+    /** {@code hostname} was validated when the host was added, and starts with a letter or digit, so it is no option. */
+    private static boolean pings(String hostname) {
+        try {
+            var ping = new ProcessBuilder("ping", "-c", "1", "-W", "2", hostname)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            if (ping.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) return ping.exitValue() == 0;
+            ping.destroyForcibly();
+        } catch (IOException e) {
+            // no ping here: the SSH port says
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return false;
+    }
+
+    private boolean accepts(Host host) {
         try (var socket = new java.net.Socket()) {
             socket.connect(new java.net.InetSocketAddress(host.hostname(), host.port()), 2000);
             return true;
