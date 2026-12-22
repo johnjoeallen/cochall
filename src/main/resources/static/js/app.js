@@ -1120,6 +1120,13 @@ function applyRefresh(b, m) {
   refreshBlock(b);
 }
 
+/** Turns while a command runs. A panel is redrawn as output arrives, so the turn is taken from the clock and does not jump back. */
+function spinner() {
+  const el = h('span', { class: 'spinner', 'aria-hidden': 'true' });
+  el.style.animationDelay = `-${Date.now() % 800}ms`;
+  return el;
+}
+
 function outputCard(b) {
   const status = b.running ? 'running…' : `exit ${b.exit}`;
   const ts = state.timestamps && b.started ? [` · ${b.host} · `, h('span', { class: 'ts', text: formatTime(b.started) })] : [` · ${b.host}`];
@@ -1142,10 +1149,11 @@ function outputCard(b) {
   h('div', { class: 'panel-actions' },
     ...(!b.running && !folded ? [b.dataset ? visualToggle(b) : null, fromRealShell(b) ? liveButton(b) : null, fromRealShell(b) ? liveInterval(b) : null, copyButton(b), b.dataset?.kind === 'table' ? exportButton(b) : null, b.dataset ? pinButton(b) : null] : []),
     collapseButton(b), b.running ? null : closeButton(b)),
-  h('div', { class: 'meta' }, 'Shell output · ', h('span', { class: failed ? 'bad' : '', text: status }), ...ts, dur, b.liveOn ? [' · ', h('span', { class: 'live-note', text: `live, updated ${formatTime(b.refreshedAt || b.started)}` })] : [], folded ? ` · ${lineCount(b)}` : ''),
+  h('div', { class: 'meta' }, 'Shell output · ', b.running ? spinner() : null, h('span', { class: failed ? 'bad' : '', text: status }), ...ts, dur, b.liveOn ? [' · ', h('span', { class: 'live-note', text: `live, updated ${formatTime(b.refreshedAt || b.started)}` })] : [], folded ? ` · ${lineCount(b)}` : ''),
   showTitle && !folded ? h('h3', { text: b.dataset.title }) : null,
   folded ? null : h('div', { class: 'out-body' }, !b.running && !b.raw ? h('div', { class: 'muted', text: '(no output)' }) : renderView(b)),
-  b.running ? (b.live ? h('div', { class: 'toolbar' }, h('button', { class: 'chip danger', text: 'Stop', title: 'Interrupt: the shell is restarted and its state is reset', onclick: (e) => { e.stopPropagation(); interrupt(state.conversations.find((c) => c.blocks.includes(b))); } })) : null) : !offerVisual ? null : h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Output actions' },
+  b.running ? (b.live ? h('div', { class: 'toolbar' }, h('button', { class: 'chip danger', text: 'Stop', title: 'Interrupt: the shell is restarted and its state is reset', onclick: (e) => { e.stopPropagation(); interrupt(owner); } }),
+    h('button', { class: 'chip', text: 'Open a terminal', title: 'A command that is waiting for you to type needs a terminal: the conversation cannot send keys to a running program', onclick: (e) => { e.stopPropagation(); openTerminal(owner); } })) : null) : !offerVisual ? null : h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Output actions' },
     ...(folded ? [] : views).map((v) => h('button', { class: 'chip' + (b.view === v || (b.view === 'native' && v === nativeChip(b.dataset)) ? ' on' : ''), text: label[v], onclick: (e) => { e.stopPropagation(); if (setView(b, v)) rememberView(b, v); } })),
     offerVisual && !folded ? h('span', { class: 'toolbar-note', text: 'Structured · raw output kept' }) : null),
   ));
@@ -2021,25 +2029,8 @@ function runLive(conv, text, force = false, plain = false, fromAi = false) {
     return note(conv, 'A command is already running', 'Wait for it to finish, or type /stop to interrupt it.', 'error');
   }
   const block = addBlock(conv, { type: 'out', cmd: text, host: conv.host, raw: '', exit: null, started: new Date(), running: true, dataset: null, view: 'raw', live: true, truncated: false, plain });
-  armQuiet(conv, block);
   if (conv.status === 'disconnected') attach(conv); // the socket dropped and came back: say so to the server and refresh the status
   sendMessage({ t: 'run', conv: conv.serverId, id: String(block.id), cmd: text, ...(force ? { force: true } : {}) }).catch(() => failBlock(block, 'Could not reach the Cochall server.'));
-}
-
-// A program that waits for input prints nothing and never ends. If a command has been silent for a while, say what might be going on.
-const QUIET_MS = 8000;
-function armQuiet(conv, block) {
-  clearTimeout(block.quietTimer);
-  if (!block.running || block.hinted) return;
-  block.quietTimer = setTimeout(() => {
-    if (!block.running || block.hinted) return;
-    block.hinted = true;
-    note(conv, 'Still running, nothing printed for a while', () => h('div', {},
-      h('p', { text: 'If it is waiting for you to type something, it needs a terminal: the conversation cannot send keys to a running program. Otherwise it is just slow.' }),
-      h('div', { class: 'toolbar' },
-        h('button', { class: 'chip primary', text: 'Open a terminal', onclick: () => openTerminal(conv) }),
-        h('button', { class: 'chip', text: 'Stop it', onclick: () => interrupt(conv) }))));
-  }, QUIET_MS);
 }
 
 /** This program needs a terminal (or has before). Offer it instead of running it here. */
@@ -2074,7 +2065,6 @@ function scheduleRefresh(block) {
 }
 
 function failBlock(block, message) {
-  clearTimeout(block.quietTimer);
   block.running = false;
   block.exit = -1;
   block.durationMs = performance.now() - block.t0 || 0;
@@ -2104,7 +2094,6 @@ function onServerMessage(m) {
         if (block.raw.length >= MAX_DISPLAY) { block.raw = block.raw.slice(0, MAX_DISPLAY); block.truncated = true; }
       } else block.truncated = true;
       scheduleRefresh(block);
-      armQuiet(conv, block);
       break;
     }
     case 'live-started': {
@@ -2140,7 +2129,6 @@ function onServerMessage(m) {
     case 'needs-terminal': {
       const block = conv?.blocks.find((b) => String(b.id) === m.id);
       if (!block) return;
-      clearTimeout(block.quietTimer);
       conv.blocks.splice(conv.blocks.indexOf(block), 1); // it never ran: no output block
       mounted.get(block.id)?.remove();
       mounted.delete(block.id);
@@ -2150,7 +2138,6 @@ function onServerMessage(m) {
     case 'end': {
       const block = conv?.blocks.find((b) => String(b.id) === m.id);
       if (!block) return;
-      clearTimeout(block.quietTimer);
       block.running = false;
       block.exit = m.exit;
       block.durationMs = m.ms;
