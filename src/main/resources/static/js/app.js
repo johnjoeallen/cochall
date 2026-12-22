@@ -16,6 +16,7 @@ const state = {
   view: 'conversation', // conversation | dashboard | keys | demo | admin
   adminPage: null, // the administration page on show (a path under /admin) when view is 'admin'
   adminOpen: false, // the Administration branch of the sidebar is expanded
+  demoOpen: false, // and the Demo one
   hosts: HOSTS.map((x) => ({ ...x })),
   conversations: [],
   activeId: null,
@@ -1722,12 +1723,21 @@ const ADMIN_PAGES = [
   { path: '/admin/hosts', label: 'Hosts' },
   { path: '/admin/users', label: 'Users' },
   { path: '/admin/terminal-programs', label: 'Terminal programs' },
-  { path: '/admin/demo', label: 'Demo machines' },
   { path: '/admin/audit', label: 'Audit log' },
+];
+// Demos have a sidebar branch of their own.
+const DEMO_PAGES = [
+  { path: '/admin/demo', label: 'Machines' },
+  { path: '/admin/demo/users', label: 'Users' },
 ];
 // The account page is not an administration page, but everyone's, and it is shown the same way: in the frame beside the sidebar.
 const ACCOUNT_PAGE = { path: '/account', label: 'Account' };
-const adminPageFor = (path) => (path === ACCOUNT_PAGE.path ? ACCOUNT_PAGE : ADMIN_PAGES.find((p) => path === p.path || path.startsWith(p.path + '/')));
+const adminPageFor = (path) => {
+  if (path === ACCOUNT_PAGE.path) return ACCOUNT_PAGE;
+  const pages = [...ADMIN_PAGES, ...DEMO_PAGES];
+  // The exact page first: /admin/demo/users is its own page, not part of /admin/demo.
+  return pages.find((p) => path === p.path) || pages.find((p) => path.startsWith(p.path + '/'));
+};
 const accountOpen = () => state.view === 'admin' && state.adminPage === ACCOUNT_PAGE.path;
 
 function openAdmin(path) {
@@ -1735,7 +1745,8 @@ function openAdmin(path) {
   if (!page) return;
   state.view = 'admin';
   state.adminPage = page.path;
-  if (page !== ACCOUNT_PAGE) state.adminOpen = true; // the account page is not under Administration
+  if (DEMO_PAGES.includes(page)) state.demoOpen = true;
+  else if (page !== ACCOUNT_PAGE) state.adminOpen = true; // the account page is under neither branch
   state.selected = null;
   history.replaceState(null, '', '#' + path.replace(/^\//, '')); // so a reload comes back to the same page
   const frame = document.getElementById('admin-frame');
@@ -1754,15 +1765,16 @@ function renderAdmin() {
   }
 }
 
-/** The Administration branch: a parent that expands to its pages. */
-function adminTree() {
-  const open = state.adminOpen || (state.view === 'admin' && !accountOpen());
+/** A sidebar branch of server-rendered pages: a parent that expands to them. */
+function pageTree(label, pages, openKey) {
+  const inside = state.view === 'admin' && pages.some((p) => p.path === state.adminPage);
+  const open = state[openKey] || inside;
   return [
     h('button', {
-      class: 'nav-item conv nav-group' + (state.view === 'admin' && !accountOpen() ? ' current-group' : ''), 'aria-expanded': String(open),
-      onclick: () => { state.adminOpen = !open; renderNav(); },
-    }, h('span', { class: 'chev', text: open ? '▾' : '▸' }), 'Administration'),
-    ...(open ? ADMIN_PAGES.map((p) => h('button', {
+      class: 'nav-item conv nav-group' + (inside ? ' current-group' : ''), 'aria-expanded': String(open),
+      onclick: () => { state[openKey] = !open; renderNav(); },
+    }, h('span', { class: 'chev', text: open ? '▾' : '▸' }), label),
+    ...(open ? pages.map((p) => h('button', {
       class: 'nav-item conv sub' + (state.view === 'admin' && state.adminPage === p.path ? ' current' : ''),
       onclick: () => openAdmin(p.path),
     }, p.label)) : []),
@@ -1799,7 +1811,7 @@ function renderNav() {
     h('div', { class: 'nav-title', text: 'Workspace' }),
     h('button', { class: 'nav-item conv' + (state.view === 'dashboard' ? ' current' : ''), onclick: () => { state.view = 'dashboard'; render(); }, text: 'Dashboard' }),
     h('button', { class: 'nav-item conv' + (accountOpen() ? ' current' : ''), title: 'Your passkeys and password', onclick: () => openAdmin(ACCOUNT_PAGE.path), text: 'Account' }),
-    ...(state.me?.admin ? adminTree() : []),
+    ...(state.me?.admin ? [...pageTree('Demo', DEMO_PAGES, 'demoOpen'), ...pageTree('Administration', ADMIN_PAGES, 'adminOpen')] : []),
   );
 }
 

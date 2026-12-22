@@ -38,22 +38,22 @@ public class AdminUsersController {
         DemoSignupService demo = demos.getIfAvailable();
         if (demo == null) {
             m.addAttribute("error", "Demos are not switched on for this server.");
-            return page(m, req);
+            return demoPage(m, req);
         }
         try {
             demo.createInvite(p.getName(), note, days, links.baseUrl(req), ClientIp.of(req), username);
         } catch (IllegalArgumentException e) {
             m.addAttribute("error", e.getMessage());
-            return page(m, req);
+            return demoPage(m, req);
         }
-        return "redirect:/admin/users"; // the new link is the first row of the list, with a Copy button
+        return "redirect:/admin/demo/users"; // the new link is the first row of the list, with a Copy button
     }
 
     /** Ends a demo account now: it cannot sign in any more, and within a minute its machines (and, on the shared machine, its account and files) are removed. */
     @PostMapping("/admin/users/{id}/end-demo")
     String endDemo(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
         if (accounts.endDemo(id)) audit.record(p.getName(), "demo.account.end", id.toString(), "ended by an administrator", ClientIp.of(req));
-        return "redirect:/admin/users";
+        return "redirect:/admin/demo/users";
     }
 
     /** Removes every passkey of an account, so it signs in with its password again (for someone who has lost their devices and their mailbox). */
@@ -70,7 +70,7 @@ public class AdminUsersController {
     String revokeDemoLink(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
         DemoSignupService demo = demos.getIfAvailable();
         if (demo != null) demo.revokeInvite(id, p.getName(), ClientIp.of(req));
-        return "redirect:/admin/users";
+        return "redirect:/admin/demo/users";
     }
 
     @GetMapping("/admin/users")
@@ -93,18 +93,28 @@ public class AdminUsersController {
         return page(m, req); // rendered directly, never redirected, so the one-time password is not stored in a session
     }
 
-    private String page(Model m, jakarta.servlet.http.HttpServletRequest req) {
+    @GetMapping("/admin/demo/users")
+    String demoUsers(Model m, jakarta.servlet.http.HttpServletRequest req) {
+        return demoPage(m, req);
+    }
+
+    private String demoPage(Model m, jakarta.servlet.http.HttpServletRequest req) {
         m.addAttribute("baseUrl", links.baseUrl(req));
-        var everyone = users.findAllByOrderByUsernameAsc();
-        m.addAttribute("accounts", everyone.stream().filter(a -> !a.demo()).toList());
-        m.addAttribute("demoAccounts", everyone.stream().filter(AppUser::demo).toList());
-        m.addAttribute("passkeyCounts", passkeys.counts());
-        m.addAttribute("admins", users.countByAdminTrueAndEnabledTrue());
+        m.addAttribute("demoAccounts", users.findAllByOrderByUsernameAsc().stream().filter(AppUser::demo).toList());
         DemoSignupService demo = demos.getIfAvailable();
         m.addAttribute("demoLinks", demo != null);
         m.addAttribute("sharedMachine", shared.getIfAvailable() != null);
         m.addAttribute("invites", demo == null ? java.util.List.of() : demo.invites());
         m.addAttribute("demoNotes", demo == null ? java.util.Map.of() : demo.notesByAccount());
+        return "demo-users";
+    }
+
+    private String page(Model m, jakarta.servlet.http.HttpServletRequest req) {
+        m.addAttribute("baseUrl", links.baseUrl(req));
+        var everyone = users.findAllByOrderByUsernameAsc();
+        m.addAttribute("accounts", everyone.stream().filter(a -> !a.demo()).toList());
+        m.addAttribute("passkeyCounts", passkeys.counts());
+        m.addAttribute("admins", users.countByAdminTrueAndEnabledTrue());
         return "users";
     }
 }

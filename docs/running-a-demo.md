@@ -95,7 +95,7 @@ into every VM `vm.sh build` makes there, so rebuilding does not change what Coch
    `COCHALL_DEMO_CONTROL_HOST_KEY` has them copied into the database the first time it starts with an empty list; after that those
    settings are not read, and the page is where machines change.
 
-3. On the Users page, make a **demo link** for a named person and send it to them (below). When they open it and press the button,
+3. On the Demo users page, make a **demo link** for a named person and send it to them (below). When they open it and press the button,
    they have an account on every machine, and the sidebar offers one button per distribution.
 
 A demo user can use nothing but their own demo accounts, and an administrator cannot grant them anything else or be one. Demo hosts
@@ -104,17 +104,17 @@ demo accounts is `COCHALL_DEMO_MAX_ACCOUNTS` (0, no cap, by default).
 
 ## Demo links
 
-An administrator makes a link on the Users page (Demo links) and sends it however they like. It needs `COCHALL_DEMO_ENABLED=true`,
+An administrator makes a link on the Demo users page (**Demo → Users** in the sidebar, under Demo links) and sends it however they like. It needs `COCHALL_DEMO_ENABLED=true`,
 and a **username is required**: it becomes both the person's Cochall username's counterpart on the machines and their Linux account name.
 
-The Users page keeps demo users apart from ordinary ones: a **Demo users** table shows who each is for (the note typed when the link was made), the account, its state and when the demo ends, with an **End demo** button. A demo account can only be made by a link, so the create-an-account form has no demo option.
+The Demo users page keeps demo users apart from ordinary ones: a **Demo users** table shows who each is for (the note typed when the link was made), the account, its state and when the demo ends, with an **End demo** button. A demo account can only be made by a link, so the create-an-account form has no demo option.
 
 - **One person per link.** The first press of "Start my demo" (opening the link only shows the button, so chat and mail scanners cannot start a demo) creates a demo account that lasts as long as the link is good and signs them in. The Cochall account has a placeholder address (`demo-xxxx@invite.invalid`) that can never receive mail.
 - **Checked when the link is made.** The username must be 3 to 31 lower case letters, digits, `-` or `_`, starting with a letter, not a name the machines use themselves, and free. A link that cannot work is never made.
 - **Going back.** Pressing the same link again signs in to that same demo while it runs, without extending it. If the demo has ended but the link is still good, the next press starts a new one.
 - **The link's own life.** The administrator picks 1 to 30 days (7 by default). After that, or once revoked, the link does nothing and says to ask whoever sent it. Revoking also ends the demo: the account and its files are removed from every machine within a minute.
-- **Copy it any time.** The link is kept while it works, so the list on the Users page has a **Copy link** button beside **Revoke**. Anyone who can read the database can therefore read a working link, which is acceptable for a throwaway demo account that can only use the demo machines; the link is forgotten when it is revoked or runs out. The list shows who each link was made for (your note, visible only to administrators), its state and the account it started. Making and revoking are audited (`demo.invite.create`, `demo.invite.revoke`), without the link or the note.
-- **Ending a demo.** An administrator can end a demo from the Users page. The account is unusable at once, and the sweeper removes it, its accounts on every machine and their files within a minute. If a machine cannot be reached the account is kept and removed on a later sweep, so no files are forgotten.
+- **Copy it any time.** The link is kept while it works, so the list on the Demo users page has a **Copy link** button beside **Revoke**. Anyone who can read the database can therefore read a working link, which is acceptable for a throwaway demo account that can only use the demo machines; the link is forgotten when it is revoked or runs out. The list shows who each link was made for (your note, visible only to administrators), its state and the account it started. Making and revoking are audited (`demo.invite.create`, `demo.invite.revoke`), without the link or the note.
+- **Ending a demo.** An administrator can end a demo from the Demo users page. The account is unusable at once, and the sweeper removes it, its accounts on every machine and their files within a minute. If a machine cannot be reached the account is kept and removed on a later sweep, so no files are forgotten.
 
 ## Cochall on another machine (the PR preview on spitfire, the machines on tornado)
 

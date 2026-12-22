@@ -72,13 +72,12 @@ class AdminUsersPageTests {
         var ordinary = accounts.createUser("ordinary-one", "ordinary-one@example.test", false).user();
         var named = demoFor("Sam from Acme");
         var unnamed = demoFor("");
-        String html = page();
-        int split = html.indexOf("<h2>Demo users</h2>");
-        assertThat(split).as("a Demo users section").isPositive();
-        String ordinaryPart = html.substring(0, split), demoPart = html.substring(split);
-        assertThat(ordinaryPart).contains(ordinary.username()).doesNotContain(named.username()).doesNotContain(unnamed.username());
-        assertThat(demoPart).contains(named.username()).contains("Sam from Acme").contains(unnamed.username()).contains("(no note)");
-        assertThat(demoPart).as("the demo table is the one with the For column").contains("<th>For</th><th>Account</th>");
+        String ordinaryPage = page();
+        String demoPage = mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(ordinaryPage).contains(ordinary.username()).doesNotContain(named.username()).doesNotContain(unnamed.username()).doesNotContain("<h2>Demo");
+        assertThat(demoPage).doesNotContain(ordinary.username()).contains("<h2>Demo users</h2>")
+                .contains(named.username()).contains("Sam from Acme").contains(unnamed.username()).contains("(no note)")
+                .as("the demo table is the one with the For column").contains("<th>For</th><th>Account</th>");
     }
 
     @Test

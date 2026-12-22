@@ -248,7 +248,7 @@ class SharedMachineTests {
 
     @Test
     void everyAdminPageCanHideItsLinksOutWhenTheAppShowsItBesideItsSidebar() throws Exception {
-        for (String path : new String[] { "/admin/users", "/admin/hosts", "/admin/demo", "/admin/audit", "/admin/terminal-programs" }) {
+        for (String path : new String[] { "/admin/users", "/admin/hosts", "/admin/demo", "/admin/demo/users", "/admin/audit", "/admin/terminal-programs" }) {
             mvc.perform(get(path).with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
                     .andExpect(content().string(org.hamcrest.Matchers.containsString("class=\"admin-nav\"")))
                     .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/embedded.js")));
@@ -278,7 +278,7 @@ class SharedMachineTests {
 
     @Test
     void theDemoLinkFormAsksForTheUsername() throws Exception {
-        mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
+        mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Username on the shared demo machine")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"username\"")));
     }
@@ -288,7 +288,7 @@ class SharedMachineTests {
         String who = name();
         mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf())
                 .param("note", "Dana").param("days", "10").param("username", who)).andExpect(status().is3xxRedirection());
-        String page = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
+        String page = mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
         Matcher m = LINK.matcher(page);
         assertThat(m.find()).as(page).isTrue();
         String token = m.group(1);
@@ -307,7 +307,7 @@ class SharedMachineTests {
     private String link(String username, int days) throws Exception {
         mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf())
                 .param("note", "n").param("days", String.valueOf(days)).param("username", username)).andExpect(status().is3xxRedirection());
-        String page = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
+        String page = mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
         Matcher m = LINK.matcher(page);
         assertThat(m.find()).as(page).isTrue();
         return m.group(1);

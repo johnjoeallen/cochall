@@ -88,8 +88,8 @@ class DemoInviteTests {
     private String makeLink(int days) throws Exception {
         String who = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         mvc.perform(post("/admin/users/demo-links").with(user("boss").roles("ADMIN")).with(csrf()).param("note", "Dana from Acme").param("days", String.valueOf(days)).param("username", who))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/users"));
-        String page = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/admin/demo/users"));
+        String page = mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         Matcher m = LINK.matcher(page);
         assertThat(m.find()).as(page).isTrue();
         assertThat(page).contains("data-link=\"https://public.example.test/demo/activate?token=" + m.group(1));
@@ -217,23 +217,23 @@ class DemoInviteTests {
         String hash = "encode(sha256(?::bytea), 'hex')";
         byte[] bytes = token.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         assertThat(jdbc.queryForObject("select link_token from demo_request where token_hash = " + hash, String.class, bytes)).isEqualTo(token);
-        String page = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
+        String page = mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString();
         assertThat(page).contains("title=\"Copy link\"", "/js/copy-link.js").doesNotContain("Link made (shown once");
 
         // Using the link does not hide it: it can be copied again while the link works.
         press(token);
-        assertThat(mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString()).contains("data-link=\"https://public.example.test/demo/activate?token=" + token);
+        assertThat(mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString()).contains("data-link=\"https://public.example.test/demo/activate?token=" + token);
 
         // Revoking forgets it, and the button goes.
         UUID id = signup.invites().stream().filter(i -> token.equals(i.token())).findFirst().orElseThrow().id();
         mvc.perform(post("/admin/users/demo-links/" + id + "/revoke").with(user("boss").roles("ADMIN")).with(csrf()));
         assertThat(jdbc.queryForObject("select link_token from demo_request where id = ?", String.class, id)).isNull();
-        assertThat(mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString()).doesNotContain(token);
+        assertThat(mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString()).doesNotContain(token);
 
         // A link that has run out shows no token even before the hourly clean-up forgets it.
         String second = makeLink(7);
         jdbc.update("update demo_request set expires_at = now() - interval '1 minute' where link_token = ?", second);
-        assertThat(mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString()).doesNotContain(second);
+        assertThat(mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andReturn().getResponse().getContentAsString()).doesNotContain(second);
     }
 
     @Test
@@ -258,7 +258,7 @@ class DemoInviteTests {
     @Test
     void theUsersPageListsTheLinksWithTheirState() throws Exception {
         makeLink(7);
-        String page = mvc.perform(get("/admin/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String page = mvc.perform(get("/admin/demo/users").with(user("boss").roles("ADMIN"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(page).contains("Demo links", "Dana from Acme", "Waiting to be used", "title=\"Copy link\"", "title=\"Revoke link\"", "<svg");
     }
 }
