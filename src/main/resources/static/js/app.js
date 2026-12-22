@@ -2034,12 +2034,19 @@ function armQuiet(conv, block) {
   block.quietTimer = setTimeout(() => {
     if (!block.running || block.hinted) return;
     block.hinted = true;
-    note(conv, 'Still running, nothing printed for a while', () => h('div', {},
+    const panel = block.quietPanel = note(conv, 'Still running, nothing printed for a while', () => h('div', {},
       h('p', { text: 'If it is waiting for you to type something, it needs a terminal: the conversation cannot send keys to a running program. Otherwise it is just slow.' }),
       h('div', { class: 'toolbar' },
         h('button', { class: 'chip primary', text: 'Open a terminal', onclick: () => openTerminal(conv) }),
+        h('button', { class: 'chip', text: 'Wait', onclick: () => closeNote(panel) }),
         h('button', { class: 'chip', text: 'Stop it', onclick: () => interrupt(conv) }))));
   }, QUIET_MS);
+}
+
+/** The command printed something or is over, so the "still running" panel has nothing left to say. */
+function closeQuiet(block) {
+  if (block.quietPanel) closeNote(block.quietPanel);
+  block.quietPanel = null;
 }
 
 /** This program needs a terminal (or has before). Offer it instead of running it here. */
@@ -2075,6 +2082,7 @@ function scheduleRefresh(block) {
 
 function failBlock(block, message) {
   clearTimeout(block.quietTimer);
+  closeQuiet(block);
   block.running = false;
   block.exit = -1;
   block.durationMs = performance.now() - block.t0 || 0;
@@ -2104,6 +2112,7 @@ function onServerMessage(m) {
         if (block.raw.length >= MAX_DISPLAY) { block.raw = block.raw.slice(0, MAX_DISPLAY); block.truncated = true; }
       } else block.truncated = true;
       scheduleRefresh(block);
+      closeQuiet(block);
       armQuiet(conv, block);
       break;
     }
@@ -2151,6 +2160,7 @@ function onServerMessage(m) {
       const block = conv?.blocks.find((b) => String(b.id) === m.id);
       if (!block) return;
       clearTimeout(block.quietTimer);
+      closeQuiet(block);
       block.running = false;
       block.exit = m.exit;
       block.durationMs = m.ms;
@@ -2171,7 +2181,7 @@ function onServerMessage(m) {
         const pending = conv.blocks.find((b) => String(b.id) === m.id && b.livePending);
         if (pending) { pending.livePending = false; refreshBlock(pending); }
         const running = conv.blocks.find((b) => String(b.id) === m.id && b.running);
-        if (running) { running.running = false; running.exit = -1; refreshBlock(running); }
+        if (running) { clearTimeout(running.quietTimer); closeQuiet(running); running.running = false; running.exit = -1; refreshBlock(running); }
         if (['AUTH_FAILED', 'HOST_KEY_CHANGED', 'UNREACHABLE', 'REFUSED', 'NO_ACCESS'].includes(m.kind)) conv.status = 'disconnected';
         updateHeader();
         note(conv, m.kind === 'HOST_KEY_CHANGED' ? 'Host key changed: connection blocked' : 'Error', m.message, 'error');
