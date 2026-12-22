@@ -65,12 +65,11 @@ public class ShellApiController {
                 .toList();
     }
 
-    /** For the Wake button, which everyone who may use the host has: whether this host can be woken, and whether it answers now. */
+    /** For the badge on a host's chats and terminals: whether the host answers now, and whether it can be woken if not. */
     @GetMapping("/api/hosts/{name}/power")
     Map<String, Boolean> power(Principal p, @org.springframework.web.bind.annotation.PathVariable String name) {
         Host h = grantedHost(p, name);
-        boolean wakeable = HostPower.wakeable(h);
-        return Map.of("wakeable", wakeable, "up", wakeable && power.reachable(h));
+        return Map.of("wakeable", HostPower.wakeable(h), "up", power.reachable(h));
     }
 
     @PostMapping("/api/hosts/{name}/wake")
