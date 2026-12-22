@@ -56,6 +56,19 @@ public class ShellSession {
     private Run run;
 
 
+    /** A command was sent while another was still running. */
+    public static final class Busy extends IllegalStateException {
+        private final String running;
+
+        Busy(String running) {
+            super("A command is already running in this conversation.");
+            this.running = running;
+        }
+
+        /** The command that is in the way. */
+        public String running() { return running; }
+    }
+
     private static final class Run {
         final String nonce = HexFormat.of().formatHex(randomBytes(16));
         final String start = "@@SHL:S:" + nonce + "@@\n";
@@ -67,7 +80,9 @@ public class ShellSession {
         long emitted;
         boolean truncated;
 
-        Run(Listener l) { this.listener = l; }
+        final String command;
+
+        Run(Listener l, String command) { this.listener = l; this.command = command; }
     }
 
     private static byte[] randomBytes(int n) {
@@ -162,11 +177,11 @@ public class ShellSession {
 
     /** Starts a command. The listener is told when it ends, however it ends. */
     public synchronized void execute(String command, Listener listener) {
-        if (run != null) throw new IllegalStateException("A command is already running in this conversation.");
+        if (run != null) throw new Busy(run.command);
         if (command.getBytes(StandardCharsets.UTF_8).length > MAX_COMMAND_BYTES) throw new IllegalArgumentException("The command is too long.");
         ensureOpen();
         lastUsed = Instant.now();
-        Run r = new Run(listener);
+        Run r = new Run(listener, command);
         run = r;
         String b64 = Base64.getEncoder().encodeToString(command.getBytes(StandardCharsets.UTF_8));
         String line = "printf '" + r.start.replace("\n", "\\n") + "'; "

@@ -210,6 +210,9 @@ class ShellSocketTests {
         // Revoking access ends a command that is running right now.
         ws.sendText(json.writeValueAsString(java.util.Map.of("t", "run", "conv", conv.id().toString(), "id", "3", "cmd", "sleep 300")), true);
         Thread.sleep(500);
+        ws.sendText(json.writeValueAsString(java.util.Map.of("t", "run", "conv", conv.id().toString(), "id", "busy", "cmd", "echo too-soon")), true);
+        JsonNode busy = next(in, "error");
+        assertThat(busy.path("running").asString()).as("the refusal names the command in the way").isEqualTo("sleep 300");
         hosts.revoke(host.id(), created.user().id(), "tester");
         assertThat(next(in, "end").path("exit").asInt()).isEqualTo(-1);
         ws.sendText(json.writeValueAsString(java.util.Map.of("t", "run", "conv", conv.id().toString(), "id", "4", "cmd", "echo again")), true);

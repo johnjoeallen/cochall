@@ -210,6 +210,8 @@ public class ShellSocketHandler extends TextWebSocketHandler {
             } catch (SshFailure e) {
                 if (current != null) audit.recordQuietly(user, "shell.failed", current.account() + "@" + current.host().name(), e.kind().name() + ": " + e.getMessage(), ip);
                 send(out, java.util.Map.of("t", "error", "conv", conv, "id", id, "kind", e.kind().name(), "message", e.getMessage()));
+            } catch (ShellSession.Busy e) {
+                send(out, java.util.Map.of("t", "error", "conv", conv, "id", id, "message", e.getMessage(), "running", e.running()));
             } catch (IllegalArgumentException | IllegalStateException e) {
                 send(out, java.util.Map.of("t", "error", "conv", conv, "id", id, "message", e.getMessage() == null ? "Request refused." : e.getMessage()));
             } catch (RuntimeException e) {
