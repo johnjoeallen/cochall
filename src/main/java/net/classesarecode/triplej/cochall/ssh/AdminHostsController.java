@@ -33,9 +33,11 @@ public class AdminHostsController {
     private final AccessProvisioner provisioner;
     private final net.classesarecode.triplej.cochall.auth.AuditService audit;
     private final SetupScriptLinks setupLinks;
+    private final HostPower power;
 
     AdminHostsController(HostService hosts, SshConnector connector, AppUserRepository users, AccessProvisioner provisioner,
-                         net.classesarecode.triplej.cochall.auth.AuditService audit, SetupScriptLinks setupLinks) {
+                         net.classesarecode.triplej.cochall.auth.AuditService audit, SetupScriptLinks setupLinks, HostPower power) {
+        this.power = power;
         this.setupLinks = setupLinks;
         this.audit = audit;
         this.hosts = hosts;
@@ -115,6 +117,7 @@ public class AdminHostsController {
         m.addAttribute("candidates", all.stream().filter(AppUser::enabled).toList());
         m.addAttribute("adminKey", connector.adminPublicKey(admin(p).id()) + " cochall-admin:" + p.getName());
         m.addAttribute("helper", AccessProvisioner.HELPER);
+        m.addAttribute("relays", hosts.all().stream().filter(x -> !x.isDemo() && !x.id().equals(h.id()) && x.managementAccount() != null).toList());
         if (h.managementAccount() != null) m.addAttribute("setupCommands", setupCommands(h, admin(p)));
         return "host";
     }
@@ -159,6 +162,53 @@ public class AdminHostsController {
         } catch (IllegalArgumentException e) {
             m.addAttribute("error", e.getMessage());
             return page(id, p, m);
+        }
+        return "redirect:/admin/hosts/" + id;
+    }
+
+    /** Whether the host may be powered off, and how it is woken. */
+    @PostMapping("/admin/hosts/{id}/power")
+    String powerSettings(@PathVariable UUID id, @RequestParam(defaultValue = "false") boolean powerOff, @RequestParam(defaultValue = "") String mac,
+                         @RequestParam(required = false) UUID wakeVia, Principal p, Model m, RedirectAttributes flash) {
+        try {
+            boolean was = hosts.find(id).map(Host::powerOff).orElse(false);
+            hosts.setPower(id, powerOff, mac, wakeVia);
+            audit.record(p.getName(), "host.power.set", hostName(id), "power off " + (powerOff ? "on" : "off") + (mac.isBlank() ? "" : ", mac " + mac.strip()));
+            if (was != powerOff) flash.addFlashAttribute("notice", "Saved. Run the setup script on the host again to " + (powerOff ? "allow" : "remove") + " power off there.");
+        } catch (IllegalArgumentException e) {
+            m.addAttribute("error", e.getMessage());
+            return page(id, p, m);
+        }
+        return "redirect:/admin/hosts/" + id;
+    }
+
+    @PostMapping("/admin/hosts/{id}/power/off")
+    String powerOff(@PathVariable UUID id, Principal p, RedirectAttributes flash) {
+        return powerAction(id, p, flash, "host.power.off", h -> { power.powerOff(h, admin(p).id()); return "Powering off " + h.name() + "."; });
+    }
+
+    @PostMapping("/admin/hosts/{id}/power/wake")
+    String wake(@PathVariable UUID id, Principal p, RedirectAttributes flash) {
+        return powerAction(id, p, flash, "host.power.wake", h -> { power.wake(h, admin(p).id()); return "Sent the wake packet to " + h.name() + ". It can take a minute to come up."; });
+    }
+
+    @PostMapping("/admin/hosts/{id}/power/mac")
+    String readMac(@PathVariable UUID id, Principal p, RedirectAttributes flash) {
+        return powerAction(id, p, flash, "host.power.read-mac", h -> {
+            String mac = power.readMacAddress(h, admin(p).id());
+            hosts.setPower(id, h.powerOff(), mac, h.wakeVia());
+            return "MAC address saved: " + mac;
+        });
+    }
+
+    private String powerAction(UUID id, Principal p, RedirectAttributes flash, String event, java.util.function.Function<Host, String> action) {
+        Host h = hosts.find(id).filter(x -> !x.isDemo()).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
+        try {
+            flash.addFlashAttribute("notice", action.apply(h));
+            audit.record(p.getName(), event, h.name(), "");
+        } catch (IllegalArgumentException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+            audit.record(p.getName(), event, h.name(), "failed: " + e.getMessage());
         }
         return "redirect:/admin/hosts/" + id;
     }
@@ -220,7 +270,7 @@ public class AdminHostsController {
         Host h = hosts.find(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
         if (h.managementAccount() == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "This host has no management account.");
         audit.record(p.getName(), "host.setup-script.download", h.name(), "management account " + h.managementAccount());
-        String script = ManagementSetupScript.render(h.name(), h.managementAccount(), connector.adminPublicKey(admin(p).id()), p.getName());
+        String script = ManagementSetupScript.render(h.name(), h.managementAccount(), connector.adminPublicKey(admin(p).id()), p.getName(), h.powerOff());
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + ManagementSetupScript.fileName(h.name()) + "\"")
                 .body(script.getBytes(java.nio.charset.StandardCharsets.UTF_8));

@@ -5,11 +5,13 @@
 #
 #     sudo sh cochall-enable-management-@@HOST@@.sh
 #
-# It is safe to run again. It does exactly four things:
+# It is safe to run again. It does exactly these things:
 #   1. creates the account "@@ACCOUNT@@" if it does not exist (key login only, no password);
 #   2. installs the helper /usr/local/sbin/cochall-authkeys (root-owned, mode 755);
 #   3. lets "@@ACCOUNT@@" run that one helper through sudo, and nothing else (/etc/sudoers.d/cochall-@@ACCOUNT@@);
-#   4. authorises the administrator's public key for "@@ACCOUNT@@".
+#   4. authorises the administrator's public key for "@@ACCOUNT@@";
+#   5. power off is @@POWER_WORD@@ for this host: when on, installs /usr/local/sbin/cochall-poweroff and lets
+#      "@@ACCOUNT@@" run it through sudo too; when off, removes that helper.
 # An older shellogue-authkeys helper and its sudo rule, if the host has them, are left exactly as they are.
 # It contains no secrets: the only key in it is a public key. Read it before you run it.
 set -eu
@@ -18,6 +20,8 @@ ACCOUNT='@@ACCOUNT@@'
 ADMIN_KEY='@@ADMIN_KEY@@'
 ADMIN_TAG='@@ADMIN_TAG@@'
 HELPER=/usr/local/sbin/cochall-authkeys
+POWER_HELPER=/usr/local/sbin/cochall-poweroff
+POWER_OFF=@@POWER_OFF@@
 SUDOERS="/etc/sudoers.d/cochall-$ACCOUNT"
 
 say() { printf '%s\n' "$*"; }
@@ -62,9 +66,26 @@ mkdir -p "$(dirname "$HELPER")"
 mv -f "$tmp" "$HELPER"
 say "installed $HELPER"
 
-# 3. The sudo rule: this one command, as root, for this one account.
+# The power-off helper, only while power off is enabled.
+if [ "$POWER_OFF" = yes ]; then
+    tmp=$(mktemp)
+    cat > "$tmp" <<'COCHALL_POWER_EOF'
+@@POWER_SCRIPT@@
+COCHALL_POWER_EOF
+    chown 0:0 "$tmp"
+    chmod 755 "$tmp"
+    mv -f "$tmp" "$POWER_HELPER"
+    say "installed $POWER_HELPER"
+else
+    rm -f "$POWER_HELPER"
+fi
+
+# 3. The sudo rule: these commands, as root, for this one account.
 rule=$(mktemp)
 printf '%s ALL=(root) NOPASSWD: %s *\n' "$ACCOUNT" "$HELPER" > "$rule"
+if [ "$POWER_OFF" = yes ]; then
+    printf '%s ALL=(root) NOPASSWD: %s ""\n' "$ACCOUNT" "$POWER_HELPER" >> "$rule"
+fi
 if command -v visudo >/dev/null 2>&1; then
     visudo -cf "$rule" >/dev/null || die "sudo rejected the generated rule; nothing was changed in /etc/sudoers.d"
 fi

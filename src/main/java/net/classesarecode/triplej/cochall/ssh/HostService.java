@@ -103,6 +103,27 @@ public class HostService {
         hosts.save(h);
     }
 
+    private static final java.util.regex.Pattern MAC = java.util.regex.Pattern.compile("^[0-9a-f]{2}(:[0-9a-f]{2}){5}$");
+
+    /** The address in the one form that is stored and sent to a host's shell, or null for blank. */
+    static String macAddress(String mac) {
+        String m = mac == null ? "" : mac.strip().toLowerCase(java.util.Locale.ROOT).replace('-', ':');
+        if (m.isEmpty()) return null;
+        if (!MAC.matcher(m).matches()) throw new IllegalArgumentException("A MAC address is six pairs of hex digits, such as 3c:52:82:0a:1b:2c.");
+        return m;
+    }
+
+    @Transactional
+    public void setPower(UUID hostId, boolean powerOff, String mac, UUID wakeVia) {
+        Host h = managed(hostId);
+        if (wakeVia != null) {
+            if (wakeVia.equals(hostId)) throw new IllegalArgumentException("A host that is off cannot wake itself; choose another one.");
+            if (managed(wakeVia).managementAccount() == null) throw new IllegalArgumentException("The host that sends the wake packet needs a management account.");
+        }
+        h.powerSettings(powerOff, macAddress(mac), wakeVia);
+        hosts.save(h);
+    }
+
     /** Allows users to be granted this account on the host. */
     @Transactional
     public void addAccount(UUID hostId, String account) {

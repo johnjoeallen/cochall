@@ -20,6 +20,11 @@ public final class ManagementSetupScript {
 
     /** The script, for a host's management account and the administrator's public key ("ssh-ed25519 AAAA…"). */
     public static String render(String hostName, String account, String adminPublicKey, String adminUsername) throws IOException {
+        return render(hostName, account, adminPublicKey, adminUsername, false);
+    }
+
+    /** With {@code powerOff}, the script also installs the power-off helper and its sudo rule; without it, removes the helper. */
+    public static String render(String hostName, String account, String adminPublicKey, String adminUsername, boolean powerOff) throws IOException {
         if (hostName == null || !HOST.matcher(hostName).matches()) throw new IllegalArgumentException("Invalid host name.");
         if (account == null) throw new IllegalArgumentException("This host has no management account.");
         HostService.validateAccount(account);
@@ -34,6 +39,9 @@ public final class ManagementSetupScript {
                 .replace("@@ACCOUNT@@", account)
                 .replace("@@ADMIN_TAG@@", adminUsername)
                 .replace("@@ADMIN_KEY@@", adminPublicKey.strip() + " cochall-admin:" + adminUsername)
+                .replace("@@POWER_OFF@@", powerOff ? "yes" : "no")
+                .replace("@@POWER_WORD@@", powerOff ? "on" : "off")
+                .replace("@@POWER_SCRIPT@@", text("provisioner/cochall-poweroff").stripTrailing())
                 .replace("@@HELPER_SCRIPT@@", helper.stripTrailing());
     }
 

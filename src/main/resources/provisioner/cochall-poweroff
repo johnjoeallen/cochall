@@ -1,0 +1,9 @@
+#!/bin/sh
+# cochall-poweroff
+#
+# Installed on a target host and run through sudo by Cochall's management account. It takes no arguments and
+# powers the host off a moment later, so that the connection that asked has time to hear that it was accepted.
+set -eu
+[ "$#" -eq 0 ] || { echo "takes no arguments" >&2; exit 2; }
+command -v poweroff >/dev/null 2>&1 || { echo "no poweroff command" >&2; exit 3; }
+nohup sh -c 'sleep 2; poweroff' >/dev/null 2>&1 &

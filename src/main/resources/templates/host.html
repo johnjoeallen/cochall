@@ -108,6 +108,28 @@
     </section>
 
     <section class="panel">
+    <h2>Power</h2>
+    <form method="post" th:action="@{/admin/hosts/{id}/power(id=${host.id()})}">
+      <label th:if="${host.managementAccount() != null}"><input type="checkbox" name="powerOff" value="true" th:checked="${host.powerOff()}"> Allow power off</label>
+      <label for="mac">MAC address, for Wake-on-LAN</label>
+      <input id="mac" name="mac" type="text" autocomplete="off" th:value="${host.macAddress()}" placeholder="3c:52:82:0a:1b:2c">
+      <label for="wakeVia">Host that sends the wake packet (on the same network, and left on)</label>
+      <select id="wakeVia" name="wakeVia">
+        <option value="">None</option>
+        <option th:each="r : ${relays}" th:value="${r.id()}" th:text="${r.name()}" th:selected="${r.id().equals(host.wakeVia())}">host</option>
+      </select>
+      <button type="submit">Save</button>
+    </form>
+    <form method="post" th:if="${host.managementAccount() != null}" th:action="@{/admin/hosts/{id}/power/mac(id=${host.id()})}"><button type="submit">Read the MAC address from the host</button></form>
+    <p class="muted">Wake-on-LAN also has to be switched on in the host's firmware and network card.</p>
+    <form method="post" th:if="${host.macAddress() != null and host.wakeVia() != null}" th:action="@{/admin/hosts/{id}/power/wake(id=${host.id()})}"><button type="submit">Wake</button></form>
+    <form method="post" th:if="${host.powerOff() and host.managementAccount() != null}" th:action="@{/admin/hosts/{id}/power/off(id=${host.id()})}">
+      <label><input type="checkbox" required> Yes, power off <span th:text="${host.name()}">host</span> and everything running on it</label>
+      <button type="submit" style="background:#8a3b37">Power off</button>
+    </form>
+    </section>
+
+    <section class="panel">
     <h2>Remove this host</h2>
     <form method="post" th:action="@{/admin/hosts/{id}/delete(id=${host.id()})}">
       <button type="submit" style="background:#8a3b37">Delete host and end all its shells</button>

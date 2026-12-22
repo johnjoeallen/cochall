@@ -312,6 +312,18 @@ class ShellTests {
         // The new helper took over from the older one: its lines carry the new tag, and the older tag is gone.
         assertThat(sh("cat /home/tester/.ssh/authorized_keys")).contains(" cochall:alice").doesNotContain(" shellogue:");
 
+        // Power off is only there while it is enabled, and the helper takes no arguments.
+        target.copyFileToContainer(org.testcontainers.images.builder.Transferable.of(
+                ManagementSetupScript.render("harness", "fleet-ops", key, "setup-admin", true)), "/tmp/power.sh");
+        var power = target.execInContainer("sh", "/tmp/power.sh");
+        assertThat(power.getExitCode()).as(power.getStderr()).isZero();
+        assertThat(sh("cat /etc/sudoers.d/cochall-fleet-ops")).contains("/usr/local/sbin/cochall-poweroff \"\"");
+        assertThat(sh("stat -c '%U %a' /usr/local/sbin/cochall-poweroff")).contains("root 755");
+        assertThat(target.execInContainer("sh", "/usr/local/sbin/cochall-poweroff", "now").getExitCode()).isEqualTo(2);
+        assertThat(target.execInContainer("sh", "/tmp/enable.sh").getExitCode()).isZero();
+        assertThat(sh("cat /etc/sudoers.d/cochall-fleet-ops")).doesNotContain("poweroff");
+        assertThat(sh("ls /usr/local/sbin")).doesNotContain("cochall-poweroff");
+
         // It refuses to turn an existing system account into a management account.
         target.copyFileToContainer(org.testcontainers.images.builder.Transferable.of(
                 ManagementSetupScript.render("harness", "daemon", key, "setup-admin")), "/tmp/sys.sh");

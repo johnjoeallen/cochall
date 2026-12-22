@@ -399,6 +399,10 @@ demo-vm/, demo-images/files          demo machine build and the sample files new
 docs/                               plan, threat model, ADRs and guides
 ```
 
+## Power
+
+An administrator can wake and power off a host from its page under **Administration**. Power off is off until it is allowed on that page, after which the host's setup script has to be run again. Wake-on-LAN needs the host's MAC address (Cochall can read it while the host is up), another managed host on the same network with `wakeonlan` or `python3` to send the packet, and Wake-on-LAN switched on in the sleeping host's firmware and network card.
+
 ## Stack
 
 Spring Boot 4.2 on Java 25, PostgreSQL with Flyway, Spring Security. Apache MINA SSHD is the SSH library, commonmark-java parses markdown files on the server, and [xterm.js](https://github.com/xtermjs/xterm.js) 6.0.0 and its fit add-on 0.11.0 provide the terminal view; both are MIT licensed, © the xterm.js authors and earlier contributors (vendored under `static/vendor/xterm/` with their [licence](src/main/resources/static/vendor/xterm/LICENSE), not installed through npm). The fonts are Archivo and JetBrains Mono, bundled under `static/fonts/` with their licences.
