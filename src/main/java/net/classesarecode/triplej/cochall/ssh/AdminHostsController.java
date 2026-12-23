@@ -189,7 +189,7 @@ public class AdminHostsController {
 
     @PostMapping("/admin/hosts/{id}/power/wake")
     String wake(@PathVariable UUID id, Principal p, RedirectAttributes flash) {
-        return powerAction(id, p, flash, "host.power.wake", h -> { power.wake(h, admin(p).id()); return "Sent the wake packet to " + h.name() + ". It can take a minute to come up."; });
+        return powerAction(id, p, flash, "host.power.wake", h -> { power.wake(h); return "Sent the wake packet to " + h.name() + ". It can take a minute to come up."; });
     }
 
     @PostMapping("/admin/hosts/{id}/power/mac")
@@ -270,7 +270,7 @@ public class AdminHostsController {
         Host h = hosts.find(id).orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
         if (h.managementAccount() == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "This host has no management account.");
         audit.record(p.getName(), "host.setup-script.download", h.name(), "management account " + h.managementAccount());
-        String script = ManagementSetupScript.render(h.name(), h.managementAccount(), connector.adminPublicKey(admin(p).id()), p.getName(), h.powerOff());
+        String script = ManagementSetupScript.render(h.name(), h.managementAccount(), connector.adminPublicKey(admin(p).id()), p.getName(), connector.wakePublicKey(), h.powerOff());
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + ManagementSetupScript.fileName(h.name()) + "\"")
                 .body(script.getBytes(java.nio.charset.StandardCharsets.UTF_8));

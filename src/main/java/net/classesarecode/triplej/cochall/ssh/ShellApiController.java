@@ -77,7 +77,7 @@ public class ShellApiController {
         Host h = grantedHost(p, name);
         if (!limiter.tryAcquire(p.getName())) return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         try {
-            power.wake(h, user(p).id());
+            power.wake(h);
         } catch (IllegalArgumentException e) {
             audit.record(p.getName(), "host.power.wake", h.name(), "failed: " + e.getMessage());
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));

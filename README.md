@@ -401,7 +401,7 @@ docs/                               plan, threat model, ADRs and guides
 
 ## Power
 
-An administrator can wake and power off a host from its page under **Administration**. Power off is off until it is allowed on that page, after which the host's setup script has to be run again. Wake-on-LAN needs the host's MAC address (Cochall can read it while the host is up), another managed host on the same network with `wakeonlan` or `python3` to send the packet, and Wake-on-LAN switched on in the sleeping host's firmware and network card.
+An administrator can wake and power off a host from its page under **Administration**. Power off is off until it is allowed on that page, after which the host's setup script has to be run again. Wake-on-LAN needs the host's MAC address (Cochall can read it while the host is up), another managed host on the same network with `wakeonlan` or `python3` to send the packet (run its setup script, which installs Cochall's wake key: that key can only run `cochall-wake`), and Wake-on-LAN switched on in the sleeping host's firmware and network card.
 
 ## Stack
 

@@ -1,0 +1,39 @@
+#!/bin/sh
+# cochall-wake
+#
+# Installed on a target host and set as the forced command of Cochall's wake key in the management account's
+# authorized_keys, so that key can do this and nothing else. It needs no root. What Cochall asked for arrives in
+# SSH_ORIGINAL_COMMAND and must be one MAC address, to which a Wake-on-LAN packet is sent.
+set -eu
+mac="${SSH_ORIGINAL_COMMAND:-}"
+h='[0-9a-f][0-9a-f]'
+case "$mac" in
+    $h:$h:$h:$h:$h:$h) ;;
+    *) echo "not a MAC address" >&2; exit 2 ;;
+esac
+
+# The limited broadcast address and that of each subnet this host is on: 255.255.255.255 alone leaves by one
+# interface only, which need not be the sleeping host's.
+to="255.255.255.255 $(ip -o -4 addr show up 2>/dev/null | sed -n 's/.* brd \([0-9.]*\).*/\1/p')"
+
+if command -v wakeonlan >/dev/null 2>&1; then
+    sent=
+    for b in $to; do wakeonlan -i "$b" "$mac" >/dev/null && sent=1; done
+    [ -n "$sent" ]
+elif command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+packet = bytes([255]) * 6 + bytes.fromhex(sys.argv[1].replace(":", "")) * 16
+sent = 0
+for to in sys.argv[2:]:
+    try:
+        s.sendto(packet, (to, 9))
+        sent += 1
+    except OSError as e:
+        print(to, e, file=sys.stderr)
+sys.exit(0 if sent else 1)' "$mac" $to
+else
+    echo "install wakeonlan or python3 on this host" >&2
+    exit 127
+fi

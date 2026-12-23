@@ -90,16 +90,30 @@ public class SshConnector {
         return open(host, host.managementAccount(), () -> adminKeyPair(adminId));
     }
 
+    static final String WAKE_KEY = "wake";
+
+    /** Opens a session to a host's management account with Cochall's own wake key, which can only send a wake packet. */
+    public ClientSession connectWake(Host host) {
+        if (host.managementAccount() == null) throw new SshFailure(SshFailure.Kind.NO_ACCESS, "This host has no management account.");
+        return open(host, host.managementAccount(), () -> serviceKeyPair(WAKE_KEY, "cochall-wake"));
+    }
+
+    /** The public half of the wake key, which a host's setup script installs. */
+    public String wakePublicKey() {
+        serviceKeyPair(WAKE_KEY, "cochall-wake");
+        return serviceKeys.findById(WAKE_KEY).orElseThrow().publicKey();
+    }
+
     static final String CONTROL_KEY = "sandbox-control";
 
     /** Opens a session to the sandbox VM's control account with Cochall's own control key. The caller closes it. */
     public ClientSession connectControl(Host control, String account) {
-        return open(control, account, this::controlKeyPair);
+        return open(control, account, () -> serviceKeyPair(CONTROL_KEY, "shellogue-sandbox-control"));
     }
 
     /** The public half of the key that must be installed on the sandbox VM (restricted to its one command). */
     public String controlPublicKey() {
-        controlKeyPair();
+        serviceKeyPair(CONTROL_KEY, "shellogue-sandbox-control");
         return serviceKeys.findById(CONTROL_KEY).orElseThrow().publicKey();
     }
 
@@ -108,15 +122,16 @@ public class SshConnector {
         return KeyUtils.getFingerPrint(parse(publicKeyLine));
     }
 
-    private synchronized KeyPair controlKeyPair() {
-        var stored = serviceKeys.findById(CONTROL_KEY);
+    /** A key Cochall holds for itself, made on first use. */
+    private synchronized KeyPair serviceKeyPair(String name, String comment) {
+        var stored = serviceKeys.findById(name);
         if (stored.isPresent()) {
             KeyPair kp = load(stored.get().privateKey());
             if (kp != null) return kp;
-            serviceKeys.deleteById(CONTROL_KEY);
+            serviceKeys.deleteById(name); // encrypted under a previous secret: replace it
         }
-        var fresh = generate("shellogue-sandbox-control");
-        serviceKeys.save(new ServiceKey(CONTROL_KEY, PublicKeyEntry.toString(fresh.pair().getPublic()), fresh.encryptedPrivate()));
+        var fresh = generate(comment);
+        serviceKeys.save(new ServiceKey(name, PublicKeyEntry.toString(fresh.pair().getPublic()), fresh.encryptedPrivate()));
         return fresh.pair();
     }
 

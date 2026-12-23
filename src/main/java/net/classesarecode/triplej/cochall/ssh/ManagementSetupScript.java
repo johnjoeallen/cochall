@@ -18,18 +18,17 @@ public final class ManagementSetupScript {
 
     private ManagementSetupScript() { }
 
-    /** The script, for a host's management account and the administrator's public key ("ssh-ed25519 AAAA…"). */
-    public static String render(String hostName, String account, String adminPublicKey, String adminUsername) throws IOException {
-        return render(hostName, account, adminPublicKey, adminUsername, false);
-    }
-
-    /** With {@code powerOff}, the script also installs the power-off helper and its sudo rule; without it, removes the helper. */
-    public static String render(String hostName, String account, String adminPublicKey, String adminUsername, boolean powerOff) throws IOException {
+    /**
+     * The script, for a host's management account, the administrator's public key ("ssh-ed25519 AAAA…") and Cochall's
+     * wake key. With {@code powerOff}, the script also installs the power-off helper and its sudo rule; without it, removes the helper. */
+    public static String render(String hostName, String account, String adminPublicKey, String adminUsername, String wakePublicKey, boolean powerOff) throws IOException {
         if (hostName == null || !HOST.matcher(hostName).matches()) throw new IllegalArgumentException("Invalid host name.");
         if (account == null) throw new IllegalArgumentException("This host has no management account.");
         HostService.validateAccount(account);
         if (adminUsername == null || !TAG.matcher(adminUsername).matches()) throw new IllegalArgumentException("Invalid administrator name.");
         if (adminPublicKey == null || !KEY.matcher(adminPublicKey.strip()).matches()) throw new IllegalArgumentException("Invalid administrator key.");
+
+        if (wakePublicKey == null || !KEY.matcher(wakePublicKey.strip()).matches()) throw new IllegalArgumentException("Invalid wake key.");
 
         String helper = text("provisioner/cochall-authkeys");
         String template = text("provisioner/enable-management.sh.tmpl");
@@ -39,6 +38,8 @@ public final class ManagementSetupScript {
                 .replace("@@ACCOUNT@@", account)
                 .replace("@@ADMIN_TAG@@", adminUsername)
                 .replace("@@ADMIN_KEY@@", adminPublicKey.strip() + " cochall-admin:" + adminUsername)
+                .replace("@@WAKE_KEY@@", wakePublicKey.strip())
+                .replace("@@WAKE_SCRIPT@@", text("provisioner/cochall-wake").stripTrailing())
                 .replace("@@POWER_OFF@@", powerOff ? "yes" : "no")
                 .replace("@@POWER_WORD@@", powerOff ? "on" : "off")
                 .replace("@@POWER_SCRIPT@@", text("provisioner/cochall-poweroff").stripTrailing())

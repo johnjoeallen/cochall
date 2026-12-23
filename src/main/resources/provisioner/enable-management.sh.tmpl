@@ -11,14 +11,18 @@
 #   3. lets "@@ACCOUNT@@" run that one helper through sudo, and nothing else (/etc/sudoers.d/cochall-@@ACCOUNT@@);
 #   4. authorises the administrator's public key for "@@ACCOUNT@@";
 #   5. power off is @@POWER_WORD@@ for this host: when on, installs /usr/local/sbin/cochall-poweroff and lets
-#      "@@ACCOUNT@@" run it through sudo too; when off, removes that helper.
+#      "@@ACCOUNT@@" run it through sudo too; when off, removes that helper;
+#   6. installs /usr/local/bin/cochall-wake and authorises Cochall's wake key for "@@ACCOUNT@@", limited to
+#      running that one program, which sends a Wake-on-LAN packet (no root).
 # An older shellogue-authkeys helper and its sudo rule, if the host has them, are left exactly as they are.
-# It contains no secrets: the only key in it is a public key. Read it before you run it.
+# It contains no secrets: the only keys in it are public keys. Read it before you run it.
 set -eu
 
 ACCOUNT='@@ACCOUNT@@'
 ADMIN_KEY='@@ADMIN_KEY@@'
 ADMIN_TAG='@@ADMIN_TAG@@'
+WAKE_KEY='@@WAKE_KEY@@'
+WAKE_HELPER=/usr/local/bin/cochall-wake
 HELPER=/usr/local/sbin/cochall-authkeys
 POWER_HELPER=/usr/local/sbin/cochall-poweroff
 POWER_OFF=@@POWER_OFF@@
@@ -80,6 +84,17 @@ else
     rm -f "$POWER_HELPER"
 fi
 
+# The wake program, the only thing the wake key can run.
+tmp=$(mktemp)
+cat > "$tmp" <<'COCHALL_WAKE_EOF'
+@@WAKE_SCRIPT@@
+COCHALL_WAKE_EOF
+chown 0:0 "$tmp"
+chmod 755 "$tmp"
+mkdir -p "$(dirname "$WAKE_HELPER")"
+mv -f "$tmp" "$WAKE_HELPER"
+say "installed $WAKE_HELPER"
+
 # 3. The sudo rule: these commands, as root, for this one account.
 rule=$(mktemp)
 printf '%s ALL=(root) NOPASSWD: %s *\n' "$ACCOUNT" "$HELPER" > "$rule"
@@ -94,21 +109,23 @@ chmod 440 "$rule"
 mv -f "$rule" "$SUDOERS"
 say "wrote $SUDOERS"
 
-# 4. The administrator's key. Only this administrator's own line is replaced; other keys are left alone.
+# 4. The keys. Only this administrator's own line and the wake key's are replaced; other keys are left alone.
 group=$(id -gn "$ACCOUNT")
 umask 077
 mkdir -p "$home/.ssh"
 file="$home/.ssh/authorized_keys"
 keys=$(mktemp "$home/.ssh/.cochall.XXXXXX")
 if [ -f "$file" ]; then
-    grep -Ev " (cochall|shellogue)-admin:$ADMIN_TAG\$" "$file" > "$keys" || true
+    grep -Ev " (cochall|shellogue)-admin:$ADMIN_TAG\$| cochall-wake\$" "$file" > "$keys" || true
 fi
 printf '%s\n' "$ADMIN_KEY" >> "$keys"
+# restrict: no terminal and no forwarding of any kind.
+printf 'restrict,command="%s" %s cochall-wake\n' "$WAKE_HELPER" "$WAKE_KEY" >> "$keys"
 chown "$ACCOUNT:$group" "$home/.ssh" "$keys"
 chmod 700 "$home/.ssh"
 chmod 600 "$keys"
 mv -f "$keys" "$file"
-say "authorised the key for $ADMIN_TAG in $file"
+say "authorised the key for $ADMIN_TAG, and the wake key, in $file"
 
 say ""
 say "Done. In Cochall, open this host and press \"Install keys now\"."
