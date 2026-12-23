@@ -521,4 +521,30 @@ class AuditAndLoginTests {
         mvc.perform(get("/api/me").session(recovered)).andExpect(status().isOk());
         mvc.perform(get("/api/me").session(here)).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void aNewAccountIsEmailedALinkThatSetsItsPasswordOnce() throws Exception {
+        user("inviter", "inviter@example.test", "correct horse battery", true);
+        var admin = signIn("inviter", "correct horse battery");
+        int before = mailer.sent.size();
+        mvc.perform(post("/admin/users").session(admin).with(csrf()).param("username", "newcomer").param("email", "newcomer@example.test"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("is also being emailed")));
+        for (int i = 0; i < 100 && mailer.sent.size() < before + 1; i++) Thread.sleep(50);
+        Matcher m = Pattern.compile("/invite\\?token=([A-Za-z0-9_-]+)").matcher(mailer.sent.get(before).body());
+        assertThat(m.find()).isTrue();
+        String token = m.group(1);
+
+        mvc.perform(get("/invite").param("token", token)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("newcomer")));
+        mvc.perform(post("/invite").with(csrf()).param("token", token).param("next", "a brand new passphrase").param("confirm", "something else"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("do not match")));
+        var session = (MockHttpSession) mvc.perform(post("/invite").with(csrf()).param("token", token)
+                .param("next", "a brand new passphrase").param("confirm", "a brand new passphrase"))
+                .andExpect(redirectedUrl("/")).andReturn().getRequest().getSession();
+        mvc.perform(get("/api/me").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.username").value("newcomer"));
+
+        mvc.perform(post("/invite").with(csrf()).param("token", token).param("next", "yet another passphrase").param("confirm", "yet another passphrase"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("not valid")));
+        signIn("newcomer", "a brand new passphrase");
+    }
 }

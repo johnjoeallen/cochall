@@ -79,6 +79,16 @@ public class AdminUsersController {
     }
 
     /** Lets an account whose recovery was locked by wrong PINs ask for a link again. */
+    /** Sends a new setup link to an account that has not chosen its password yet, for a link that was lost or has expired. */
+    @PostMapping("/admin/users/{id}/invite")
+    String invite(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+                  org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+        AppUser u = users.findById(id).orElse(null);
+        if (u != null && !u.demo() && links.invite(u, links.baseUrl(req), ClientIp.of(req))) flash.addFlashAttribute("done", "A setup link is being emailed to " + u.username() + ".");
+        else flash.addFlashAttribute("error", "No setup link was sent. It needs email to be configured, and an enabled account that has not yet chosen a password.");
+        return "redirect:/admin/users";
+    }
+
     @PostMapping("/admin/users/{id}/unlock-recovery")
     String unlockRecovery(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
         if (accounts.unlockRecovery(id)) audit.record(p.getName(), "recovery.unlocked", id.toString(), "by an administrator", ClientIp.of(req));
@@ -211,6 +221,7 @@ public class AdminUsersController {
             audit.record(p.getName(), "user.create", created.user().username(), admin ? "administrator" : "user");
             m.addAttribute("createdName", created.user().username());
             m.addAttribute("createdPassword", created.temporaryPassword());
+            m.addAttribute("invited", links.invite(created.user(), links.baseUrl(req), ClientIp.of(req)));
         } catch (IllegalArgumentException e) {
             m.addAttribute("error", e.getMessage());
         }
@@ -237,6 +248,7 @@ public class AdminUsersController {
         m.addAttribute("baseUrl", links.baseUrl(req));
         var everyone = users.findAllByOrderByUsernameAsc();
         m.addAttribute("accounts", everyone.stream().filter(a -> !a.demo()).toList());
+        m.addAttribute("mail", links.mailEnabled());
         m.addAttribute("passkeyCounts", passkeys.counts());
         m.addAttribute("admins", users.countByAdminTrueAndEnabledTrue());
         return "users";

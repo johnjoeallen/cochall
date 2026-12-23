@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Cochall · set your password</title>
+  <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
+  <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+  <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
+  <link rel="manifest" th:href="@{/site.webmanifest}">
+  <meta name="theme-color" content="#0f1722">
+  <script th:src="@{/js/theme-init.js}"></script>
+  <link rel="stylesheet" th:href="@{/css/theme.css}">
+  <link rel="stylesheet" th:href="@{/css/pages.css}">
+</head>
+<body>
+  <main>
+    <h1>Set your password</h1>
+    <div th:if="${username != null}">
+      <p>Your username is <strong th:text="${username}">user</strong>. Choose a password to finish setting up your account.</p>
+      <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
+      <form method="post" th:action="@{/invite}">
+        <input type="hidden" name="token" th:value="${token}">
+        <input type="text" name="username" autocomplete="username" th:value="${username}" hidden>
+        <label for="next">New password</label>
+        <input id="next" name="next" type="password" autocomplete="new-password" autofocus required>
+        <label for="confirm">The same again</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" required>
+        <button type="submit">Set password and sign in</button>
+      </form>
+    </div>
+    <div th:if="${username == null}">
+      <div class="alert error">This link is not valid. It may have been used or expired. Ask an administrator to send another.</div>
+      <p><a th:href="@{/login}">Sign in</a></p>
+    </div>
+  </main>
+</body>
+</html>

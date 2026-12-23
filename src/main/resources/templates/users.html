@@ -29,6 +29,7 @@
     <div class="alert ok" th:if="${createdPassword != null}">
       Created <strong th:text="${createdName}">user</strong>. One-time password (shown once, must be changed at first login):
       <code th:text="${createdPassword}">password</code>
+      <div th:if="${invited}">A link to choose a password is also being emailed to them; it lasts 72 hours. The one-time password is for if it does not arrive.</div>
     </div>
     </section>
     <details class="panel" th:open="${error != null}">
@@ -78,6 +79,9 @@
                 <button type="submit" class="chip danger">Delete for good</button>
               </form>
             </details>
+            <form method="post" th:action="@{/admin/users/{id}/invite(id=${a.id()})}" th:if="${mail and a.enabled() and a.mustChangePassword() and !a.demo()}">
+              <button type="submit" class="chip" title="Email a new link to choose a password. Any earlier link stops working.">Send setup link</button>
+            </form>
             <form method="post" th:action="@{/admin/users/{id}/unlock-recovery(id=${a.id()})}" th:if="${a.recoveryLocked()}">
               <button type="submit" class="chip" title="Recovery was locked by wrong PINs. Let this account ask for a link again.">Unlock recovery</button>
             </form>

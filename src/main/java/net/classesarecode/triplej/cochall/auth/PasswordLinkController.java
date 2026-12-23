@@ -28,9 +28,12 @@ public class PasswordLinkController {
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     private final OtherSessions others;
+    private final AccountService accounts;
 
     public PasswordLinkController(LoginLinkService links, AppUserRepository users, CochallUserDetailsService details,
-                                  LoginThrottle throttle, AuditService audit, PasskeyService passkeys, RecoveryCodes codes, OtherSessions others) {
+                                  LoginThrottle throttle, AuditService audit, PasskeyService passkeys, RecoveryCodes codes, OtherSessions others,
+                                  AccountService accounts) {
+        this.accounts = accounts;
         this.others = others;
         this.codes = codes;
         this.passkeys = passkeys;
@@ -106,13 +109,45 @@ public class PasswordLinkController {
         return "recover-code";
     }
 
-    private void signIn(AppUser u, String how, HttpServletRequest req, HttpServletResponse res) {
-        UserDetails ud = details.loadUserByUsername(u.username());
+    /** Where the link sent to a new account leads. Opening it changes nothing; choosing a password uses it up. */
+    @GetMapping("/invite")
+    String invitePage(@RequestParam(defaultValue = "") String token, Model m) {
+        return inviteForm(token, links.invited(token).orElse(null), null, m);
+    }
+
+    @PostMapping("/invite")
+    synchronized String invite(@RequestParam(defaultValue = "") String token, @RequestParam(defaultValue = "") String next,
+                               @RequestParam(defaultValue = "") String confirm, HttpServletRequest req, HttpServletResponse res, Model m) {
+        AppUser u = links.invited(token).orElse(null);
+        if (u == null) return inviteForm(token, null, null, m);
+        String error = accounts.chooseCredentials(u.username(), null, next, confirm);
+        if (error != null) return inviteForm(token, u, error, m);
+        links.useInvite(token);
+        session(u.username(), req, res);
+        audit.recordQuietly(u.username(), "login.success", "", "by setup link", ClientIp.of(req));
+        PinPrompt.arm(req);
+        PasskeyPrompt.arm(req);
+        return "redirect:/";
+    }
+
+    private String inviteForm(String token, AppUser u, String error, Model m) {
+        m.addAttribute("token", token);
+        m.addAttribute("username", u == null ? null : u.username());
+        m.addAttribute("error", error);
+        return "invite";
+    }
+
+    private void session(String username, HttpServletRequest req, HttpServletResponse res) {
+        UserDetails ud = details.loadUserByUsername(username);
         if (req.getSession(false) != null) req.changeSessionId(); // a fresh session id on sign-in
         SecurityContext ctx = SecurityContextHolder.createEmptyContext();
         ctx.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(ud, null, ud.getAuthorities()));
         SecurityContextHolder.setContext(ctx);
         contexts.saveContext(ctx, req, res);
+    }
+
+    private void signIn(AppUser u, String how, HttpServletRequest req, HttpServletResponse res) {
+        session(u.username(), req, res);
         throttle.reset(u.username());
         LinkSignIn.mark(req, u.username()); // no current password is asked of this session
         others.end(u.username(), req); // recovering is what someone does when another may be in their account
