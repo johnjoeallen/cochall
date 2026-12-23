@@ -350,6 +350,8 @@ class AuditAndLoginTests {
         assertThat(page).contains("data:image/svg+xml;base64,");
         String second = codeIn(page);
         assertThat(second).isNotEqualTo(first);
+        mvc.perform(get("/account").session((MockHttpSession) used.getRequest().getSession(false)))
+                .andExpect(content().string(containsString("Back to Cochall")));
         mvc.perform(get("/api/me").session((MockHttpSession) used.getRequest().getSession(false))).andExpect(status().isOk());
 
         assertThat(useCode(first, PIN)).contains("not valid");
