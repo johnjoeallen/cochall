@@ -72,6 +72,17 @@ public class AccountService {
         return null;
     }
 
+    /** Removes a disabled account and everything it owns. The audit log keeps what it did. Returns why not, or null when done. */
+    @Transactional
+    public String delete(java.util.UUID id) {
+        AppUser u = users.findById(id).orElse(null);
+        if (u == null) return "No such account.";
+        if (u.demo()) return "Demo accounts are ended from the Demo users page.";
+        if (u.enabled()) return "Disable the account first.";
+        users.delete(u); // the database removes its chats, grants, keys and codes with it
+        return null;
+    }
+
     public static String randomPassword() {
         byte[] b = new byte[18];
         RANDOM.nextBytes(b);

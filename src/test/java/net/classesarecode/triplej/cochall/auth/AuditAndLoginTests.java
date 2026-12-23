@@ -475,4 +475,25 @@ class AuditAndLoginTests {
         for (int i = 0; i < 100 && mailer.sent.stream().noneMatch(m -> m.to().equals("old@example.test")); i++) Thread.sleep(50);
         assertThat(mailer.sent).anyMatch(m -> m.to().equals("old@example.test") && m.subject().contains("email address was changed"));
     }
+
+    @Test
+    void onlyADisabledAccountCanBeDeletedAndItsNameAndAuditHistoryRemainUsable() throws Exception {
+        user("remover", "remover@example.test", "correct horse battery", true);
+        var target = user("goner", "goner@example.test", "correct horse battery", false);
+        setPin("goner");
+        makeCode("goner", "correct horse battery");
+        var admin = signIn("remover", "correct horse battery");
+
+        mvc.perform(post("/admin/users/" + target.id() + "/delete").session(admin).with(csrf())).andExpect(redirectedUrl("/admin/users"));
+        assertThat(users.findById(target.id())).as("still enabled, so kept").isPresent();
+
+        mvc.perform(post("/admin/users/" + target.id() + "/disable").session(admin).with(csrf()));
+        mvc.perform(get("/admin/users").session(admin)).andExpect(content().string(containsString("Delete for good")));
+        mvc.perform(post("/admin/users/" + target.id() + "/delete").session(admin).with(csrf())).andExpect(redirectedUrl("/admin/users"));
+
+        assertThat(users.findById(target.id())).isEmpty();
+        assertThat(jdbc.queryForObject("select count(*) from recovery_code where user_id = ?", Integer.class, target.id())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from audit_event where action = 'login.success' and actor = 'goner'", Integer.class)).isPositive();
+        user("goner", "goner@example.test", "correct horse battery", false);
+    }
 }

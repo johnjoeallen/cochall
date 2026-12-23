@@ -70,6 +70,14 @@
             <form method="post" th:action="@{/admin/users/{id}/enable(id=${a.id()})}" th:unless="${a.enabled()}">
               <button type="submit" class="chip">Enable</button>
             </form>
+            <details th:unless="${a.enabled()}">
+              <summary class="chip danger">Delete</summary>
+              <form method="post" th:action="@{/admin/users/{id}/delete(id=${a.id()})}">
+                <p class="muted">Deletes this account, its chats, access and passkeys for good.</p>
+                <label class="check"><input name="anyway" type="checkbox" value="true"> Even if keys remain on a host</label>
+                <button type="submit" class="chip danger">Delete for good</button>
+              </form>
+            </details>
             <form method="post" th:action="@{/admin/users/{id}/unlock-recovery(id=${a.id()})}" th:if="${a.recoveryLocked()}">
               <button type="submit" class="chip" title="Recovery was locked by wrong PINs. Let this account ask for a link again.">Unlock recovery</button>
             </form>
