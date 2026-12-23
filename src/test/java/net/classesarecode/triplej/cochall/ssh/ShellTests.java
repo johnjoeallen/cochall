@@ -284,7 +284,7 @@ class ShellTests {
     void theSetupScriptEnablesANewManagementAccountOnceAndSafelyAgain() throws Exception {
         var admin = accounts.createUser("setup-admin", "setup@example.com", true).user();
         String key = connector.adminPublicKey(admin.id());
-        String script = ManagementSetupScript.render("harness", "fleet-ops", key, "setup-admin");
+        String script = ManagementSetupScript.render("harness", "fleet-ops", key, "setup-admin", connector.wakePublicKey(), false);
         target.copyFileToContainer(org.testcontainers.images.builder.Transferable.of(script), "/tmp/enable.sh");
 
         var first = target.execInContainer("sh", "/tmp/enable.sh");
@@ -304,6 +304,16 @@ class ShellTests {
         String keys = sh("cat /home/fleet-ops/.ssh/authorized_keys");
         assertThat(keys.lines().filter(l -> l.endsWith(" cochall-admin:setup-admin"))).hasSize(1);
         assertThat(keys).contains(" mine").doesNotContain("shellogue-admin:");
+        assertThat(keys.lines().filter(l -> l.endsWith(" cochall-wake"))).singleElement().asString().startsWith("restrict,command=\"/usr/local/bin/cochall-wake\" ");
+
+        // The wake key sends a packet and can do nothing else, whoever pressed the button.
+        sh("printf '#!/bin/sh\\necho \"$@\" >> /tmp/woken\\n' > /usr/local/bin/wakeonlan && chmod 755 /usr/local/bin/wakeonlan && rm -f /tmp/woken");
+        hosts.setManagementAccount(host.id(), "fleet-ops");
+        try (var session = connector.connectWake(hosts.find(host.id()).orElseThrow())) {
+            assertThatThrownBy(() -> session.executeRemoteCommand("id")).hasMessageContaining("not a MAC address");
+            session.executeRemoteCommand("3c:52:82:0a:1b:2c");
+        }
+        assertThat(sh("cat /tmp/woken")).contains("-i 255.255.255.255 3c:52:82:0a:1b:2c");
 
         // The account it enabled really is usable as a management account.
         hosts.setManagementAccount(host.id(), "fleet-ops");
@@ -314,7 +324,7 @@ class ShellTests {
 
         // Power off is only there while it is enabled, and the helper takes no arguments.
         target.copyFileToContainer(org.testcontainers.images.builder.Transferable.of(
-                ManagementSetupScript.render("harness", "fleet-ops", key, "setup-admin", true)), "/tmp/power.sh");
+                ManagementSetupScript.render("harness", "fleet-ops", key, "setup-admin", connector.wakePublicKey(), true)), "/tmp/power.sh");
         var power = target.execInContainer("sh", "/tmp/power.sh");
         assertThat(power.getExitCode()).as(power.getStderr()).isZero();
         assertThat(sh("cat /etc/sudoers.d/cochall-fleet-ops")).contains("/usr/local/sbin/cochall-poweroff \"\"");
@@ -326,7 +336,7 @@ class ShellTests {
 
         // It refuses to turn an existing system account into a management account.
         target.copyFileToContainer(org.testcontainers.images.builder.Transferable.of(
-                ManagementSetupScript.render("harness", "daemon", key, "setup-admin")), "/tmp/sys.sh");
+                ManagementSetupScript.render("harness", "daemon", key, "setup-admin", connector.wakePublicKey(), false)), "/tmp/sys.sh");
         var sys = target.execInContainer("sh", "/tmp/sys.sh");
         assertThat(sys.getExitCode()).isNotZero();
         assertThat(sys.getStderr()).contains("system account");

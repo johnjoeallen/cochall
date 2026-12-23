@@ -42,7 +42,7 @@ class SetupScriptController {
         AppUser admin = users.findById(link.adminId()).filter(u -> u.admin() && u.enabled()).orElseThrow(SetupScriptController::gone);
         Host h = hosts.find(link.hostId()).filter(x -> x.managementAccount() != null).orElseThrow(SetupScriptController::gone);
         audit.record(admin.username(), "host.setup-script.download", h.name(), "management account " + h.managementAccount() + ", by link", ClientIp.of(req));
-        String script = ManagementSetupScript.render(h.name(), h.managementAccount(), connector.adminPublicKey(admin.id()), admin.username(), h.powerOff());
+        String script = ManagementSetupScript.render(h.name(), h.managementAccount(), connector.adminPublicKey(admin.id()), admin.username(), connector.wakePublicKey(), h.powerOff());
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + ManagementSetupScript.fileName(h.name()) + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
