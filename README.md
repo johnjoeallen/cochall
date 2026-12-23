@@ -338,7 +338,7 @@ The integration tests start their own PostgreSQL and the SSH harness through Tes
 | Key for encrypting stored SSH private keys (set a long random value) | `COCHALL_SECRET` | unset (random per start, so keys are replaced on restart) |
 | Allow SSH to loopback addresses (development, tests) | `COCHALL_ALLOW_LOOPBACK` | `false` |
 | Days a chat's saved history is kept (`0` turns saving off) | `COCHALL_TRANSCRIPT_RETENTION_DAYS` | `30` |
-| Extra WebSocket origins allowed to open the shell socket (comma-separated patterns; needed behind the Ignition proxy) | `COCHALL_ALLOWED_ORIGINS` | same-origin only (`.env` lists the Ignition zone hosts) |
+| Extra WebSocket origins allowed to open the shell socket (comma-separated patterns; needed behind the Ignition proxy) | `COCHALL_ALLOWED_ORIGINS` | same-origin only (`.env` lists Cochall's own release and dev addresses). List exact addresses, not wildcards: each one can open a shell as a signed-in user |
 | Temporary default admin | `COCHALL_DEFAULT_ADMIN` | `true` |
 | Reset a lost admin password for one start, removing that account's passkeys and unlocking recovery (then remove it) | `COCHALL_RESET_ADMIN` | `false` |
 | Initial admin password | `COCHALL_ADMIN_INITIAL_PASSWORD` | `admin` |
