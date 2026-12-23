@@ -96,6 +96,7 @@ public class SecurityConfig {
                         // which is how a mailed link learns the public address (no-referrer makes browsers send "Origin: null").
                         .referrerPolicy(r -> r.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))
                 .addFilterBefore(new LoginThrottleFilter(throttle), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new DisabledAccountFilter(users), AnonymousAuthenticationFilter.class)
                 .addFilterAfter(new ForcePasswordChangeFilter(users), AnonymousAuthenticationFilter.class)
                 .addFilterAfter(new PasskeyAuditFilter(audit, users), AnonymousAuthenticationFilter.class);
         return http.build();

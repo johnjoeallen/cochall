@@ -396,4 +396,35 @@ class AuditAndLoginTests {
                 .andExpect(content().string(containsString("The current password is not correct.")));
         assertThat(jdbc.queryForObject("select count(*) from recovery_code c join app_user u on u.id = c.user_id where u.username = 'careful'", Integer.class)).isZero();
     }
+
+    @Test
+    void aDisabledAccountIsSignedOutAndCannotGetBackInAndItsOldSessionStaysDead() throws Exception {
+        user("warden", "warden@example.test", "correct horse battery", true);
+        var target = user("leaver", "leaver@example.test", "correct horse battery", false);
+        setPin("leaver");
+        String code = makeCode("leaver", "correct horse battery");
+        var before = signIn("leaver", "correct horse battery");
+        var idle = signIn("leaver", "correct horse battery"); // makes no request while the account is disabled
+        var admin = signIn("warden", "correct horse battery");
+        Thread.sleep(5);
+
+        mvc.perform(post("/admin/users/" + target.id() + "/disable").session(admin).with(csrf())).andExpect(redirectedUrl("/admin/users"));
+
+        mvc.perform(get("/api/me").session(before)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/login").with(csrf()).param("username", "leaver").param("password", "correct horse battery"))
+                .andExpect(redirectedUrl("/login?error"));
+        assertThat(useCode(code, PIN)).contains("not valid");
+
+        mvc.perform(post("/admin/users/" + target.id() + "/enable").session(admin).with(csrf())).andExpect(redirectedUrl("/admin/users"));
+
+        mvc.perform(get("/api/me").session(idle)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").session(signIn("leaver", "correct horse battery"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void anAdministratorCannotDisableTheirOwnAccount() {
+        var me = user("myself", "myself@example.test", "correct horse battery", true);
+        assertThat(accounts.disable("myself", me.id())).contains("your own account");
+        assertThat(users.findById(me.id()).orElseThrow().enabled()).isTrue();
+    }
 }

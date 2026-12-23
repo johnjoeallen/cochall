@@ -1,5 +1,6 @@
 package net.classesarecode.triplej.cochall.auth;
 
+import java.util.List;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,10 +18,15 @@ public class AdminUsersController {
     private final org.springframework.beans.factory.ObjectProvider<DemoSignupService> demos;
     private final org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared;
     private final LoginLinkService links;
+    private final UserHostAccess hostAccess;
+    private final RecoveryCodes codes;
 
     public AdminUsersController(AppUserRepository users, AccountService accounts, AuditService audit,
                                 org.springframework.beans.factory.ObjectProvider<DemoSignupService> demos, LoginLinkService links,
-                                org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared, PasskeyService passkeys) {
+                                org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared, PasskeyService passkeys,
+                                UserHostAccess hostAccess, RecoveryCodes codes) {
+        this.hostAccess = hostAccess;
+        this.codes = codes;
         this.shared = shared;
         this.passkeys = passkeys;
         this.users = users;
@@ -75,6 +81,38 @@ public class AdminUsersController {
         return "redirect:/admin/users";
     }
 
+    /** Stops an account signing in, ends its sessions and shells, and takes its keys off the hosts. */
+    @PostMapping("/admin/users/{id}/disable")
+    String disable(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+                   org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+        String error = accounts.disable(p.getName(), id);
+        if (error != null) {
+            flash.addFlashAttribute("error", error);
+            return "redirect:/admin/users";
+        }
+        links.voidAll(id); // a recovery link or code from before must not work when the account is enabled again
+        codes.remove(id);
+        AppUser u = users.findById(id).orElseThrow();
+        List<String> problems = hostAccess.apply(id, users.findByUsernameIgnoreCase(p.getName()).orElseThrow().id());
+        audit.record(p.getName(), "user.disable", u.username(), problems.isEmpty() ? "" : "keys not removed: " + String.join("; ", problems), ClientIp.of(req));
+        flash.addFlashAttribute("done", u.username() + " is disabled.");
+        flash.addFlashAttribute("problems", problems);
+        return "redirect:/admin/users";
+    }
+
+    @PostMapping("/admin/users/{id}/enable")
+    String enable(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+                  org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+        if (accounts.enable(id)) {
+            AppUser u = users.findById(id).orElseThrow();
+            List<String> problems = hostAccess.apply(id, users.findByUsernameIgnoreCase(p.getName()).orElseThrow().id());
+            audit.record(p.getName(), "user.enable", u.username(), problems.isEmpty() ? "" : "keys not installed: " + String.join("; ", problems), ClientIp.of(req));
+            flash.addFlashAttribute("done", u.username() + " is enabled.");
+            flash.addFlashAttribute("problems", problems);
+        }
+        return "redirect:/admin/users";
+    }
+
     @PostMapping("/admin/users/demo-links/{id}/revoke")
     String revokeDemoLink(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
                           org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
@@ -85,13 +123,15 @@ public class AdminUsersController {
     }
 
     @GetMapping("/admin/users")
-    String list(Model m, jakarta.servlet.http.HttpServletRequest req) {
+    String list(Model m, java.security.Principal p, jakarta.servlet.http.HttpServletRequest req) {
+        m.addAttribute("me", p.getName());
         return page(m, req);
     }
 
     @PostMapping("/admin/users")
     String create(Model m, java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @RequestParam String username, @RequestParam String email,
                   @RequestParam(defaultValue = "false") boolean admin) {
+        m.addAttribute("me", p.getName());
         try {
             // Never a demo account: the only way to have one is a demo link, which also names who it is for and sets when it ends.
             var created = accounts.createUser(username, email, admin, false);
