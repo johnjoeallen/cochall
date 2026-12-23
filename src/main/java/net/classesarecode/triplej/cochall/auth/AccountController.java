@@ -24,8 +24,10 @@ public class AccountController {
     private final RecoveryCodes codes;
     private final LoginLinkService links;
 
+    private final OtherSessions others;
+
     public AccountController(AppUserRepository users, AccountService accounts, AuditService audit, PasskeyService passkeys,
-                             RecoveryCodes codes, LoginLinkService links,
+                             RecoveryCodes codes, LoginLinkService links, OtherSessions others,
                              @org.springframework.beans.factory.annotation.Value("${cochall.images.proxy:false}") boolean imageProxy) {
         this.imageProxy = imageProxy;
         this.users = users;
@@ -34,6 +36,7 @@ public class AccountController {
         this.passkeys = passkeys;
         this.codes = codes;
         this.links = links;
+        this.others = others;
     }
 
     @GetMapping("/login")
@@ -49,7 +52,10 @@ public class AccountController {
     /** Removes one of the signed-in user's own passkeys. An account left without enough of them signs in with its password again. */
     @PostMapping("/account/passkeys/remove")
     String removePasskey(Principal p, HttpServletRequest req, @RequestParam(defaultValue = "") String id) {
-        if (passkeys.remove(p.getName(), id)) audit.recordQuietly(p.getName(), "passkey.removed", "", "", ClientIp.of(req));
+        if (passkeys.remove(p.getName(), id)) {
+            audit.recordQuietly(p.getName(), "passkey.removed", "", "", ClientIp.of(req));
+            others.end(p.getName(), req);
+        }
         return "redirect:/account?removed";
     }
 
@@ -68,6 +74,7 @@ public class AccountController {
         }
         audit.recordQuietly(p.getName(), "password.change", "", "", ClientIp.of(req));
         LinkSignIn.clear(req);
+        others.end(p.getName(), req);
         req.changeSessionId(); // new credentials: do not keep the old session id
         return "redirect:/";
     }

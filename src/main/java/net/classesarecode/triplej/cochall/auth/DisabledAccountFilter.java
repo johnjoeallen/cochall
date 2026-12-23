@@ -49,7 +49,11 @@ public class DisabledAccountFilter extends OncePerRequestFilter {
         if (u == null) return known != null;
         if (!u.enabled() || known != null && !known.id().equals(u.id())) return true;
         if (s == null) return false;
-        if (u.sessionsEndedAt() != null && s.getCreationTime() < u.sessionsEndedAt().toEpochMilli()) return true;
+        if (u.sessionsEndedAt() != null) {
+            long ended = u.sessionsEndedAt().toEpochMilli();
+            boolean kept = Long.valueOf(ended).equals(s.getAttribute(OtherSessions.KEPT));
+            if (s.getCreationTime() < ended && !kept) return true;
+        }
         if (known == null) s.setAttribute(WHO, new Who(u.username(), u.id()));
         return false;
     }

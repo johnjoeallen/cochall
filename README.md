@@ -296,6 +296,8 @@ The threat model is in [docs/threat-model.md](docs/threat-model.md) and the deci
 - **Version display.** The running build is shown in the sidebar, and open pages notice when a newer version has been deployed.
 - **SSH test harness.** A key-only OpenSSH target with password login disabled, under `harness/`.
 
+Changing your password, recovering your account or removing a passkey signs you out everywhere else and closes your open shells and terminals.
+
 Not built yet: the separate signer and approval flow, off-host shipping of the audit log, `/watch` on live hosts, persistent dashboards, SFTP and multi-host operations. The AI assistant gives advice only: tools it can call, and approval of them, are not built. Stop on a live command restarts the shell, so its working directory and environment are reset.
 
 **Known issue.** Changing `COCHALL_SECRET` invalidates every recovery PIN (reset them on the account page) and makes every stored per-user SSH key unreadable, and the failure looks like "The host refused the key for ... The public key may not be installed". It should say the secret changed, or the application should refuse to start with a clear message. Until it is fixed, keep the secret stable; after a change, each user's new public key has to be installed on their hosts again.

@@ -21,10 +21,13 @@ public class AdminUsersController {
     private final UserHostAccess hostAccess;
     private final RecoveryCodes codes;
 
+    private final OtherSessions others;
+
     public AdminUsersController(AppUserRepository users, AccountService accounts, AuditService audit,
                                 org.springframework.beans.factory.ObjectProvider<DemoSignupService> demos, LoginLinkService links,
                                 org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared, PasskeyService passkeys,
-                                UserHostAccess hostAccess, RecoveryCodes codes) {
+                                UserHostAccess hostAccess, RecoveryCodes codes, OtherSessions others) {
+        this.others = others;
         this.hostAccess = hostAccess;
         this.codes = codes;
         this.shared = shared;
@@ -69,6 +72,7 @@ public class AdminUsersController {
     String clearPasskeys(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
         users.findById(id).ifPresent(u -> {
             int n = passkeys.removeAll(u.username());
+            if (n > 0) others.end(u.username(), u.username().equalsIgnoreCase(p.getName()) ? req : null);
             audit.record(p.getName(), "passkey.cleared", u.username(), n + " removed by an administrator", ClientIp.of(req));
         });
         return "redirect:/admin/users";

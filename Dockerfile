@@ -8,8 +8,9 @@ RUN mvn -q -B -DskipTests package
 
 # Runtime stage. Ignition deploys on 8080 (also passed as $PORT, which application.properties reads).
 FROM eclipse-temurin:25-jre
-# ping, to tell whether a host is awake.
-RUN apt-get update && apt-get install -y --no-install-recommends iputils-ping && rm -rf /var/lib/apt/lists/*
+# The base image's packages are brought up to date first: its latest tag lags behind the distribution's security fixes. ping is to tell
+# whether a host is awake.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends iputils-ping && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # The version Ignition gives the build as a build arg: a release's tag without the v (1.2.3), main-<sha> for a dev deploy, pr-<n> for a
 # preview.

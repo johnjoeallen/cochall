@@ -46,7 +46,10 @@ public class TerminalSocketHandler extends TextWebSocketHandler {
     private final JsonMapper json = JsonMapper.builder().build();
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
-    TerminalSocketHandler(ShellSessions sessions, CommandPolicy policy, AuditService audit) {
+    private final OpenSockets sockets;
+
+    TerminalSocketHandler(ShellSessions sessions, CommandPolicy policy, AuditService audit, OpenSockets sockets) {
+        this.sockets = sockets;
         this.sessions = sessions;
         this.policy = policy;
         this.audit = audit;
@@ -55,6 +58,7 @@ public class TerminalSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession raw) {
         raw.getAttributes().put(OUT, new ConcurrentWebSocketSessionDecorator(raw, 10_000, 4 * 1024 * 1024));
+        sockets.add(raw);
     }
 
     @Override
@@ -216,6 +220,7 @@ public class TerminalSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        sockets.remove(session);
         // A reload or a closed tab only detaches. The terminal and the program in it keep running, to be attached again.
         workers.submit(() -> { synchronized (session) { detach(session); } });
     }
