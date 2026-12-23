@@ -35,6 +35,7 @@ public class BootstrapService implements ApplicationRunner {
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
     private final PasskeyService passkeys;
+    private final RecoveryCodes codes;
     private final String username;
     private final String passwordFile;
     private final String initialPassword;
@@ -42,7 +43,7 @@ public class BootstrapService implements ApplicationRunner {
     private final boolean resetAdmin;
     private volatile String oneTimePassword;
 
-    public BootstrapService(AppUserRepository users, PasswordEncoder encoder, PasskeyService passkeys,
+    public BootstrapService(AppUserRepository users, PasswordEncoder encoder, PasskeyService passkeys, RecoveryCodes codes,
                             @Value("${cochall.bootstrap.admin-username:admin}") String username,
                             @Value("${cochall.bootstrap.admin-password-file:}") String passwordFile,
                             @Value("${cochall.bootstrap.admin-initial-password:admin}") String initialPassword,
@@ -51,6 +52,7 @@ public class BootstrapService implements ApplicationRunner {
         this.users = users;
         this.encoder = encoder;
         this.passkeys = passkeys;
+        this.codes = codes;
         this.username = username;
         this.passwordFile = passwordFile;
         this.initialPassword = initialPassword;
@@ -112,6 +114,7 @@ public class BootstrapService implements ApplicationRunner {
         u.unlockRecovery();
         passkeys.removeAll(u.username()); // while it has passkeys its password is refused, so they would leave it locked out
         users.save(u);
+        codes.remove(u.id()); // a printed code from before the reset must not sign in
         log.warn("RESET: the password of '{}' was reset to the initial password and must be changed at next login. "
                 + "Remove COCHALL_RESET_ADMIN now, or every restart will reset it again.", username);
     }

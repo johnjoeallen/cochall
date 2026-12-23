@@ -1,5 +1,6 @@
 package net.classesarecode.triplej.cochall.auth;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -315,5 +316,66 @@ class AuditAndLoginTests {
     @org.junit.jupiter.api.Order(51)
     void theReferrerPolicyKeepsOriginOnFormPostsButSendsNothingToOtherSites() throws Exception {
         mvc.perform(get("/login")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Referrer-Policy", "same-origin"));
+    }
+
+    private static final Pattern CODE = Pattern.compile("id=\"codeUrl\">https://public\\.example\\.test/recover-code#([A-Za-z0-9_-]+)<");
+
+    private static String codeIn(String page) {
+        Matcher m = CODE.matcher(page);
+        assertThat(m.find()).as(page).isTrue();
+        return m.group(1);
+    }
+
+    private String makeCode(String name, String password) throws Exception {
+        var session = signIn(name, password);
+        return codeIn(mvc.perform(post("/account/recovery-code").session(session).with(csrf()).param("current", password))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    private String useCode(String token, String pin) throws Exception {
+        return mvc.perform(post("/recover-code").with(csrf()).param("token", token).param("pin", pin)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void aRecoveryCodeWithThePinSignsInOnceAndIsReplacedByANewOne() throws Exception {
+        user("coder", "coder@example.test", "correct horse battery", false);
+        setPin("coder");
+        String first = makeCode("coder", "correct horse battery");
+        assertThat(jdbc.queryForObject("select count(*) from recovery_code where token_hash = ?", Integer.class, first)).isZero();
+
+        mvc.perform(get("/recover-code")).andExpect(status().isOk());
+        var used = mvc.perform(post("/recover-code").with(csrf()).param("token", first).param("pin", PIN)).andExpect(status().isOk()).andReturn();
+        String page = used.getResponse().getContentAsString();
+        assertThat(page).contains("data:image/svg+xml;base64,");
+        String second = codeIn(page);
+        assertThat(second).isNotEqualTo(first);
+        mvc.perform(get("/api/me").session((MockHttpSession) used.getRequest().getSession(false))).andExpect(status().isOk());
+
+        assertThat(useCode(first, PIN)).contains("not valid");
+        assertThat(useCode(second, PIN)).contains("Your recovery code");
+    }
+
+    @Test
+    void threeWrongPinsCancelARecoveryCode() throws Exception {
+        user("guessed", "guessed@example.test", "correct horse battery", false);
+        setPin("guessed");
+        String token = makeCode("guessed", "correct horse battery");
+        assertThat(useCode(token, "111112")).contains("2 tries left");
+        assertThat(useCode(token, "111112")).contains("1 try left");
+        assertThat(useCode(token, "111112")).contains("not valid");
+        assertThat(useCode(token, PIN)).contains("not valid");
+    }
+
+    @Test
+    void makingARecoveryCodeTakesThePasswordAndAPin() throws Exception {
+        user("careful", "careful@example.test", "correct horse battery", false);
+        var session = signIn("careful", "correct horse battery");
+        mvc.perform(post("/account/recovery-code").session(session).with(csrf()).param("current", "correct horse battery"))
+                .andExpect(content().string(containsString("Set a recovery PIN first.")));
+        setPin("careful");
+        mvc.perform(post("/account/recovery-code").session(session).with(csrf()).param("current", "wrong"))
+                .andExpect(content().string(containsString("The current password is not correct.")));
+        assertThat(jdbc.queryForObject("select count(*) from recovery_code c join app_user u on u.id = c.user_id where u.username = 'careful'", Integer.class)).isZero();
     }
 }

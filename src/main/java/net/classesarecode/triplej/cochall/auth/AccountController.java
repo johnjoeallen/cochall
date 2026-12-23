@@ -21,14 +21,19 @@ public class AccountController {
     private final AuditService audit;
     private final PasskeyService passkeys;
     private final boolean imageProxy;
+    private final RecoveryCodes codes;
+    private final LoginLinkService links;
 
     public AccountController(AppUserRepository users, AccountService accounts, AuditService audit, PasskeyService passkeys,
+                             RecoveryCodes codes, LoginLinkService links,
                              @org.springframework.beans.factory.annotation.Value("${cochall.images.proxy:false}") boolean imageProxy) {
         this.imageProxy = imageProxy;
         this.users = users;
         this.accounts = accounts;
         this.audit = audit;
         this.passkeys = passkeys;
+        this.codes = codes;
+        this.links = links;
     }
 
     @GetMapping("/login")
@@ -87,6 +92,31 @@ public class AccountController {
         return "redirect:/account?pinSaved";
     }
 
+    /** Makes a recovery code and shows it, once. It is a way in, so it takes the same proof as choosing the PIN. */
+    @PostMapping("/account/recovery-code")
+    String recoveryCode(Principal p, Model m, HttpServletRequest req, @RequestParam(defaultValue = "") String current) {
+        AppUser u = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
+        boolean proved = PasskeyProof.fresh(req, u.username()) || (!passkeys.passwordRefused(u) && accounts.passwordMatches(u, current));
+        String error = u.demo() ? "Demo accounts have no recovery code."
+                : !proved ? (passkeys.passwordRefused(u) ? "Confirm with your passkey first." : "The current password is not correct.")
+                : !u.hasRecoveryPin() ? "Set a recovery PIN first." : null;
+        if (error != null) {
+            audit.recordQuietly(p.getName(), "recovery.code.create.failed", "", error, ClientIp.of(req));
+            return form(p, m, req, error);
+        }
+        String url = links.baseUrl(req) + "/recover-code#" + codes.create(u.id());
+        audit.recordQuietly(p.getName(), "recovery.code.created", "", "", ClientIp.of(req));
+        RecoveryCodePage.fill(m, u.username(), url, false);
+        return "recovery-code";
+    }
+
+    @PostMapping("/account/recovery-code/remove")
+    String removeRecoveryCode(Principal p, HttpServletRequest req) {
+        AppUser u = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
+        if (codes.remove(u.id())) audit.recordQuietly(p.getName(), "recovery.code.removed", "", "", ClientIp.of(req));
+        return "redirect:/account?codeRemoved";
+    }
+
     private String form(Principal p, Model m, HttpServletRequest req, String error) {
         AppUser u = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
         boolean byLink = LinkSignIn.marked(req, u.username());
@@ -111,6 +141,7 @@ public class AccountController {
         m.addAttribute("pinOld", u.recoveryPinOld());
         m.addAttribute("pinSetAt", u.recoveryPinSetAt() == null ? null : u.recoveryPinSetAt().atZone(java.time.ZoneOffset.UTC).toLocalDate().toString());
         m.addAttribute("recoveryLocked", u.recoveryLocked());
+        m.addAttribute("codeSetAt", codes.createdAt(u.id()).map(i -> i.atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()).orElse(null));
         m.addAttribute("passkeyProved", PasskeyProof.fresh(req, u.username()));
         return "account";
     }

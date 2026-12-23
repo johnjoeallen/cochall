@@ -62,6 +62,7 @@ class PasskeyTests {
     @Autowired PasswordEncoder encoder;
     @Autowired JdbcTemplate jdbc;
     @Autowired PasskeyService passkeys;
+    @Autowired RecoveryCodes recoveryCodes;
 
     private static final String PASSWORD = "A-long-enough-passw0rd";
 
@@ -337,7 +338,7 @@ class PasskeyTests {
         addPasskey("pk-reset", "First");
         addPasskey("pk-reset", "Second");
         assertThat(passwordWorks("pk-reset")).isFalse();
-        new BootstrapService(users, encoder, passkeys, "pk-reset", "", PASSWORD, true, true).run(null);
+        new BootstrapService(users, encoder, passkeys, recoveryCodes, "pk-reset", "", PASSWORD, true, true).run(null);
         assertThat(passkeys.count("pk-reset")).isZero();
         assertThat(passwordWorks("pk-reset")).isTrue();
     }

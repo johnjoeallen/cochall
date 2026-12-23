@@ -52,6 +52,7 @@ class AuthTests {
     }
 
     @Autowired PasskeyService passkeyService;
+    @Autowired RecoveryCodes recoveryCodes;
     @Autowired MockMvc mvc;
     @Autowired BootstrapService bootstrap;
     @Autowired AppUserRepository users;
@@ -187,7 +188,7 @@ class AuthTests {
         var before = users.findByUsernameIgnoreCase("admin").orElseThrow();
         assertThat(before.mustChangePassword()).isFalse();
 
-        new BootstrapService(users, encoder, passkeyService, "admin", "", "admin", true, true).run(null);
+        new BootstrapService(users, encoder, passkeyService, recoveryCodes, "admin", "", "admin", true, true).run(null);
 
         var after = users.findByUsernameIgnoreCase("admin").orElseThrow();
         assertThat(after.mustChangePassword()).isTrue();
@@ -200,7 +201,7 @@ class AuthTests {
         assertThat(users.count()).as("other accounts untouched").isGreaterThan(1);
         // Without the setting, a restart changes nothing.
         String hash = users.findByUsernameIgnoreCase("ordinary").orElseThrow().passwordHash();
-        new BootstrapService(users, encoder, passkeyService, "admin", "", "admin", true, false).run(null);
+        new BootstrapService(users, encoder, passkeyService, recoveryCodes, "admin", "", "admin", true, false).run(null);
         assertThat(users.findByUsernameIgnoreCase("ordinary").orElseThrow().passwordHash()).isEqualTo(hash);
     }
 
@@ -211,7 +212,7 @@ class AuthTests {
         var before = users.findByUsernameIgnoreCase("admin").orElseThrow();
         long count = users.count();
 
-        new BootstrapService(users, encoder, passkeyService, "admin", "", "a-different-initial-password", true, false).run(null);
+        new BootstrapService(users, encoder, passkeyService, recoveryCodes, "admin", "", "a-different-initial-password", true, false).run(null);
 
         var after = users.findByUsernameIgnoreCase("admin").orElseThrow();
         assertThat(after.id()).isEqualTo(before.id());
