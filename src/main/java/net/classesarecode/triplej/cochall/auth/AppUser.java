@@ -127,6 +127,9 @@ public class AppUser {
 
     void changeEmail(String email) { this.email = email; }
 
+    /** Ends every session begun before {@code at}, except one marked as kept at that moment. */
+    void endSessions(Instant at) { this.sessionsEndedAt = at; }
+
     public Instant sessionsEndedAt() { return sessionsEndedAt; }
 
     /** Recovery: back to an enabled administrator whose password must be replaced at next login. */

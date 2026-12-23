@@ -71,8 +71,11 @@ public class ShellSocketHandler extends TextWebSocketHandler {
     });
     private final java.util.Map<String, Live> live = new java.util.concurrent.ConcurrentHashMap<>();
 
+    private final OpenSockets sockets;
+
     ShellSocketHandler(ShellSessions sessions, CommandPolicy policy, net.classesarecode.triplej.cochall.auth.AuditService audit,
-                       net.classesarecode.triplej.cochall.visual.Visualiser visualiser, TerminalPrograms terminalPrograms, Transcript transcript) {
+                       net.classesarecode.triplej.cochall.visual.Visualiser visualiser, TerminalPrograms terminalPrograms, Transcript transcript, OpenSockets sockets) {
+        this.sockets = sockets;
         this.transcript = transcript;
         this.visualiser = visualiser;
         this.terminalPrograms = terminalPrograms;
@@ -85,6 +88,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession raw) {
         // A client that stops reading is cut off rather than buffered without limit.
         raw.getAttributes().put("out", new ConcurrentWebSocketSessionDecorator(raw, 10_000, 2 * 1024 * 1024));
+        sockets.add(raw);
     }
 
     @Override
@@ -327,6 +331,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        sockets.remove(session);
         // Shells stay attached to their conversation so a reload can pick them up; the idle reaper ends them.
         // A live panel does not outlive the page that asked for it.
         for (Live l : java.util.List.copyOf(live.values())) if (l.socket.equals(session.getId())) stopLive(l.key, "connection closed", null);

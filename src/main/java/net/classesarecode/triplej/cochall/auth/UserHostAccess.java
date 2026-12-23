@@ -12,6 +12,6 @@ public interface UserHostAccess {
      */
     List<String> apply(UUID userId, UUID adminId);
 
-    /** Ends the person's shells and terminals. */
+    /** Ends the person's shells and terminals, and closes the connections their pages hold to them. */
     void endShells(UUID userId);
 }

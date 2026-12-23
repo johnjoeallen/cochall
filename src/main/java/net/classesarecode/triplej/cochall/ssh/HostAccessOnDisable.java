@@ -19,7 +19,10 @@ class HostAccessOnDisable implements UserHostAccess {
     private final ShellSessions sessions;
     private final AppUserRepository users;
 
-    HostAccessOnDisable(HostService hosts, AccessProvisioner provisioner, ShellSessions sessions, AppUserRepository users) {
+    private final OpenSockets sockets;
+
+    HostAccessOnDisable(HostService hosts, AccessProvisioner provisioner, ShellSessions sessions, AppUserRepository users, OpenSockets sockets) {
+        this.sockets = sockets;
         this.hosts = hosts;
         this.provisioner = provisioner;
         this.sessions = sessions;
@@ -27,12 +30,15 @@ class HostAccessOnDisable implements UserHostAccess {
     }
 
     @Override
-    public void endShells(UUID userId) { sessions.closeUser(userId); }
+    public void endShells(UUID userId) {
+        sockets.closeUser(userId);
+        sessions.closeUser(userId);
+    }
 
     @Override
     public List<String> apply(UUID userId, UUID adminId) {
         boolean enabled = users.findById(userId).map(AppUser::enabled).orElse(false);
-        if (!enabled) sessions.closeUser(userId);
+        if (!enabled) endShells(userId);
         List<String> problems = new ArrayList<>();
         String by = enabled ? "install" : "remove";
         for (Host h : hosts.all()) {

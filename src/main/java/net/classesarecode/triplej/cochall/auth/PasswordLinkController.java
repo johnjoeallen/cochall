@@ -27,8 +27,11 @@ public class PasswordLinkController {
     private final RecoveryCodes codes;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
+    private final OtherSessions others;
+
     public PasswordLinkController(LoginLinkService links, AppUserRepository users, CochallUserDetailsService details,
-                                  LoginThrottle throttle, AuditService audit, PasskeyService passkeys, RecoveryCodes codes) {
+                                  LoginThrottle throttle, AuditService audit, PasskeyService passkeys, RecoveryCodes codes, OtherSessions others) {
+        this.others = others;
         this.codes = codes;
         this.passkeys = passkeys;
         this.links = links;
@@ -112,6 +115,7 @@ public class PasswordLinkController {
         contexts.saveContext(ctx, req, res);
         throttle.reset(u.username());
         LinkSignIn.mark(req, u.username()); // no current password is asked of this session
+        others.end(u.username(), req); // recovering is what someone does when another may be in their account
         PinPrompt.arm(req);
         audit.recordQuietly(u.username(), "login.success", "", how, ClientIp.of(req));
         links.notifyRecovery(u);

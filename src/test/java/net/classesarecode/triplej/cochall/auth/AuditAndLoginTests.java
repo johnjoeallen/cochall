@@ -496,4 +496,29 @@ class AuditAndLoginTests {
         assertThat(jdbc.queryForObject("select count(*) from audit_event where action = 'login.success' and actor = 'goner'", Integer.class)).isPositive();
         user("goner", "goner@example.test", "correct horse battery", false);
     }
+
+    @Test
+    void aNewPasswordOrARecoverySignsTheAccountOutEverywhereElse() throws Exception {
+        user("twice", "twice@example.test", "correct horse battery", false);
+        var elsewhere = signIn("twice", "correct horse battery");
+        var here = signIn("twice", "correct horse battery");
+        mvc.perform(get("/api/me").session(elsewhere)).andExpect(status().isOk());
+        Thread.sleep(5);
+
+        mvc.perform(post("/account").session(here).with(csrf()).param("current", "correct horse battery")
+                .param("next", "a brand new passphrase").param("confirm", "a brand new passphrase")).andExpect(redirectedUrl("/"));
+        mvc.perform(get("/api/me").session(here)).andExpect(status().isOk());
+        mvc.perform(get("/api/me").session(elsewhere)).andExpect(status().isUnauthorized());
+
+        setPin("twice");
+        int before = mailer.sent.size();
+        anHourLater();
+        forgot("twice@example.test");
+        String token = tokenOf(lastLink(before + 1));
+        Thread.sleep(5);
+        var recovered = (MockHttpSession) mvc.perform(post("/recover").with(csrf()).param("token", token).param("pin", PIN))
+                .andExpect(redirectedUrl("/account?recovered")).andReturn().getRequest().getSession();
+        mvc.perform(get("/api/me").session(recovered)).andExpect(status().isOk());
+        mvc.perform(get("/api/me").session(here)).andExpect(status().isUnauthorized());
+    }
 }
