@@ -68,6 +68,13 @@ public class AdminUsersController {
         return "redirect:/admin/users";
     }
 
+    /** Lets an account whose recovery was locked by wrong PINs ask for a link again. */
+    @PostMapping("/admin/users/{id}/unlock-recovery")
+    String unlockRecovery(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id) {
+        if (accounts.unlockRecovery(id)) audit.record(p.getName(), "recovery.unlocked", id.toString(), "by an administrator", ClientIp.of(req));
+        return "redirect:/admin/users";
+    }
+
     @PostMapping("/admin/users/demo-links/{id}/revoke")
     String revokeDemoLink(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
                           org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {

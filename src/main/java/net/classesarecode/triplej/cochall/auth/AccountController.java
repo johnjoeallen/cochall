@@ -67,6 +67,26 @@ public class AccountController {
         return "redirect:/";
     }
 
+    /** Sets or replaces the recovery PIN. An open session is not enough: it takes the password, or a passkey used moments ago. */
+    @PostMapping("/account/pin")
+    String pin(Principal p, Model m, HttpServletRequest req,
+               @RequestParam(defaultValue = "") String current,
+               @RequestParam(defaultValue = "") String pin,
+               @RequestParam(defaultValue = "") String confirmPin) {
+        AppUser u = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
+        boolean proved = PasskeyProof.fresh(req, u.username()) || (!passkeys.passwordRefused(u) && accounts.passwordMatches(u, current));
+        String error = u.demo() ? "Demo accounts have no recovery PIN."
+                : !proved ? (passkeys.passwordRefused(u) ? "Confirm with your passkey first." : "The current password is not correct.")
+                : accounts.chooseRecoveryPin(u.username(), pin, confirmPin);
+        if (error != null) {
+            audit.recordQuietly(p.getName(), "recovery.pin.set.failed", "", error, ClientIp.of(req));
+            return form(p, m, req, error);
+        }
+        audit.recordQuietly(p.getName(), "recovery.pin.set", "", "", ClientIp.of(req));
+        PinPrompt.clear(req);
+        return "redirect:/account?pinSaved";
+    }
+
     private String form(Principal p, Model m, HttpServletRequest req, String error) {
         AppUser u = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
         boolean byLink = LinkSignIn.marked(req, u.username());
@@ -86,6 +106,12 @@ public class AccountController {
         m.addAttribute("adminMinimum", PasskeyService.ADMIN_MINIMUM);
         m.addAttribute("isAdmin", u.admin());
         m.addAttribute("hasEmail", u.email() != null);
+        m.addAttribute("pinSection", !u.demo() && !u.mustChangePassword());
+        m.addAttribute("hasPin", u.hasRecoveryPin());
+        m.addAttribute("pinOld", u.recoveryPinOld());
+        m.addAttribute("pinSetAt", u.recoveryPinSetAt() == null ? null : u.recoveryPinSetAt().atZone(java.time.ZoneOffset.UTC).toLocalDate().toString());
+        m.addAttribute("recoveryLocked", u.recoveryLocked());
+        m.addAttribute("passkeyProved", PasskeyProof.fresh(req, u.username()));
         return "account";
     }
 
@@ -94,6 +120,14 @@ public class AccountController {
     @ResponseBody
     org.springframework.http.ResponseEntity<Void> dismissPasskeyPrompt(jakarta.servlet.http.HttpServletRequest req) {
         PasskeyPrompt.clear(req);
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
+    /** The person answered the request for a recovery PIN, either way: it is not made again until the next sign-in. */
+    @PostMapping("/api/me/pin-prompt/dismiss")
+    @ResponseBody
+    org.springframework.http.ResponseEntity<Void> dismissPinPrompt(HttpServletRequest req) {
+        PinPrompt.clear(req);
         return org.springframework.http.ResponseEntity.noContent().build();
     }
 
@@ -111,6 +145,10 @@ public class AccountController {
         me.put("warnings", warnings);
         // Offered once per password or link sign-in, to a person with no passkey. Demo accounts do not use them.
         me.put("passkeyPrompt", !u.demo() && PasskeyPrompt.armed(req) && passkeys.count(u.username()) == 0);
+        // Asked after a sign-in of any kind: "missing" or "old". Not while the account is still being set up.
+        if (!u.demo() && !u.mustChangePassword() && PinPrompt.armed(req) && (!u.hasRecoveryPin() || u.recoveryPinOld())) {
+            me.put("pinPrompt", u.hasRecoveryPin() ? "old" : "missing");
+        }
         me.put("remoteImages", imageProxy); // the server will fetch remote images for markdown documents when asked
         if (u.expiresAt() != null) me.put("expiresAt", u.expiresAt().toString()); // a self-service demo account ends then
         me.put("csrf", Map.of("header", csrf.getHeaderName(), "token", csrf.getToken()));

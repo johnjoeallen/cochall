@@ -1,7 +1,7 @@
 // Passkeys (WebAuthn) in the sign-in page and the account page. Spring Security does the server side: this file only asks the
 // browser for a credential and passes it on, as plain fetch calls with the page's CSRF token (it is a script file, not inline
 // code, because the content security policy allows no inline scripts). Buttons are found by their data attributes:
-//   data-passkey-login   sign in with a passkey        data-passkey-add   register a new one, named by #passkeyLabel
+//   data-passkey-login   sign in with a passkey (its value, if any, is where to go after)       data-passkey-add   register a new one, named by #passkeyLabel
 // A browser without WebAuthn gets the buttons hidden (sign-in) or a short note (account).
 (function () {
   'use strict';
@@ -33,7 +33,7 @@
     return (e && e.message) || 'Something went wrong.';
   }
 
-  async function signIn() {
+  async function signIn(next) {
     var o = await post('/webauthn/authenticate/options');
     if (!o.ok) throw new Error('Could not start the passkey sign-in (' + o.status + ').');
     var opts = await o.json();
@@ -53,7 +53,9 @@
     });
     var done = res.ok ? await res.json() : null;
     if (!done || !done.authenticated) throw new Error('That passkey was not recognised.');
-    window.location.href = done.redirectUrl || '/';
+    var to = new URL(next || done.redirectUrl || '/', window.location.href);
+    if (to.pathname === window.location.pathname && to.search === window.location.search) { window.location.hash = to.hash; window.location.reload(); }
+    else window.location.href = to.href;
   }
 
   async function register(label) {
@@ -92,7 +94,7 @@
       if (!supported) { var wrap = document.getElementById('passkeyBlock'); (wrap || login).hidden = true; }
       else login.addEventListener('click', function () {
         login.disabled = true;
-        signIn().catch(function (e) { show(why(e)); }).finally(function () { login.disabled = false; });
+        signIn(login.getAttribute('data-passkey-login')).catch(function (e) { show(why(e)); }).finally(function () { login.disabled = false; });
       });
     }
     var add = document.querySelector('[data-passkey-add]');

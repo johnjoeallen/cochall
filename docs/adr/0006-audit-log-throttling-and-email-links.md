@@ -42,3 +42,5 @@ other Ignition apps: host and port in `.env`, credentials as Ignition secrets.
 
 - A reset does not end sessions that are already signed in (there is no session registry yet).
 - The default `admin` has no email address until its first login, so it cannot use links before then.
+
+**Update (account recovery PIN).** The separate sign-in and reset links are now one account recovery link, which also needs a PIN the person set while signed in. A mailbox alone is no longer enough. A link no longer exists for accounts without a PIN.

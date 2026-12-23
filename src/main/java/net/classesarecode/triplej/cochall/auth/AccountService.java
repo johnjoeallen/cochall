@@ -19,10 +19,12 @@ public class AccountService {
 
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
+    private final RecoveryPins pins;
 
-    public AccountService(AppUserRepository users, PasswordEncoder encoder) {
+    public AccountService(AppUserRepository users, PasswordEncoder encoder, RecoveryPins pins) {
         this.users = users;
         this.encoder = encoder;
+        this.pins = pins;
     }
 
     public static String randomPassword() {
@@ -86,6 +88,34 @@ public class AccountService {
         u.setChosenPassword(encoder.encode(next), newEmail);
         users.save(u);
         return null;
+    }
+
+    /** Six digits, and not the ones anybody would try first. */
+    static String pinProblem(String pin) {
+        if (pin == null || !pin.matches("[0-9]{6}")) return "The PIN must be exactly 6 digits.";
+        if (pin.chars().distinct().count() == 1 || "0123456789".contains(pin) || "9876543210".contains(pin)) return "Choose a PIN that is harder to guess.";
+        return null;
+    }
+
+    /** Sets the account's recovery PIN, which also unlocks recovery. The caller has already checked who is asking. */
+    @Transactional
+    public String chooseRecoveryPin(String username, String pin, String confirm) {
+        AppUser u = users.findByUsernameIgnoreCase(username).orElseThrow();
+        String problem = pinProblem(pin);
+        if (problem != null) return problem;
+        if (!pin.equals(confirm)) return "The two PINs do not match.";
+        u.chooseRecoveryPin(pins.hash(pin));
+        users.save(u);
+        return null;
+    }
+
+    /** True when this is the account's password. */
+    public boolean passwordMatches(AppUser u, String password) { return password != null && !password.isEmpty() && encoder.matches(password, u.passwordHash()); }
+
+    /** An administrator lets a locked account recover again. */
+    @Transactional
+    public boolean unlockRecovery(java.util.UUID id) {
+        return users.findById(id).map(u -> { u.unlockRecovery(); users.save(u); return true; }).orElse(false);
     }
 
     public record Created(AppUser user, String temporaryPassword) { }

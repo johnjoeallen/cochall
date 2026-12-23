@@ -61,7 +61,7 @@ public class SecurityConfig {
                                     PasskeyLoginEvents passkeyEvents, AuditService audit) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/error", "/login", "/forgot", "/login/link", "/password/reset", "/demo/activate", "/api/version", "/setup/*", "/css/pages.css", "/css/theme.css", "/js/theme-init.js", "/js/passkeys.js", "/webauthn/authenticate/options", "/login/webauthn", "/fonts/archivo-latin.woff2", "/fonts/jetbrains-mono-latin.woff2", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/logo.svg", "/site.webmanifest").permitAll()
+                        .requestMatchers("/actuator/health/**", "/error", "/login", "/forgot", "/recover", "/demo/activate", "/api/version", "/setup/*", "/css/pages.css", "/css/theme.css", "/js/theme-init.js", "/js/passkeys.js", "/webauthn/authenticate/options", "/login/webauthn", "/fonts/archivo-latin.woff2", "/fonts/jetbrains-mono-latin.woff2", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/logo.svg", "/site.webmanifest").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .formLogin(form -> form

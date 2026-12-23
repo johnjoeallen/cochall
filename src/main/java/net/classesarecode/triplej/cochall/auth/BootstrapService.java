@@ -34,6 +34,7 @@ public class BootstrapService implements ApplicationRunner {
 
     private final AppUserRepository users;
     private final PasswordEncoder encoder;
+    private final PasskeyService passkeys;
     private final String username;
     private final String passwordFile;
     private final String initialPassword;
@@ -41,7 +42,7 @@ public class BootstrapService implements ApplicationRunner {
     private final boolean resetAdmin;
     private volatile String oneTimePassword;
 
-    public BootstrapService(AppUserRepository users, PasswordEncoder encoder,
+    public BootstrapService(AppUserRepository users, PasswordEncoder encoder, PasskeyService passkeys,
                             @Value("${shellogue.bootstrap.admin-username:admin}") String username,
                             @Value("${shellogue.bootstrap.admin-password-file:}") String passwordFile,
                             @Value("${shellogue.bootstrap.admin-initial-password:admin}") String initialPassword,
@@ -49,6 +50,7 @@ public class BootstrapService implements ApplicationRunner {
                             @Value("${shellogue.bootstrap.reset-admin:false}") boolean resetAdmin) {
         this.users = users;
         this.encoder = encoder;
+        this.passkeys = passkeys;
         this.username = username;
         this.passwordFile = passwordFile;
         this.initialPassword = initialPassword;
@@ -96,7 +98,7 @@ public class BootstrapService implements ApplicationRunner {
     /**
      * Recovery for a lost admin password (there is no other way yet). With {@code shellogue.bootstrap.reset-admin}
      * set, the admin account is put back to the initial password, enabled, and forced to change it at next login;
-     * its email address is kept. Turn the setting off again afterwards: while it is on, every restart does this.
+     * its email address is kept and its passkeys are removed. Turn the setting off again afterwards: while it is on, every restart does this.
      */
     private void resetAdminAccount() {
         oneTimePassword = choosePassword();
@@ -107,6 +109,8 @@ public class BootstrapService implements ApplicationRunner {
             return;
         }
         u.restoreAdmin(encoder.encode(oneTimePassword));
+        u.unlockRecovery();
+        passkeys.removeAll(u.username()); // while it has passkeys its password is refused, so they would leave it locked out
         users.save(u);
         log.warn("RESET: the password of '{}' was reset to the initial password and must be changed at next login. "
                 + "Remove SHELLOGUE_RESET_ADMIN now, or every restart will reset it again.", username);
