@@ -66,11 +66,11 @@ class SharedMachineVmIntegrationTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.bootstrap.default-admin", () -> "false");
-        r.add("shellogue.ssh.allow-loopback", () -> "true");
-        r.add("shellogue.demo.enabled", () -> "true");
-        r.add("shellogue.demo.control-port", () -> port);
-        r.add("shellogue.demo.control-host-key", () -> vmHostKey);
+        r.add("cochall.bootstrap.default-admin", () -> "false");
+        r.add("cochall.ssh.allow-loopback", () -> "true");
+        r.add("cochall.demo.enabled", () -> "true");
+        r.add("cochall.demo.control-port", () -> port);
+        r.add("cochall.demo.control-host-key", () -> vmHostKey);
     }
 
     @Autowired SharedMachineService shared;

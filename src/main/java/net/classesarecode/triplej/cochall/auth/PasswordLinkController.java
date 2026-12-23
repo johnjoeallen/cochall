@@ -20,13 +20,13 @@ public class PasswordLinkController {
 
     private final LoginLinkService links;
     private final AppUserRepository users;
-    private final ShelloguUserDetailsService details;
+    private final CochallUserDetailsService details;
     private final LoginThrottle throttle;
     private final AuditService audit;
     private final PasskeyService passkeys;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-    public PasswordLinkController(LoginLinkService links, AppUserRepository users, ShelloguUserDetailsService details,
+    public PasswordLinkController(LoginLinkService links, AppUserRepository users, CochallUserDetailsService details,
                                   LoginThrottle throttle, AuditService audit, PasskeyService passkeys) {
         this.passkeys = passkeys;
         this.links = links;

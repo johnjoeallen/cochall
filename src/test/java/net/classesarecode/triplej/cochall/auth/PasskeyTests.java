@@ -54,7 +54,7 @@ class PasskeyTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.allowed-origins", () -> "https://*.apps.example.test");
+        r.add("cochall.allowed-origins", () -> "https://*.apps.example.test");
     }
 
     @Autowired MockMvc mvc;

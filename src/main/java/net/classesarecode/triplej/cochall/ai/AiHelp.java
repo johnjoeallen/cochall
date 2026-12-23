@@ -179,9 +179,9 @@ final class AiHelp {
     }
 
     /** Does the question look like it is about Cochall? */
-    boolean aboutShellogue(String question) { return !score(question).isEmpty() || mentionsShellogue(question); }
+    boolean aboutCochall(String question) { return !score(question).isEmpty() || mentionsCochall(question); }
 
-    private static boolean mentionsShellogue(String q) { return q != null && named(q.toLowerCase(java.util.Locale.ROOT)); }
+    private static boolean mentionsCochall(String q) { return q != null && named(q.toLowerCase(java.util.Locale.ROOT)); }
 
     /** The product is Cochall; it was Shellogue until it was renamed, and people (and old notes) still say that. */
     private static boolean named(String lower) { return lower.contains("cochall") || lower.contains("shellogue"); }
@@ -201,7 +201,7 @@ final class AiHelp {
     /** What to send with the question, or null when it is not about Cochall. */
     Selection forQuestion(String question) {
         Map<String, Integer> hits = score(question);
-        boolean named = mentionsShellogue(question);
+        boolean named = mentionsCochall(question);
         if (hits.isEmpty() && !named) return null;
         List<String> chosen = new ArrayList<>(hits.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))

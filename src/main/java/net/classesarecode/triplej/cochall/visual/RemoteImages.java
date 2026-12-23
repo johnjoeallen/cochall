@@ -81,10 +81,10 @@ public class RemoteImages {
     private volatile CloseableHttpClient client;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public RemoteImages(@Value("${shellogue.images.proxy:false}") boolean enabled,
-                        @Value("${shellogue.images.max-bytes:2097152}") int maxBytes,
-                        @Value("${shellogue.images.timeout:8s}") Duration timeout,
-                        @Value("${shellogue.images.concurrency:4}") int concurrency) {
+    public RemoteImages(@Value("${cochall.images.proxy:false}") boolean enabled,
+                        @Value("${cochall.images.max-bytes:2097152}") int maxBytes,
+                        @Value("${cochall.images.timeout:8s}") Duration timeout,
+                        @Value("${cochall.images.concurrency:4}") int concurrency) {
         this(enabled, maxBytes, timeout, concurrency, 443, InetAddress::getAllByName, PublicAddress::refusal, null);
     }
 

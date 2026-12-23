@@ -69,12 +69,12 @@ class ShellSocketTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.ssh.allow-loopback", () -> "true");
-        r.add("shellogue.commands.restrict", () -> "false");
-        r.add("shellogue.bootstrap.default-admin", () -> "false");
+        r.add("cochall.ssh.allow-loopback", () -> "true");
+        r.add("cochall.commands.restrict", () -> "false");
+        r.add("cochall.bootstrap.default-admin", () -> "false");
         r.add("server.servlet.session.cookie.secure", () -> "false");
-        r.add("shellogue.terminals.max-per-host-account", () -> "3"); // small, so the cap tests need few connections
-        r.add("shellogue.terminals.max-per-user", () -> "5");
+        r.add("cochall.terminals.max-per-host-account", () -> "3"); // small, so the cap tests need few connections
+        r.add("cochall.terminals.max-per-user", () -> "5");
     }
 
     @LocalServerPort int port;

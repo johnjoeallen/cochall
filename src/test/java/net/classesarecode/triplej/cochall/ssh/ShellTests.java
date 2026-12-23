@@ -59,8 +59,8 @@ class ShellTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.ssh.allow-loopback", () -> "true");
-        r.add("shellogue.bootstrap.default-admin", () -> "false");
+        r.add("cochall.ssh.allow-loopback", () -> "true");
+        r.add("cochall.bootstrap.default-admin", () -> "false");
     }
 
     @Autowired HostService hosts;

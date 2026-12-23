@@ -81,11 +81,11 @@ class DemoDistroChoiceTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.bootstrap.default-admin", () -> "false");
-        r.add("shellogue.demo.enabled", () -> "true");
-        r.add("shellogue.demo.machines", () -> "debian13|Debian 13|10.0.0.5|2200|" + KEY_A + ";ubuntu24|Ubuntu 24.04|10.0.0.6|2201|" + KEY_B);
-        r.add("shellogue.demo.sweep-interval", () -> "1h");
-        r.add("shellogue.public-url", () -> "https://public.example.test");
+        r.add("cochall.bootstrap.default-admin", () -> "false");
+        r.add("cochall.demo.enabled", () -> "true");
+        r.add("cochall.demo.machines", () -> "debian13|Debian 13|10.0.0.5|2200|" + KEY_A + ";ubuntu24|Ubuntu 24.04|10.0.0.6|2201|" + KEY_B);
+        r.add("cochall.demo.sweep-interval", () -> "1h");
+        r.add("cochall.public-url", () -> "https://public.example.test");
     }
 
     @Autowired SharedMachineService shared;

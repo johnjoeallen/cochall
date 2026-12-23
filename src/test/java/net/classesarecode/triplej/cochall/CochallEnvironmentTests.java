@@ -33,9 +33,9 @@ class CochallEnvironmentTests {
         return env;
     }
 
-    private static String secret(StandardEnvironment env) { return Binder.get(env).bind("shellogue.secret", String.class).orElse("(unset)"); }
+    private static String secret(StandardEnvironment env) { return Binder.get(env).bind("cochall.secret", String.class).orElse("(unset)"); }
 
-    private static String aiKey(StandardEnvironment env) { return Binder.get(env).bind("shellogue.ai.api-key", String.class).orElse("(unset)"); }
+    private static String aiKey(StandardEnvironment env) { return Binder.get(env).bind("cochall.ai.api-key", String.class).orElse("(unset)"); }
 
     @Test
     void theNewNameIsAccepted() throws Exception {
@@ -65,12 +65,18 @@ class CochallEnvironmentTests {
     }
 
     @Test
+    void oldNamesAreReportedWithoutTheirValues() {
+        assertThat(CochallEnvironment.oldNames(Map.of("SHELLOGUE_SECRET", "s3cret", "COCHALL_AI_MODEL", "m")))
+                .containsExactly("SHELLOGUE_SECRET (now COCHALL_SECRET)");
+    }
+
+    @Test
     void neitherSetLeavesTheDefault() throws Exception {
         assertThat(secret(with(Map.of(), Map.of()))).isEmpty();
     }
 
     @Test
     void aNameThatIsOnlyThePrefixIsIgnored() {
-        assertThat(CochallEnvironment.alias(Map.of("COCHALL_", "x", "COCHALLX", "y", "OTHER_COCHALL_Z", "z"))).isEmpty();
+        assertThat(CochallEnvironment.alias(Map.of("SHELLOGUE_", "x", "SHELLOGUEX", "y", "OTHER_SHELLOGUE_Z", "z"))).isEmpty();
     }
 }

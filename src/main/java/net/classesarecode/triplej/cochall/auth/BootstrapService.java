@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * First-run bootstrap. With no accounts, creates the default {@code admin} account with an initial
- * password: read from {@code shellogue.bootstrap.admin-password-file} if that is set, otherwise
- * {@code shellogue.bootstrap.admin-initial-password}, which is {@code admin} unless overridden. The account
+ * password: read from {@code cochall.bootstrap.admin-password-file} if that is set, otherwise
+ * {@code cochall.bootstrap.admin-initial-password}, which is {@code admin} unless overridden. The account
  * has no email address and must set one, and a new password that meets the password policy, at its first
  * login, so the initial password can never be kept. Until then it is re-announced every 30 seconds. It is
  * created only when there are no accounts at all: an existing account, this one included, is never replaced,
@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
  * visitor, so this is for development only.
  *
  * <p>TEMPORARY, for development. The plan's rule is that the first admin is created only through a local
- * CLI or a single-use token (docs/adr/0004). Set {@code shellogue.bootstrap.default-admin=false} to turn
+ * CLI or a single-use token (docs/adr/0004). Set {@code cochall.bootstrap.default-admin=false} to turn
  * this off; it is to be removed when that mechanism exists.
  */
 @Component
@@ -43,11 +43,11 @@ public class BootstrapService implements ApplicationRunner {
     private volatile String oneTimePassword;
 
     public BootstrapService(AppUserRepository users, PasswordEncoder encoder, PasskeyService passkeys,
-                            @Value("${shellogue.bootstrap.admin-username:admin}") String username,
-                            @Value("${shellogue.bootstrap.admin-password-file:}") String passwordFile,
-                            @Value("${shellogue.bootstrap.admin-initial-password:admin}") String initialPassword,
-                            @Value("${shellogue.bootstrap.default-admin:true}") boolean enabled,
-                            @Value("${shellogue.bootstrap.reset-admin:false}") boolean resetAdmin) {
+                            @Value("${cochall.bootstrap.admin-username:admin}") String username,
+                            @Value("${cochall.bootstrap.admin-password-file:}") String passwordFile,
+                            @Value("${cochall.bootstrap.admin-initial-password:admin}") String initialPassword,
+                            @Value("${cochall.bootstrap.default-admin:true}") boolean enabled,
+                            @Value("${cochall.bootstrap.reset-admin:false}") boolean resetAdmin) {
         this.users = users;
         this.encoder = encoder;
         this.passkeys = passkeys;
@@ -61,7 +61,7 @@ public class BootstrapService implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (!enabled) {
-            log.info("Default administrator bootstrap is disabled (shellogue.bootstrap.default-admin=false).");
+            log.info("Default administrator bootstrap is disabled (cochall.bootstrap.default-admin=false).");
             return;
         }
         log.warn("Default administrator bootstrap is ON. It is a development convenience and must not be relied on in production.");
@@ -85,7 +85,7 @@ public class BootstrapService implements ApplicationRunner {
                 throw new IllegalStateException("cannot read admin-password-file " + passwordFile, e);
             }
         }
-        if (initialPassword == null || initialPassword.isBlank()) throw new IllegalStateException("shellogue.bootstrap.admin-initial-password must not be blank");
+        if (initialPassword == null || initialPassword.isBlank()) throw new IllegalStateException("cochall.bootstrap.admin-initial-password must not be blank");
         return initialPassword; // deliberately exempt from the password policy: it must be replaced at first login
     }
 
@@ -96,7 +96,7 @@ public class BootstrapService implements ApplicationRunner {
     }
 
     /**
-     * Recovery for a lost admin password (there is no other way yet). With {@code shellogue.bootstrap.reset-admin}
+     * Recovery for a lost admin password (there is no other way yet). With {@code cochall.bootstrap.reset-admin}
      * set, the admin account is put back to the initial password, enabled, and forced to change it at next login;
      * its email address is kept and its passkeys are removed. Turn the setting off again afterwards: while it is on, every restart does this.
      */
@@ -113,7 +113,7 @@ public class BootstrapService implements ApplicationRunner {
         passkeys.removeAll(u.username()); // while it has passkeys its password is refused, so they would leave it locked out
         users.save(u);
         log.warn("RESET: the password of '{}' was reset to the initial password and must be changed at next login. "
-                + "Remove SHELLOGUE_RESET_ADMIN now, or every restart will reset it again.", username);
+                + "Remove COCHALL_RESET_ADMIN now, or every restart will reset it again.", username);
     }
 
     /** Re-announce while the bootstrap account is still unclaimed. */

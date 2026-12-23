@@ -39,7 +39,7 @@ restart and are replaced, so the public keys must be installed again. Replace al
 Host keys are pinned by an administrator after checking the fingerprint; a different key blocks the
 connection and only an administrator can accept it. Connections go through `EgressPolicy`: the name is
 resolved once, every address is checked, and the connection is made to the resolved address. Loopback is
-refused unless `SHELLOGUE_ALLOW_LOOPBACK=true` (development and tests). Link-local (which includes cloud
+refused unless `COCHALL_ALLOW_LOOPBACK=true` (development and tests). Link-local (which includes cloud
 metadata), multicast and unspecified addresses are always refused.
 
 ## Command boundaries and interrupt

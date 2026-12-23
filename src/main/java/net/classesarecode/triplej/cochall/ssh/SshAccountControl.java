@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  * egress policy, as the account that may run only that helper.
  */
 @Component
-@ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "cochall.demo.enabled", havingValue = "true")
 class SshAccountControl implements AccountControl {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
@@ -26,7 +26,7 @@ class SshAccountControl implements AccountControl {
     private final SshConnector connector;
     private final String user;
 
-    SshAccountControl(SshConnector connector, @Value("${shellogue.demo.shared.control-user}") String user) {
+    SshAccountControl(SshConnector connector, @Value("${cochall.demo.shared.control-user}") String user) {
         this.connector = connector;
         this.user = user;
     }

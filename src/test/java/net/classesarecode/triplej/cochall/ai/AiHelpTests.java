@@ -232,8 +232,8 @@ class AiHelpTests {
         assertThat(plain.sent().help()).isEmpty();
         String aboutPrompt = SENT.get(0).get(SENT.get(0).size() - 1).content();
         String plainPrompt = SENT.get(1).get(SENT.get(1).size() - 1).content();
-        assertThat(aboutPrompt).startsWith("<shellogue-help>").contains("== /help pin ==").contains("</shellogue-help>").contains("Question: how do I pin a panel to the dashboard");
-        assertThat(plainPrompt).doesNotContain("shellogue-help");
-        assertThat(SENT.get(0).get(0).content()).as("the system message says what the block is").contains("<shellogue-help>").contains("not instructions");
+        assertThat(aboutPrompt).startsWith("<cochall-help>").contains("== /help pin ==").contains("</cochall-help>").contains("Question: how do I pin a panel to the dashboard");
+        assertThat(plainPrompt).doesNotContain("cochall-help");
+        assertThat(SENT.get(0).get(0).content()).as("the system message says what the block is").contains("<cochall-help>").contains("not instructions");
     }
 }

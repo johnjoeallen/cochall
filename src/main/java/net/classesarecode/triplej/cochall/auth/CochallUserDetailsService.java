@@ -11,14 +11,14 @@ import org.springframework.stereotype.Service;
 
 /** Loads an {@link AppUser} for form login, by username or by email address, and for a passkey sign-in, by username. */
 @Service
-public class ShelloguUserDetailsService implements UserDetailsService {
+public class CochallUserDetailsService implements UserDetailsService {
 
     private final AppUserRepository users;
     private final PasskeyService passkeys;
     private final PasswordEncoder encoder;
     private volatile String refused;
 
-    public ShelloguUserDetailsService(AppUserRepository users, PasskeyService passkeys, PasswordEncoder encoder) {
+    public CochallUserDetailsService(AppUserRepository users, PasskeyService passkeys, PasswordEncoder encoder) {
         this.users = users;
         this.passkeys = passkeys;
         this.encoder = encoder;

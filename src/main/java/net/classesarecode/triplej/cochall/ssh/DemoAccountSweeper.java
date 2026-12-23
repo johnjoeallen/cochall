@@ -15,7 +15,7 @@ import net.classesarecode.triplej.cochall.auth.AuditService;
  * the Cochall account is deleted. An account is also unusable the moment it expires, so a late sweep never extends a demo.
  */
 @Component
-@ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "cochall.demo.enabled", havingValue = "true")
 class DemoAccountSweeper {
 
     private final AppUserRepository users;
@@ -28,7 +28,7 @@ class DemoAccountSweeper {
         this.audit = audit;
     }
 
-    @Scheduled(fixedDelayString = "${shellogue.demo.sweep-interval:60s}")
+    @Scheduled(fixedDelayString = "${cochall.demo.sweep-interval:60s}")
     void sweep() {
         for (AppUser u : users.findAllByDemoTrueAndExpiresAtBefore(Instant.now())) {
             try {

@@ -29,7 +29,7 @@ set per path and never both on one response. The page holds nothing but the term
 by `postMessage`, which both sides restrict to the same origin and to each other's window. `X-Frame-Options` is
 `SAMEORIGIN` so the frame can load; the application's own pages still say `frame-ancestors 'none'`.
 
-**Restricted mode has no terminal.** With `SHELLOGUE_RESTRICT_COMMANDS=true` only a short list of read-only commands is
+**Restricted mode has no terminal.** With `COCHALL_RESTRICT_COMMANDS=true` only a short list of read-only commands is
 allowed, and a terminal runs anything. It is refused, and the refusal is audited.
 
 **What is recorded.** Opening and closing a terminal are audited (who, host, account, address, why it ended), written
@@ -100,7 +100,7 @@ escape sequence) and then streams live. Only text is replayed, so after attachin
 and then restored, which makes a full-screen program redraw. One page is attached at a time: attaching replaces the
 previous page, which is told. The cost of surviving is that a program can keep running with nobody watching, so:
 
-- a terminal with no page attached for 15 minutes is closed (`SHELLOGUE_TERMINALS_DETACHED_MINUTES`);
+- a terminal with no page attached for 15 minutes is closed (`COCHALL_TERMINALS_DETACHED_MINUTES`);
 - the session's 30-minute idle rule (no typing) still closes everything;
 - blocking or revoking access closes every terminal of the conversation at once, as before;
 - a terminal id is a random UUID found only inside a conversation the user owns, after the usual access check.

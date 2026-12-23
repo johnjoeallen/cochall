@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
  * </ul>
  */
 @Service
-@ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "cochall.demo.enabled", havingValue = "true")
 public class DemoSignupService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -41,7 +41,7 @@ public class DemoSignupService {
     private final int maxAccounts;
 
     DemoSignupService(JdbcTemplate jdbc, AppUserRepository users, AccountService accounts, AuditService audit,
-                      @Value("${shellogue.demo.max-accounts:0}") int maxAccounts,
+                      @Value("${cochall.demo.max-accounts:0}") int maxAccounts,
                       org.springframework.beans.factory.ObjectProvider<SharedAccountAssigner> shared) {
         this.shared = shared;
         this.jdbc = jdbc;

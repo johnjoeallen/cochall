@@ -51,9 +51,9 @@ class ShellSocketOriginTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.bootstrap.default-admin", () -> "false");
+        r.add("cochall.bootstrap.default-admin", () -> "false");
         r.add("server.servlet.session.cookie.secure", () -> "false");
-        r.add("shellogue.allowed-origins", () -> "https://*.apps.zone.test, https://*.dev.zone.test");
+        r.add("cochall.allowed-origins", () -> "https://*.apps.zone.test, https://*.dev.zone.test");
     }
 
     @LocalServerPort int port;
@@ -85,7 +85,7 @@ class ShellSocketOriginTests {
 
         // The proxy's public host differs from the host the app sees; the listed zone origins are accepted.
         open(cookie, "https://shellogue-pr-2.apps.zone.test").sendClose(WebSocket.NORMAL_CLOSURE, "ok");
-        open(cookie, "https://shellogue.dev.zone.test").sendClose(WebSocket.NORMAL_CLOSURE, "ok");
+        open(cookie, "https://cochall.dev.zone.test").sendClose(WebSocket.NORMAL_CLOSURE, "ok");
 
         assertThatThrownBy(() -> open(cookie, "https://evil.example")).isInstanceOf(Exception.class);
         assertThatThrownBy(() -> open(cookie, "https://apps.zone.test.evil.example")).isInstanceOf(Exception.class);

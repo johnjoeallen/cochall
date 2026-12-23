@@ -15,7 +15,7 @@ import org.springframework.web.cors.CorsConfiguration;
 class DeployedOriginsTests {
 
     private static List<String> deployed() throws IOException {
-        String key = "SHELLOGUE_ALLOWED_ORIGINS=";
+        String key = "COCHALL_ALLOWED_ORIGINS=";
         String line = Files.readAllLines(Path.of(".env")).stream().filter(l -> l.startsWith(key)).findFirst().orElseThrow();
         return Arrays.stream(line.substring(key.length()).split(",")).map(String::strip).toList();
     }

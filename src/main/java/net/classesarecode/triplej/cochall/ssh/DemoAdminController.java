@@ -16,7 +16,7 @@ import net.classesarecode.triplej.cochall.auth.AuditService;
 
 /** Administrator view of the shared demo machines: add and remove them, the control key to install on each, whether each answers, and who has an account. */
 @Controller
-@ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "cochall.demo.enabled", havingValue = "true")
 class DemoAdminController {
 
     private final SharedMachineService shared;
@@ -26,7 +26,7 @@ class DemoAdminController {
     private final String controlUser;
 
     DemoAdminController(SharedMachineService shared, DemoMachines machines, SshConnector connector, AuditService audit,
-                        @org.springframework.beans.factory.annotation.Value("${shellogue.demo.shared.control-user}") String controlUser) {
+                        @org.springframework.beans.factory.annotation.Value("${cochall.demo.shared.control-user}") String controlUser) {
         this.shared = shared;
         this.machines = machines;
         this.connector = connector;

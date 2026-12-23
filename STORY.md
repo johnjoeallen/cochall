@@ -123,7 +123,7 @@ Each one is small; together they're the difference between a shell with a web pa
 
 ## The rename
 
-On 19 December the project gained its name. It had been called something else; it became **Cochall** — the Irish word for a hood or covering, which is a fitting metaphor for a tool whose whole purpose is to sit over your servers and let you reach in safely. The commits were thorough and careful, in a way that tells you the kind of engineering this is: a hood logo, a dark-ink variant for light pages, every screenshot retaken, the package renamed to `net.classesarecode.triplej.cochall`, the Maven coordinates to match, and — the part that shows the operational care — **an environment-variable aliasing layer** that accepts each `COCHALL_*` as its old `SHELLOGUE_*` so a deployment can move one variable at a time.
+On 19 December the project gained its name. It had been called something else; it became **Cochall** — the Irish word for a hood or covering, which is a fitting metaphor for a tool whose whole purpose is to sit over your servers and let you reach in safely. The commits were thorough and careful, in a way that tells you the kind of engineering this is: a hood logo, a dark-ink variant for light pages, every screenshot retaken, the package renamed to `net.classesarecode.triplej.cochall`, the Maven coordinates to match, and — the part that shows the operational care — **an environment-variable aliasing layer** that accepts each `COCHALL_*` as its old `COCHALL_*` so a deployment can move one variable at a time.
 
 ---
 
