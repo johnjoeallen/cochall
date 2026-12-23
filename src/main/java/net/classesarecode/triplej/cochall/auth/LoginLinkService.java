@@ -43,6 +43,8 @@ public class LoginLinkService {
 
     static final int PIN_TRIES = 3;
     private static final String PURPOSE = "RECOVER";
+    private static final String INVITE = "INVITE";
+    static final int INVITE_HOURS = 72;
 
     /** What entering a PIN led to: the account on success, else whether the link still works and how many tries are left. */
     public record Attempt(Optional<AppUser> user, boolean linkValid, int triesLeft) { }
@@ -234,6 +236,36 @@ public class LoginLinkService {
                 + (locked ? "Recovery is now locked. An administrator can unlock it.\n" : "")
                 + "If this wasn't you, someone can read this mailbox: change its password.\n");
         return dead;
+    }
+
+    /**
+     * Emails a new account, or one still on its one-time password, a link to choose its password. Unlike recovery it needs no PIN:
+     * there is none yet. It replaces any earlier such link. Returns false if there is nothing to send it to or with.
+     */
+    public boolean invite(AppUser u, String baseUrl, String ip) {
+        if (!mailer.enabled() || u.email() == null || !u.enabled() || !u.mustChangePassword()) return false;
+        String token = newToken();
+        jdbc.update("delete from login_token where user_id = ? and purpose = ?", u.id(), INVITE);
+        jdbc.update("insert into login_token (id, user_id, purpose, token_hash, expires_at) values (?,?,?,?, now() + (? * interval '1 hour'))",
+                UUID.randomUUID(), u.id(), INVITE, hash(token), INVITE_HOURS);
+        audit.recordQuietly(u.username(), "invite.sent", "", "valid " + INVITE_HOURS + " hours", ip);
+        send(u, "Your Cochall account", ("A Cochall account has been made for you. Your username is %s.\n\nOpen this link to choose your password:\n\n%s\n"
+                + "\nThe link works once and expires in %d hours. After that, ask an administrator to send another.\n")
+                .formatted(u.username(), baseUrl + "/invite?token=" + token, INVITE_HOURS));
+        return true;
+    }
+
+    /** The account a usable setup link belongs to: one that has not chosen a password yet. Does not use the link up. */
+    public Optional<AppUser> invited(String token) {
+        if (token == null || token.isBlank()) return Optional.empty();
+        List<UUID> ids = jdbc.queryForList("select user_id from login_token where token_hash = ? and purpose = ? and used_at is null and expires_at > now()",
+                UUID.class, hash(token), INVITE);
+        return ids.isEmpty() ? Optional.empty() : users.findById(ids.get(0)).filter(u -> u.enabled() && u.mustChangePassword());
+    }
+
+    /** Uses a setup link up; false if something else got there first. */
+    public boolean useInvite(String token) {
+        return jdbc.update("update login_token set used_at = now() where token_hash = ? and purpose = ? and used_at is null", hash(token), INVITE) == 1;
     }
 
     /** Uses the link up. Exactly one caller can succeed for a given link. */

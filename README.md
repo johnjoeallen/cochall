@@ -296,6 +296,8 @@ The threat model is in [docs/threat-model.md](docs/threat-model.md) and the deci
 - **Version display.** The running build is shown in the sidebar, and open pages notice when a newer version has been deployed.
 - **SSH test harness.** A key-only OpenSSH target with password login disabled, under `harness/`.
 
+A new account is emailed a link to choose its password. It works once, lasts 72 hours, and can be sent again from the Users page. The one-time password shown to the administrator still works, for when email is not configured.
+
 Changing your password, recovering your account or removing a passkey signs you out everywhere else and closes your open shells and terminals.
 
 Not built yet: the separate signer and approval flow, off-host shipping of the audit log, `/watch` on live hosts, persistent dashboards, SFTP and multi-host operations. The AI assistant gives advice only: tools it can call, and approval of them, are not built. Stop on a live command restarts the shell, so its working directory and environment are reset.
