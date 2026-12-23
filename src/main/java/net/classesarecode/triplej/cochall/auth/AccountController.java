@@ -106,6 +106,7 @@ public class AccountController {
         }
         String url = links.baseUrl(req) + "/recover-code#" + codes.create(u.id());
         audit.recordQuietly(p.getName(), "recovery.code.created", "", "", ClientIp.of(req));
+        links.notifyCodeCreated(u);
         RecoveryCodePage.fill(m, u.username(), url, false);
         return "recovery-code";
     }

@@ -359,6 +359,22 @@ class AuditAndLoginTests {
     }
 
     @Test
+    void theOwnerIsEmailedWhenARecoveryCodeIsCreatedAndTheMailDoesNotCarryIt() throws Exception {
+        user("told", "told@example.test", "correct horse battery", false);
+        setPin("told");
+        String first = makeCode("told", "correct horse battery");
+        String second = codeIn(useCode(first, PIN));
+
+        for (int i = 0; i < 100 && createdMails("told@example.test").size() < 2; i++) Thread.sleep(50);
+        assertThat(createdMails("told@example.test")).hasSize(2) // made on the account page, and again when used
+                .allSatisfy(m -> assertThat(m.body()).contains("account told").doesNotContain(first, second));
+    }
+
+    private java.util.List<Sent> createdMails(String to) {
+        return mailer.sent.stream().filter(m -> m.to().equals(to) && m.subject().equals("A Cochall recovery code was created")).toList();
+    }
+
+    @Test
     void threeWrongPinsCancelARecoveryCode() throws Exception {
         user("guessed", "guessed@example.test", "correct horse battery", false);
         setPin("guessed");

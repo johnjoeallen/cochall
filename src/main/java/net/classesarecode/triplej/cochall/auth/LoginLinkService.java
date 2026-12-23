@@ -163,6 +163,13 @@ public class LoginLinkService {
     }
 
     /** Tells the owner that the account was just recovered, so a stranger doing it is noticed. */
+    /** Said every time, so that a code someone else made for the account does not go unnoticed. */
+    void notifyCodeCreated(AppUser u) {
+        send(u, "A Cochall recovery code was created", ("A new recovery code was created for the Cochall account %s. Any earlier code no longer works.\n\n"
+                + "If this wasn't you, someone can sign in to your account: remove the code on your account page, then change your password "
+                + "or passkeys and your recovery PIN.\n").formatted(u.username()));
+    }
+
     void notifyCodeCancelled(AppUser u) {
         send(u, "Your Cochall recovery code was cancelled", ("A wrong recovery PIN was entered %d times with the recovery code of the Cochall account %s, "
                 + "so the code no longer works. Sign in another way to make a new one.\n\nIf this wasn't you, someone has your recovery code: "
