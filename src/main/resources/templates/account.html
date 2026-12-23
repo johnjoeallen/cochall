@@ -21,6 +21,8 @@
   <main class="narrow">
     <h1 th:text="${forced} ? 'Set up your account' : 'Account'">Account</h1>
     <p class="muted">Signed in as <strong th:text="${username}">admin</strong></p>
+    <!-- At the top: on a phone there may be no browser button to go back with, above all after account recovery. -->
+    <p class="admin-nav" th:unless="${forced}"><a th:href="@{/}" target="_top">Back to Cochall</a></p>
     <div class="alert warn" th:if="${forced and byLink}">
       Add a passkey below to finish setting up your account, or choose a password if you prefer.
     </div>
@@ -119,7 +121,6 @@
         </form>
       </th:block>
     </th:block>
-    <p th:if="${byLink and !forced}"><a th:href="@{/}" target="_top">Continue to Cochall</a></p>
     <form method="post" th:action="@{/logout}"><button type="submit" style="background:var(--panel-2)">Sign out</button></form>
   </main>
 </body>
