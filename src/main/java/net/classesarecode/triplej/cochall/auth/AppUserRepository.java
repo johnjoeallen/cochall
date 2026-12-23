@@ -16,6 +16,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
         return all.size() == 1 ? Optional.of(all.get(0)) : Optional.empty();
     }
     boolean existsByUsernameIgnoreCase(String username);
+    Optional<AppUser> findFirstByAdminTrueOrderByCreatedAtAsc();
     long countByAdminTrueAndEnabledTrue();
     List<AppUser> findAllByOrderByUsernameAsc();
     List<AppUser> findAllByDemoTrueAndExpiresAtBefore(java.time.Instant when);
