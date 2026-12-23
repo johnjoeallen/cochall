@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Cochall · recovery code</title>
+  <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
+  <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+  <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
+  <link rel="manifest" th:href="@{/site.webmanifest}">
+  <meta name="theme-color" content="#0f1722">
+  <script th:src="@{/js/theme-init.js}"></script>
+  <link rel="stylesheet" th:href="@{/css/theme.css}">
+  <link rel="stylesheet" th:href="@{/css/pages.css}">
+  <script th:src="@{/js/recover-code.js}" defer></script>
+  <script th:src="@{/js/embedded.js}"></script>
+</head>
+<body>
+  <main class="narrow">
+    <h1>Your recovery code</h1>
+    <div class="alert ok" th:if="${replaced}">You are signed in. The code you used no longer works: keep this new one instead.</div>
+    <div class="alert warn">Print or save this now. It is not shown again.</div>
+    <p><img class="qr" th:src="${qr}" alt="Recovery code as a QR code"></p>
+    <p class="muted">Cochall account <strong th:text="${username}">user</strong>. Scan the code, or open this address, and enter your recovery PIN. Do not write the PIN on the same page.</p>
+    <p class="code-url" id="codeUrl" th:text="${url}">https://cochall.example/recover-code#secret</p>
+    <div class="no-print">
+      <button type="button" id="codePrint">Print</button>
+      <p><a th:href="${qr}" download="cochall-recovery-code.svg">Save the QR code as a file</a></p>
+      <label><input type="checkbox" id="codeSaved"> I have saved or printed it</label>
+      <p id="codeDone" hidden><a th:href="${replaced} ? @{/account(recovered)} : @{/account}">Continue</a></p>
+    </div>
+  </main>
+</body>
+</html>

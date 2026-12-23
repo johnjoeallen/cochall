@@ -69,3 +69,7 @@ section.panel > h1:first-child, section.panel > h2:first-child { margin-top: 0; 
 details.panel > summary { cursor: pointer; }
 details.panel > summary h2 { display: inline; margin: 0; }
 details.panel[open] > summary { margin-bottom: 8px; }
+
+img.qr { display: block; width: min(100%, 280px); margin: 0 auto; background: #fff; border-radius: 8px; }
+.code-url { overflow-wrap: anywhere; font-size: 12px; }
+@media print { .no-print, .alert { display: none; } body, main, .muted { background: #fff; color: #000; border: 0; } }

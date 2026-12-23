@@ -163,8 +163,14 @@ public class LoginLinkService {
     }
 
     /** Tells the owner that the account was just recovered, so a stranger doing it is noticed. */
+    void notifyCodeCancelled(AppUser u) {
+        send(u, "Your Cochall recovery code was cancelled", ("A wrong recovery PIN was entered %d times with the recovery code of the Cochall account %s, "
+                + "so the code no longer works. Sign in another way to make a new one.\n\nIf this wasn't you, someone has your recovery code: "
+                + "choose a new recovery PIN too.\n").formatted(RecoveryCodes.PIN_TRIES, u.username()));
+    }
+
     public void notifyRecovery(AppUser u) {
-        send(u, "Your Cochall account was recovered", ("Your Cochall account %s was just signed in with a recovery link and your PIN.\n\n"
+        send(u, "Your Cochall account was recovered", ("Your Cochall account %s was just signed in with a recovery link or recovery code, and your PIN.\n\n"
                 + "If that was you, choose a new password or add a passkey, and remove any passkey you have lost. If it was not, ask an administrator to disable the account.\n")
                 .formatted(u.username()));
     }

@@ -98,6 +98,26 @@
         <input id="confirmPin" name="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
         <button type="submit" th:text="${hasPin} ? 'Reset PIN' : 'Set PIN'">Set PIN</button>
       </form>
+      <h2 id="code">Recovery code</h2>
+      <div class="alert ok" th:if="${param.codeRemoved != null}">Recovery code removed.</div>
+      <p class="muted">A QR code to print or save. With your recovery PIN it signs you in once, without email, and you are then given a new one.</p>
+      <p class="muted" th:if="${!hasPin}">Set a recovery PIN first.</p>
+      <th:block th:if="${hasPin}">
+        <p class="muted" th:text="${codeSetAt != null} ? 'You have a code, made on ' + ${codeSetAt} + '. Making another cancels it.' : 'You have no recovery code.'">You have no recovery code.</p>
+        <th:block th:if="${passwordOff and !passkeyProved}">
+          <button type="button" data-passkey-login="/account?confirmed#code">Confirm with your passkey to make a code</button>
+        </th:block>
+        <form method="post" th:action="@{/account/recovery-code}" th:unless="${passwordOff and !passkeyProved}">
+          <th:block th:unless="${passkeyProved}">
+            <label for="codeCurrent">Current password</label>
+            <input id="codeCurrent" name="current" type="password" autocomplete="current-password" required>
+          </th:block>
+          <button type="submit" th:text="${codeSetAt != null} ? 'Replace recovery code' : 'Create recovery code'">Create recovery code</button>
+        </form>
+        <form method="post" th:action="@{/account/recovery-code/remove}" th:if="${codeSetAt != null}">
+          <button type="submit" class="chip danger">Remove recovery code</button>
+        </form>
+      </th:block>
     </th:block>
     <p th:if="${byLink and !forced}"><a th:href="@{/}" target="_top">Continue to Cochall</a></p>
     <form method="post" th:action="@{/logout}"><button type="submit" style="background:var(--panel-2)">Sign out</button></form>
