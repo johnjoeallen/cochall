@@ -19,12 +19,12 @@ public class WorkspaceLimits {
     private final int chatsPerHostAccount;
     private final int chatsPerDemoUser;
 
-    WorkspaceLimits(@Value("${shellogue.terminals.max-per-host-account:4}") int terminalsPerHostAccount,
-                    @Value("${shellogue.terminals.max-per-user:8}") int terminalsPerUser,
-                    @Value("${shellogue.terminals.max-per-demo-user:2}") int terminalsPerDemoUser,
-                    @Value("${shellogue.terminals.detached-minutes:15}") long detachedMinutes,
-                    @Value("${shellogue.chats.max-per-host-account:6}") int chatsPerHostAccount,
-                    @Value("${shellogue.chats.max-per-demo-user:2}") int chatsPerDemoUser) {
+    WorkspaceLimits(@Value("${cochall.terminals.max-per-host-account:4}") int terminalsPerHostAccount,
+                    @Value("${cochall.terminals.max-per-user:8}") int terminalsPerUser,
+                    @Value("${cochall.terminals.max-per-demo-user:2}") int terminalsPerDemoUser,
+                    @Value("${cochall.terminals.detached-minutes:15}") long detachedMinutes,
+                    @Value("${cochall.chats.max-per-host-account:6}") int chatsPerHostAccount,
+                    @Value("${cochall.chats.max-per-demo-user:2}") int chatsPerDemoUser) {
         this.terminalsPerHostAccount = Math.max(1, terminalsPerHostAccount);
         this.terminalsPerUser = Math.max(1, terminalsPerUser);
         this.terminalsPerDemoUser = Math.max(1, terminalsPerDemoUser);

@@ -55,7 +55,7 @@ class PanelViewTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.bootstrap.default-admin", () -> "false");
+        r.add("cochall.bootstrap.default-admin", () -> "false");
     }
 
     @Autowired MockMvc mvc;

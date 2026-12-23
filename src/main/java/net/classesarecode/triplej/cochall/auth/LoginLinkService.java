@@ -34,7 +34,7 @@ import jakarta.servlet.http.HttpServletRequest;
  *   <li>{@value #PIN_TRIES} wrong PINs cancel a link; {@value AppUser#MAX_CANCELLED_LINKS} cancelled links in a row lock recovery
  *       until an administrator unlocks it. The owner is emailed each time.</li>
  *   <li>The link's host comes from the browser's Origin only if it is on the configured allow-list, otherwise from
- *       {@code shellogue.public-url}, so a forged Host or Origin cannot point a mailed link at another site.</li>
+ *       {@code cochall.public-url}, so a forged Host or Origin cannot point a mailed link at another site.</li>
  *   <li>Opening a link only checks it, so mail scanners that fetch links do not burn it.</li>
  * </ul>
  */
@@ -68,11 +68,11 @@ public class LoginLinkService {
     });
 
     public LoginLinkService(JdbcTemplate jdbc, AppUserRepository users, Mailer mailer, AuditService audit, PasskeyService passkeys, RecoveryPins pins,
-                            @Value("${shellogue.mail.link-minutes:15}") int minutes,
-                            @Value("${shellogue.mail.admin-link-minutes:5}") int adminMinutes,
-                            @Value("${shellogue.mail.max-requests-per-ip:5}") int maxPerAddress,
-                            @Value("${shellogue.public-url:http://localhost:8080}") String publicUrl,
-                            @Value("${shellogue.allowed-origins:}") String[] allowedOrigins) {
+                            @Value("${cochall.mail.link-minutes:15}") int minutes,
+                            @Value("${cochall.mail.admin-link-minutes:5}") int adminMinutes,
+                            @Value("${cochall.mail.max-requests-per-ip:5}") int maxPerAddress,
+                            @Value("${cochall.public-url:http://localhost:8080}") String publicUrl,
+                            @Value("${cochall.allowed-origins:}") String[] allowedOrigins) {
         this.jdbc = jdbc;
         this.users = users;
         this.mailer = mailer;
@@ -110,7 +110,7 @@ public class LoginLinkService {
         }
         if (publicUrl.startsWith("http://localhost")) {
             log.warn("The link in this email will point at {} because the request carried no allowed Origin or Referer (Origin={}). "
-                    + "Set SHELLOGUE_PUBLIC_URL to this site's address, and list it in SHELLOGUE_ALLOWED_ORIGINS.", publicUrl, req.getHeader("Origin"));
+                    + "Set COCHALL_PUBLIC_URL to this site's address, and list it in COCHALL_ALLOWED_ORIGINS.", publicUrl, req.getHeader("Origin"));
         }
         return publicUrl;
     }

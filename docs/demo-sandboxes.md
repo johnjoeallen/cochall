@@ -28,7 +28,7 @@ and so on) registered as their host, so they can open a shell straight away with
 - A `demo-images/` directory with one parameterised Containerfile: `ARG BASE`.
 - Supported bases: `debian:trixie-slim` (Debian 13), `ubuntu:24.04` and `rockylinux:9` (Rocky Linux 9, the Red Hat family).
   The Containerfile installs with `apt` or `dnf`, whichever the base has. Another distribution in either family is one
-  line in `build.sh`, one image name in the wrapper's table and one entry in `shellogue.demo.images`.
+  line in `build.sh`, one image name in the wrapper's table and one entry in `cochall.demo.images`.
 - Contents: `openssh-server`, `sudo`, `ca-certificates`, `curl`, `less`, `nano`, `procps`, `iputils-ping`, `iproute2`, and a
   non-root `demo` user with passwordless sudo.
 - **Manual pages.** Container base images strip them. The Containerfile removes the rule that excludes documentation,
@@ -98,7 +98,7 @@ and so on) registered as their host, so they can open a shell straight away with
   (a starting point to be verified by running sshd and sudo under it).
 - `/tmp` and `/home/demo` as tmpfs, so a restart gives a clean state. `/srv/data`, `/var/log` and `/opt/backups` are small tmpfs mounts too, filled to roughly 38%, 82% and 91% at start so that `df -hl` has something to draw. The image's `files/` folder (a README with a table and an embedded picture, `servers.csv`, `metrics.json`) is copied into the home folder at every start, for `cat` to show as a document, a table and a tree.
 - Published ports bound to the VM's private address only, from a configured range; no other ports.
-- Every container is labelled `shellogue.demo=true`, `shellogue.demo.user=<id>` and with its creation time. The reaper
+- Every container is labelled `cochall.demo=true`, `cochall.demo.user=<id>` and with its creation time. The reaper
   touches only labelled containers.
 - A cap on concurrent containers (default 20), enforced in the wrapper.
 
@@ -112,7 +112,7 @@ and so on) registered as their host, so they can open a shell straight away with
 
 ### 7. Configuration
 
-Under `shellogue.demo`:
+Under `cochall.demo`:
 
 ```yaml
 shellogue:
@@ -144,7 +144,7 @@ host's key is pinned like any host. When `enabled` is false, none of this is exp
 
 ### 9. Docs
 
-A "Running a demo" page: building the sandbox VM on the dev machine or the server, enabling `shellogue.demo`, installing
+A "Running a demo" page: building the sandbox VM on the dev machine or the server, enabling `cochall.demo`, installing
 the control key, the security model above, and how to add a distribution.
 
 ## Constraints

@@ -71,12 +71,12 @@ class AuditAndLoginTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.bootstrap.default-admin", () -> "false");
-        r.add("shellogue.login.max-failures", () -> "3");
-        r.add("shellogue.login.max-failures-per-ip", () -> "1000");
-        r.add("shellogue.mail.max-requests-per-ip", () -> "1000");
-        r.add("shellogue.allowed-origins", () -> "https://*.zone.test");
-        r.add("shellogue.public-url", () -> "https://public.example.test");
+        r.add("cochall.bootstrap.default-admin", () -> "false");
+        r.add("cochall.login.max-failures", () -> "3");
+        r.add("cochall.login.max-failures-per-ip", () -> "1000");
+        r.add("cochall.mail.max-requests-per-ip", () -> "1000");
+        r.add("cochall.allowed-origins", () -> "https://*.zone.test");
+        r.add("cochall.public-url", () -> "https://public.example.test");
     }
 
     @Autowired MockMvc mvc;

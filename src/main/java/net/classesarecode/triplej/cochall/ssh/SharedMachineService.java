@@ -29,7 +29,7 @@ import net.classesarecode.triplej.cochall.auth.SharedAccountAssigner;
  * single allowed account is the person's own name.
  */
 @Service
-@ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "cochall.demo.enabled", havingValue = "true")
 public class SharedMachineService implements SharedAccountAssigner, DemoHostEnsurer {
 
     /** Host names of shared accounts start with this; it is how the sandbox service knows to hand them to us. */
@@ -52,8 +52,8 @@ public class SharedMachineService implements SharedAccountAssigner, DemoHostEnsu
 
     SharedMachineService(AccountControl control, DemoMachines machines, HostService hosts, SshConnector connector, AppUserRepository users,
                          JdbcTemplate jdbc, AuditService audit,
-                         @Value("${shellogue.demo.shared.uid-min}") int uidMin,
-                         @Value("${shellogue.demo.shared.uid-max}") int uidMax) {
+                         @Value("${cochall.demo.shared.uid-min}") int uidMin,
+                         @Value("${cochall.demo.shared.uid-max}") int uidMax) {
         this.control = control;
         this.machines = machines;
         this.hosts = hosts;

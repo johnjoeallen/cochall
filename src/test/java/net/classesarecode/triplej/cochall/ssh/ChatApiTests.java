@@ -53,7 +53,7 @@ class ChatApiTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.chats.max-per-host-account", () -> "4"); // small, so the cap needs few requests
+        r.add("cochall.chats.max-per-host-account", () -> "4"); // small, so the cap needs few requests
     }
 
     @Autowired MockMvc mvc;

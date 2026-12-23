@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
  * After that the settings are not read again: the page is the one place to change them.
  */
 @Component
-@ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "cochall.demo.enabled", havingValue = "true")
 public class DemoMachines {
 
     private static final Pattern KEY = Pattern.compile("^[a-z0-9]{1,20}$");
@@ -34,10 +34,10 @@ public class DemoMachines {
     private volatile boolean seeded;
 
     DemoMachines(JdbcTemplate jdbc,
-                 @Value("${shellogue.demo.machines:}") String configured,
-                 @Value("${shellogue.demo.sandbox-host}") String host,
-                 @Value("${shellogue.demo.control-port}") int port,
-                 @Value("${shellogue.demo.control-host-key:}") String hostKey) {
+                 @Value("${cochall.demo.machines:}") String configured,
+                 @Value("${cochall.demo.sandbox-host}") String host,
+                 @Value("${cochall.demo.control-port}") int port,
+                 @Value("${cochall.demo.control-host-key:}") String hostKey) {
         this.jdbc = jdbc;
         this.configured = configured;
         this.host = host;

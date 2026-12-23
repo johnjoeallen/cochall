@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Optional global restriction on what a browser user may run. It is off by default now: every command a user with a
- * grant types is run, and is recorded in the audit log first. Set {@code SHELLOGUE_RESTRICT_COMMANDS=true} to turn it
+ * grant types is run, and is recorded in the audit log first. Set {@code COCHALL_RESTRICT_COMMANDS=true} to turn it
  * back on. When enabled, a command is accepted only if it is one simple command whose name is on a short list
  * of read-only commands and whose arguments use a deliberately narrow character set.
  *
@@ -49,8 +49,8 @@ public class CommandPolicy {
     private final Set<String> allowed;
 
     public CommandPolicy(
-            @Value("${shellogue.commands.restrict:false}") boolean enabled,
-            @Value("${shellogue.commands.allowed:ps,who,whoami,id,uname,hostname,uptime,date,w,last,df,du,free,ls,pwd,lsblk,findmnt,ss,pstree,lsof,vmstat,iostat,nproc,lscpu,lsmem,lspci,lsusb,cd}") String allowed) {
+            @Value("${cochall.commands.restrict:false}") boolean enabled,
+            @Value("${cochall.commands.allowed:ps,who,whoami,id,uname,hostname,uptime,date,w,last,df,du,free,ls,pwd,lsblk,findmnt,ss,pstree,lsof,vmstat,iostat,nproc,lscpu,lsmem,lspci,lsusb,cd}") String allowed) {
         this.enabled = enabled;
         this.allowed = new LinkedHashSet<>(Arrays.stream(allowed.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList());
     }

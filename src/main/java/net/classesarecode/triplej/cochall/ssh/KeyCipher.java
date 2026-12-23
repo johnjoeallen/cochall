@@ -28,7 +28,7 @@ public class KeyCipher {
     private static final SecureRandom RANDOM = new SecureRandom();
     private final SecretKeySpec key;
 
-    public KeyCipher(@Value("${shellogue.secret:}") String secret) {
+    public KeyCipher(@Value("${cochall.secret:}") String secret) {
         try {
             byte[] material;
             if (secret == null || secret.isBlank()) {

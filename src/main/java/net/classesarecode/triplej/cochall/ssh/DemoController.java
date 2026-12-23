@@ -18,7 +18,7 @@ import net.classesarecode.triplej.cochall.auth.AppUserRepository;
 
 /** The "Demo machines" section: one button per distribution, for a person who has an account on the shared demo machines. */
 @RestController
-@ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "cochall.demo.enabled", havingValue = "true")
 class DemoController {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DemoController.class);

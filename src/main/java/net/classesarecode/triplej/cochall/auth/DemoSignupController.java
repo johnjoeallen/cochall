@@ -17,15 +17,15 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /** The page an administrator's demo link opens: one press starts the demo, or goes back to it. */
 @Controller
-@ConditionalOnProperty(name = "shellogue.demo.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "cochall.demo.enabled", havingValue = "true")
 class DemoSignupController {
 
     private final DemoSignupService signup;
-    private final ShelloguUserDetailsService details;
+    private final CochallUserDetailsService details;
     private final AuditService audit;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-    DemoSignupController(DemoSignupService signup, ShelloguUserDetailsService details, AuditService audit) {
+    DemoSignupController(DemoSignupService signup, CochallUserDetailsService details, AuditService audit) {
         this.signup = signup;
         this.details = details;
         this.audit = audit;

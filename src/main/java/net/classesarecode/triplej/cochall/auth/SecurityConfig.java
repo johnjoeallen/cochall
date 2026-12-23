@@ -51,8 +51,8 @@ public class SecurityConfig {
     /** Which site a passkey is for is decided per request, see {@link RequestOriginRelyingParty}. */
     @Bean
     WebAuthnRelyingPartyOperations webAuthnRelyingParty(PublicKeyCredentialUserEntityRepository passkeyUsers, UserCredentialRepository passkeys,
-            @Value("${shellogue.passkeys.rp-id:}") String rpId, @Value("${shellogue.passkeys.origins:}") String[] origins,
-            @Value("${shellogue.allowed-origins:}") String[] allowedOrigins, @Value("${shellogue.public-url:http://localhost:8080}") String publicUrl) {
+            @Value("${cochall.passkeys.rp-id:}") String rpId, @Value("${cochall.passkeys.origins:}") String[] origins,
+            @Value("${cochall.allowed-origins:}") String[] allowedOrigins, @Value("${cochall.public-url:http://localhost:8080}") String publicUrl) {
         return new RequestOriginRelyingParty("Cochall", rpId, origins, allowedOrigins, publicUrl, passkeyUsers, passkeys);
     }
 

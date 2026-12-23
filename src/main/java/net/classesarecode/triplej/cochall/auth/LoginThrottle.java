@@ -21,9 +21,9 @@ public class LoginThrottle {
     private final int maxFailures;
 
     public LoginThrottle(AppUserRepository users,
-                         @Value("${shellogue.login.max-failures:5}") int maxFailures,
-                         @Value("${shellogue.login.max-failures-per-ip:20}") int maxFailuresPerIp,
-                         @Value("${shellogue.login.window-minutes:15}") int windowMinutes) {
+                         @Value("${cochall.login.max-failures:5}") int maxFailures,
+                         @Value("${cochall.login.max-failures-per-ip:20}") int maxFailuresPerIp,
+                         @Value("${cochall.login.window-minutes:15}") int windowMinutes) {
         this.users = users;
         this.maxFailures = maxFailures;
         this.accounts = new RateLimiter(maxFailures, Duration.ofMinutes(windowMinutes));

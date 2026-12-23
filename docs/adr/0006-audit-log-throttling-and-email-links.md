@@ -36,7 +36,7 @@ clears it.
 The response to a request is identical for existing and unknown accounts, mail goes out on a background thread so
 timing is not a signal, and requests are limited per address and per account. Opening a link only checks it; a button
 press uses it up, so mail scanners that fetch links do not burn it. The host in a link comes from the request's
-`Origin` only if it matches the allow-list (`SHELLOGUE_ALLOWED_ORIGINS`), otherwise `SHELLOGUE_PUBLIC_URL`, so a forged
+`Origin` only if it matches the allow-list (`COCHALL_ALLOWED_ORIGINS`), otherwise `COCHALL_PUBLIC_URL`, so a forged
 header cannot point a mailed link at another site. Pages carrying a token send no Referer. SMTP is configured like the
 other Ignition apps: host and port in `.env`, credentials as Ignition secrets.
 

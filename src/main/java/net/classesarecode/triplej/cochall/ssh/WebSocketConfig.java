@@ -19,7 +19,7 @@ class WebSocketConfig implements WebSocketConfigurer {
     private final String[] allowedOrigins;
 
     WebSocketConfig(ShellSocketHandler handler, TerminalSocketHandler terminalHandler,
-                    @Value("${shellogue.allowed-origins:}") String[] allowedOrigins) {
+                    @Value("${cochall.allowed-origins:}") String[] allowedOrigins) {
         this.handler = handler;
         this.terminalHandler = terminalHandler;
         this.allowedOrigins = allowedOrigins;

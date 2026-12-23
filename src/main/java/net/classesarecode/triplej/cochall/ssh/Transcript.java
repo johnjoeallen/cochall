@@ -20,7 +20,7 @@ import net.classesarecode.triplej.cochall.ai.Redactor;
  *
  * <p>Output is redacted before it is stored and cut to {@link #OUTPUT_LIMIT} bytes a command; a chat keeps at most
  * {@link #CHAT_LIMIT} bytes (the oldest entries go first); entries are removed after the retention period. Demo accounts
- * are never stored. {@code shellogue.transcript.retention-days=0} turns it all off.
+ * are never stored. {@code cochall.transcript.retention-days=0} turns it all off.
  */
 @Service
 public class Transcript {
@@ -38,7 +38,7 @@ public class Transcript {
     private final JdbcTemplate jdbc;
     private final int retentionDays;
 
-    Transcript(JdbcTemplate jdbc, @Value("${shellogue.transcript.retention-days:30}") int retentionDays) {
+    Transcript(JdbcTemplate jdbc, @Value("${cochall.transcript.retention-days:30}") int retentionDays) {
         this.jdbc = jdbc;
         this.retentionDays = retentionDays;
     }
@@ -114,7 +114,7 @@ public class Transcript {
         jdbc.update("delete from chat_entry where conversation_id = ?", conversation);
     }
 
-    @Scheduled(fixedDelayString = "${shellogue.transcript.sweep-interval:1h}", initialDelayString = "1m")
+    @Scheduled(fixedDelayString = "${cochall.transcript.sweep-interval:1h}", initialDelayString = "1m")
     void sweep() {
         if (!enabled()) return;
         try {

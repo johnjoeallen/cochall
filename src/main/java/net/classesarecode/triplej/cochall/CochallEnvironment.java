@@ -1,6 +1,7 @@
 package net.classesarecode.triplej.cochall;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.boot.EnvironmentPostProcessor;
@@ -12,9 +13,9 @@ import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 /**
- * The project is now called Cochall, but every setting is still read from a {@code SHELLOGUE_} environment variable. So that a
- * deployment can move over one variable at a time, each {@code COCHALL_X} is also accepted as {@code SHELLOGUE_X}. When both are set,
- * {@code COCHALL_} wins. Settings given any other way (a command-line argument, a system property) are untouched and still win over both.
+ * Settings are read from {@code COCHALL_} environment variables. The project was once called Shellogue, so each
+ * {@code SHELLOGUE_X} is still accepted for {@code COCHALL_X}. When both are set, {@code COCHALL_} wins. Settings given any other
+ * way (a command-line argument, a system property) are untouched and still win over both.
  */
 public class CochallEnvironment implements EnvironmentPostProcessor {
 
@@ -35,12 +36,19 @@ public class CochallEnvironment implements EnvironmentPostProcessor {
         }
     }
 
-    /** Each COCHALL_X in the environment, under the name SHELLOGUE_X that the settings are read by. */
+    /** Each SHELLOGUE_X that has no COCHALL_X, under the name COCHALL_X that the settings are read by. */
     static Map<String, Object> alias(Map<String, Object> env) {
         Map<String, Object> out = new HashMap<>();
         env.forEach((name, value) -> {
-            if (name.startsWith(NEW) && name.length() > NEW.length() && value != null) out.put(OLD + name.substring(NEW.length()), value);
+            if (value != null && name.startsWith(OLD) && name.length() > OLD.length() && env.get(NEW + name.substring(OLD.length())) == null)
+                out.put(NEW + name.substring(OLD.length()), value);
         });
         return out;
+    }
+
+    /** The old names in use, each with the name to use instead. Names only: the values may be secrets. */
+    static List<String> oldNames(Map<String, ?> env) {
+        return env.keySet().stream().filter(n -> n.startsWith(OLD) && n.length() > OLD.length()).sorted()
+                .map(n -> n + " (now " + NEW + n.substring(OLD.length()) + ")").toList();
     }
 }

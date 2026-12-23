@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Loads the recipes: the ones shipped in {@code visualisers/*.json}, and any in the directory named by
- * {@code shellogue.visual.recipes-dir}. A recipe in that directory replaces a shipped one with the same id and is tried
+ * {@code cochall.visual.recipes-dir}. A recipe in that directory replaces a shipped one with the same id and is tried
  * first. Files are tried in name order and the first recipe that produces a dataset wins. A recipe that does not load
  * stops the application starting, with the file name and the reason.
  */
@@ -32,7 +32,7 @@ public class RecipeRegistry {
 
     private final List<Recipe> recipes;
 
-    RecipeRegistry(@Value("${shellogue.visual.recipes-dir:}") String dir) {
+    RecipeRegistry(@Value("${cochall.visual.recipes-dir:}") String dir) {
         List<Recipe> site = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         if (!dir.isBlank()) {

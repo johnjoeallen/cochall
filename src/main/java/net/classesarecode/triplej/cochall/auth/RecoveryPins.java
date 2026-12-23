@@ -23,7 +23,7 @@ class RecoveryPins {
     private final PasswordEncoder encoder;
     private final byte[] key; // null when no secret is set
 
-    RecoveryPins(PasswordEncoder encoder, @Value("${shellogue.secret:}") String secret) {
+    RecoveryPins(PasswordEncoder encoder, @Value("${cochall.secret:}") String secret) {
         this.encoder = encoder;
         this.key = secret == null || secret.isBlank() ? null
                 : hmac(secret.getBytes(StandardCharsets.UTF_8), "cochall recovery pin"); // a key of its own, not the one that encrypts SSH keys

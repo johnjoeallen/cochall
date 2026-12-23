@@ -10,8 +10,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * SMTP delivery, configured the way the other Ignition apps are: host, port and STARTTLS in {@code .env}; the
- * username and password as Ignition secrets (SHELLOGUE_SMTP_USERNAME, SHELLOGUE_SMTP_PASSWORD), never in git.
- * With no host set, mail is off. {@code shellogue.mail.log-links=true} (local development only) writes the message,
+ * username and password as Ignition secrets (COCHALL_SMTP_USERNAME, COCHALL_SMTP_PASSWORD), never in git.
+ * With no host set, mail is off. {@code cochall.mail.log-links=true} (local development only) writes the message,
  * link included, to the log instead.
  */
 @Component
@@ -26,13 +26,13 @@ public class SmtpMailer implements Mailer {
     private final int port;
     private final String username;
 
-    public SmtpMailer(@Value("${shellogue.mail.host:}") String host,
-                      @Value("${shellogue.mail.port:587}") int port,
-                      @Value("${shellogue.mail.username:}") String username,
-                      @Value("${shellogue.mail.password:}") String password,
-                      @Value("${shellogue.mail.from:}") String from,
-                      @Value("${shellogue.mail.starttls:true}") boolean starttls,
-                      @Value("${shellogue.mail.log-links:false}") boolean logOnly) {
+    public SmtpMailer(@Value("${cochall.mail.host:}") String host,
+                      @Value("${cochall.mail.port:587}") int port,
+                      @Value("${cochall.mail.username:}") String username,
+                      @Value("${cochall.mail.password:}") String password,
+                      @Value("${cochall.mail.from:}") String from,
+                      @Value("${cochall.mail.starttls:true}") boolean starttls,
+                      @Value("${cochall.mail.log-links:false}") boolean logOnly) {
         this.logOnly = logOnly;
         this.host = host;
         this.port = port;
@@ -40,8 +40,8 @@ public class SmtpMailer implements Mailer {
         this.from = !from.isBlank() ? from : !username.isBlank() ? username : "Cochall <no-reply@localhost>";
         if (host.isBlank()) {
             sender = null;
-            if (logOnly) log.warn("No SMTP host set: emailed links will be LOGGED, not sent (shellogue.mail.log-links). Local development only.");
-            else log.info("No SMTP host set (SHELLOGUE_SMTP_HOST): the forgot-password and sign-in link emails are off.");
+            if (logOnly) log.warn("No SMTP host set: emailed links will be LOGGED, not sent (cochall.mail.log-links). Local development only.");
+            else log.info("No SMTP host set (COCHALL_SMTP_HOST): the forgot-password and sign-in link emails are off.");
         } else {
             sender = new JavaMailSenderImpl();
             sender.setHost(host);

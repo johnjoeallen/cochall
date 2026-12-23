@@ -50,7 +50,7 @@ class RemoteImageApiTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.images.proxy", () -> "true");
+        r.add("cochall.images.proxy", () -> "true");
     }
 
     @Autowired MockMvc mvc;

@@ -23,7 +23,7 @@ public class AccountController {
     private final boolean imageProxy;
 
     public AccountController(AppUserRepository users, AccountService accounts, AuditService audit, PasskeyService passkeys,
-                             @org.springframework.beans.factory.annotation.Value("${shellogue.images.proxy:false}") boolean imageProxy) {
+                             @org.springframework.beans.factory.annotation.Value("${cochall.images.proxy:false}") boolean imageProxy) {
         this.imageProxy = imageProxy;
         this.users = users;
         this.accounts = accounts;

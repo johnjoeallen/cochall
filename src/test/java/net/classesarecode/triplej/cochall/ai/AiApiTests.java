@@ -61,12 +61,12 @@ class AiApiTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
-        r.add("shellogue.ai.api-key", () -> "test-key-123");
-        r.add("shellogue.ai.base-url", () -> provider.baseUrl());
-        r.add("shellogue.ai.model", () -> "test-model");
-        r.add("shellogue.ai.timeout", () -> "2s");
-        r.add("shellogue.ai.demo-limit", () -> "3");
-        r.add("shellogue.ai.requests-per-hour", () -> "1000");
+        r.add("cochall.ai.api-key", () -> "test-key-123");
+        r.add("cochall.ai.base-url", () -> provider.baseUrl());
+        r.add("cochall.ai.model", () -> "test-model");
+        r.add("cochall.ai.timeout", () -> "2s");
+        r.add("cochall.ai.demo-limit", () -> "3");
+        r.add("cochall.ai.requests-per-hour", () -> "1000");
     }
 
     @Autowired MockMvc mvc;

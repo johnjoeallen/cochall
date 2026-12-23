@@ -76,7 +76,7 @@ The code is organised into five areas, one Java package per concern. 101 product
 
 | Package | Files | Responsibility | Key classes |
 | --- | --- | --- | --- |
-| `cochall` (root) | 4 | Bootstrap, environment-variable aliasing, build identity | `ShellogueApplication`, `CochallEnvironment`, `Version` |
+| `cochall` (root) | 4 | Bootstrap, environment-variable aliasing, build identity | `CochallApplication`, `CochallEnvironment`, `Version` |
 | `cochall.auth` | 29 | Accounts, sign-in, audit log, throttling, demo sign-up | `SecurityConfig`, `BootstrapService`, `AuditService`, `LoginThrottle`, `LoginLinkService`, `DemoSignupService`, `AppUser` |
 | `cochall.ssh` | 56 | Hosts, pinned keys, egress policy, shells, terminals, `/man`, demo machines | `SshConnector`, `ShellSession`, `ShellSessions`, `EgressPolicy`, `KeyCipher`, `CommandPolicy`, `TerminalSession`, `HostService`, `SharedMachineService`, `SharedMachineService` |
 | `cochall.visual` | 17 | Recipe interpreter, Markdown parsing, remote-image proxy, sanitising | `Recipe`, `Steps`, `Guard`, `Data`, `RecipeRegistry`, `Visualiser`, `Markdown`, `RemoteImages`, `PublicAddress`, `OutputSanitizer` |

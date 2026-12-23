@@ -16,7 +16,7 @@ public class EgressPolicy {
 
     private final boolean allowLoopback;
 
-    public EgressPolicy(@Value("${shellogue.ssh.allow-loopback:false}") boolean allowLoopback) {
+    public EgressPolicy(@Value("${cochall.ssh.allow-loopback:false}") boolean allowLoopback) {
         this.allowLoopback = allowLoopback;
     }
 
