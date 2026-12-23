@@ -91,6 +91,7 @@ public class PasswordLinkController {
         // The code is used up, so the next one is made and shown now.
         String url = links.baseUrl(req) + "/recover-code#" + codes.create(u.id());
         audit.recordQuietly(u.username(), "recovery.code.created", "", "replaces the one just used", ClientIp.of(req));
+        links.notifyCodeCreated(u);
         RecoveryCodePage.fill(m, u.username(), url, true);
         return "recovery-code";
     }
