@@ -30,6 +30,11 @@ public class PasskeyService {
 
     public PasskeyService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    /** Passkeys are looked up by username, so they are moved to the new one. */
+    public void rename(String from, String to) {
+        jdbc.update("update user_entities set name = ?, display_name = ? where lower(name) = lower(?)", to, to, from);
+    }
+
     public List<Passkey> list(String username) {
         return jdbc.query("""
                 select c.credential_id, c.label, c.created, c.last_used

@@ -113,6 +113,44 @@ public class AdminUsersController {
         return "redirect:/admin/users";
     }
 
+    /** Renames an account. Its sessions and shells end, and the keys on hosts are written again with the new name. */
+    @PostMapping("/admin/users/{id}/rename")
+    String rename(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+                  @RequestParam(defaultValue = "") String username, org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+        AppUser admin = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
+        String old = users.findById(id).map(AppUser::username).orElse("");
+        String error = accounts.rename(id, username);
+        if (error != null) {
+            flash.addFlashAttribute("error", error);
+            return "redirect:/admin/users";
+        }
+        String now = users.findById(id).orElseThrow().username();
+        passkeys.rename(old, now);
+        hostAccess.endShells(id);
+        List<String> problems = hostAccess.apply(id, admin.id());
+        audit.record(p.getName(), "user.rename", now, "was " + old, ClientIp.of(req));
+        flash.addFlashAttribute("done", old + " is now " + now + ".");
+        flash.addFlashAttribute("problems", problems);
+        return "redirect:/admin/users"; // an administrator who renamed themselves is sent to sign in again
+    }
+
+    @PostMapping("/admin/users/{id}/email")
+    String email(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+                 @RequestParam(defaultValue = "") String email, org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+        String old = users.findById(id).map(AppUser::email).orElse(null);
+        String error = accounts.changeEmail(id, email);
+        if (error != null) {
+            flash.addFlashAttribute("error", error);
+            return "redirect:/admin/users";
+        }
+        AppUser u = users.findById(id).orElseThrow();
+        links.voidAll(id); // a link sent to the old address must not work
+        if (!u.email().equalsIgnoreCase(old)) links.notifyEmailChanged(u, old);
+        audit.record(p.getName(), "user.email", u.username(), "changed by an administrator", ClientIp.of(req));
+        flash.addFlashAttribute("done", "Email address of " + u.username() + " saved.");
+        return "redirect:/admin/users";
+    }
+
     @PostMapping("/admin/users/demo-links/{id}/revoke")
     String revokeDemoLink(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
                           org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {

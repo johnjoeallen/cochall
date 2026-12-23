@@ -8,9 +8,14 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     Optional<AppUser> findByUsernameIgnoreCase(String username);
-    Optional<AppUser> findByEmailIgnoreCase(String email);
+    List<AppUser> findAllByEmailIgnoreCase(String email);
+
+    /** The account an address names, when exactly one gives it. Shared addresses name nobody: those accounts sign in by username. */
+    default Optional<AppUser> findOnlyByEmailIgnoreCase(String email) {
+        var all = findAllByEmailIgnoreCase(email);
+        return all.size() == 1 ? Optional.of(all.get(0)) : Optional.empty();
+    }
     boolean existsByUsernameIgnoreCase(String username);
-    boolean existsByEmailIgnoreCase(String email);
     long countByAdminTrueAndEnabledTrue();
     List<AppUser> findAllByOrderByUsernameAsc();
     List<AppUser> findAllByDemoTrueAndExpiresAtBefore(java.time.Instant when);

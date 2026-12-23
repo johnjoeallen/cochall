@@ -77,6 +77,22 @@
       <button type="submit">Save</button>
     </form>
     <th:block th:if="${pinSection}">
+      <h2 id="email-address">Email address</h2>
+      <div class="alert ok" th:if="${param.emailSaved != null}">Email address saved.</div>
+      <p class="muted">Recovery links are sent here.<span th:if="${sharedEmail}"> Other accounts give the same address, so sign in with your username, not the address.</span></p>
+      <th:block th:if="${passwordOff and !passkeyProved}">
+        <p class="muted" th:text="${email}">you@example.com</p>
+        <button type="button" data-passkey-login="/account?confirmed#email-address">Confirm with your passkey to change the address</button>
+      </th:block>
+      <form method="post" th:action="@{/account/email}" th:unless="${passwordOff and !passkeyProved}">
+        <label for="newEmail">Email address</label>
+        <input id="newEmail" name="email" type="email" autocomplete="email" th:value="${email}" required>
+        <th:block th:unless="${passkeyProved}">
+          <label for="emailCurrent">Current password</label>
+          <input id="emailCurrent" name="current" type="password" autocomplete="current-password" required>
+        </th:block>
+        <button type="submit">Save address</button>
+      </form>
       <h2 id="pin">Recovery PIN</h2>
       <div class="alert ok" th:if="${param.pinSaved != null}">Recovery PIN saved.</div>
       <div class="alert warn" th:unless="${hasPin}">You have no recovery PIN, so you cannot recover this account yourself. Set one now.</div>

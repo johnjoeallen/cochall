@@ -53,6 +53,17 @@
           <td th:text="${!a.enabled()} ? 'Disabled' : (${a.expired()} ? 'Expired' : (${a.mustChangePassword()} ? 'Must change password' : 'Active'))">state</td>
           <td th:text="${passkeyCounts.getOrDefault(a.username().toLowerCase(), 0)}">0</td>
           <td class="actions">
+            <details>
+              <summary class="chip">Edit</summary>
+              <form method="post" th:action="@{/admin/users/{id}/rename(id=${a.id()})}">
+                <input name="username" type="text" autocomplete="off" aria-label="Username" th:value="${a.username()}" required>
+                <button type="submit" class="chip" title="Ends this account's sessions and shells, and writes its keys on hosts again.">Rename</button>
+              </form>
+              <form method="post" th:action="@{/admin/users/{id}/email(id=${a.id()})}">
+                <input name="email" type="email" autocomplete="off" aria-label="Email address" th:value="${a.email()}" required>
+                <button type="submit" class="chip">Save email</button>
+              </form>
+            </details>
             <form method="post" th:action="@{/admin/users/{id}/disable(id=${a.id()})}" th:if="${a.enabled() and !#strings.equalsIgnoreCase(a.username(), me)}">
               <button type="submit" class="chip danger" title="Stop this account signing in, end its sessions and shells, and remove its keys from hosts.">Disable</button>
             </form>

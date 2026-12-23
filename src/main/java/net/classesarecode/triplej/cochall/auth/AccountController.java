@@ -72,6 +72,26 @@ public class AccountController {
         return "redirect:/";
     }
 
+    /** Changes the email address. It is where recovery links go, so it takes the same proof as the recovery PIN. */
+    @PostMapping("/account/email")
+    String email(Principal p, Model m, HttpServletRequest req,
+                 @RequestParam(defaultValue = "") String current, @RequestParam(defaultValue = "") String email) {
+        AppUser u = users.findByUsernameIgnoreCase(p.getName()).orElseThrow();
+        boolean proved = PasskeyProof.fresh(req, u.username()) || (!passkeys.passwordRefused(u) && accounts.passwordMatches(u, current));
+        String old = u.email();
+        String error = !proved ? (passkeys.passwordRefused(u) ? "Confirm with your passkey first." : "The current password is not correct.")
+                : accounts.changeEmail(u.id(), email);
+        if (error != null) {
+            audit.recordQuietly(p.getName(), "user.email.failed", "", error, ClientIp.of(req));
+            return form(p, m, req, error);
+        }
+        AppUser now = users.findById(u.id()).orElseThrow();
+        links.voidAll(u.id());
+        if (!now.email().equalsIgnoreCase(old)) links.notifyEmailChanged(now, old);
+        audit.recordQuietly(p.getName(), "user.email", "", "changed", ClientIp.of(req));
+        return "redirect:/account?emailSaved";
+    }
+
     /** Sets or replaces the recovery PIN. An open session is not enough: it takes the password, or a passkey used moments ago. */
     @PostMapping("/account/pin")
     String pin(Principal p, Model m, HttpServletRequest req,
@@ -137,6 +157,8 @@ public class AccountController {
         m.addAttribute("adminMinimum", PasskeyService.ADMIN_MINIMUM);
         m.addAttribute("isAdmin", u.admin());
         m.addAttribute("hasEmail", u.email() != null);
+        m.addAttribute("email", u.email());
+        m.addAttribute("sharedEmail", u.email() != null && users.findAllByEmailIgnoreCase(u.email()).size() > 1);
         m.addAttribute("pinSection", !u.demo() && !u.mustChangePassword());
         m.addAttribute("hasPin", u.hasRecoveryPin());
         m.addAttribute("pinOld", u.recoveryPinOld());
