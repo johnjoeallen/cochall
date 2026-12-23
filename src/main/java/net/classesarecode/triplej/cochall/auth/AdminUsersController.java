@@ -151,6 +151,37 @@ public class AdminUsersController {
         return "redirect:/admin/users";
     }
 
+    /**
+     * Deletes a disabled account. Its keys are taken off the hosts first, and if that fails on any host nothing is deleted, unless
+     * {@code anyway}: once the account is gone, so is the record of which hosts to go back to.
+     */
+    @PostMapping("/admin/users/{id}/delete")
+    String delete(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
+                  @RequestParam(defaultValue = "false") boolean anyway, org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+        AppUser u = users.findById(id).orElse(null);
+        if (u == null || u.demo() || u.enabled()) {
+            flash.addFlashAttribute("error", "Only a disabled account can be deleted.");
+            return "redirect:/admin/users";
+        }
+        List<String> problems = hostAccess.apply(id, users.findByUsernameIgnoreCase(p.getName()).orElseThrow().id());
+        if (!problems.isEmpty() && !anyway) {
+            flash.addFlashAttribute("error", u.username() + " was not deleted: its keys could not be removed from every host. "
+                    + "Try again when they can be reached, or tick \"even if keys remain\".");
+            flash.addFlashAttribute("problems", problems);
+            return "redirect:/admin/users";
+        }
+        passkeys.forget(u.username());
+        String error = accounts.delete(id);
+        if (error != null) {
+            flash.addFlashAttribute("error", error);
+            return "redirect:/admin/users";
+        }
+        audit.record(p.getName(), "user.delete", u.username(), problems.isEmpty() ? "" : "keys may remain: " + String.join("; ", problems), ClientIp.of(req));
+        flash.addFlashAttribute("done", u.username() + " is deleted.");
+        flash.addFlashAttribute("problems", problems);
+        return "redirect:/admin/users";
+    }
+
     @PostMapping("/admin/users/demo-links/{id}/revoke")
     String revokeDemoLink(java.security.Principal p, jakarta.servlet.http.HttpServletRequest req, @org.springframework.web.bind.annotation.PathVariable java.util.UUID id,
                           org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {

@@ -13,6 +13,8 @@ COPY demo-vm demo-vm
 COPY demo-images/files demo-images/files
 COPY docs/examples docs/examples
 COPY harness harness
+# DeployedOriginsTests checks the origins the deployment allows.
+COPY .env .
 RUN mvn -B verify
 
 FROM zricethezav/gitleaks:latest AS secret-scan

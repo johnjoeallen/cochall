@@ -35,6 +35,12 @@ public class PasskeyService {
         jdbc.update("update user_entities set name = ?, display_name = ? where lower(name) = lower(?)", to, to, from);
     }
 
+    /** Removes an account's passkeys and the record they hang from, so that the name starts afresh if it is used again. */
+    public void forget(String username) {
+        removeAll(username);
+        jdbc.update("delete from user_entities where lower(name) = lower(?)", username);
+    }
+
     public List<Passkey> list(String username) {
         return jdbc.query("""
                 select c.credential_id, c.label, c.created, c.last_used
