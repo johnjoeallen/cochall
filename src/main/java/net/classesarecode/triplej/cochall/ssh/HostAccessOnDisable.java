@@ -27,6 +27,9 @@ class HostAccessOnDisable implements UserHostAccess {
     }
 
     @Override
+    public void endShells(UUID userId) { sessions.closeUser(userId); }
+
+    @Override
     public List<String> apply(UUID userId, UUID adminId) {
         boolean enabled = users.findById(userId).map(AppUser::enabled).orElse(false);
         if (!enabled) sessions.closeUser(userId);

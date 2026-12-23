@@ -11,4 +11,7 @@ public interface UserHostAccess {
      * granted to match, with the administrator's management key. Returns one line for each host where that could not be done.
      */
     List<String> apply(UUID userId, UUID adminId);
+
+    /** Ends the person's shells and terminals. */
+    void endShells(UUID userId);
 }

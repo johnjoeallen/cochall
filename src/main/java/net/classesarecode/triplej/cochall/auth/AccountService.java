@@ -44,6 +44,34 @@ public class AccountService {
         return users.findById(id).filter(u -> !u.demo()).map(u -> { u.enable(); users.save(u); return true; }).orElse(false);
     }
 
+    /** Gives an account another username. Everything else about it stays. Returns why not, or null when done. */
+    @Transactional
+    public String rename(java.util.UUID id, String username) {
+        AppUser u = users.findById(id).orElse(null);
+        if (u == null) return "No such account.";
+        if (u.demo()) return "Demo accounts cannot be renamed.";
+        String name = username == null ? "" : username.strip().toLowerCase();
+        if (!USERNAME.matcher(name).matches()) return "Username: 2 to 32 characters, lowercase letters, digits, dot, dash, underscore.";
+        if (name.equalsIgnoreCase(u.username())) return "That is already the username.";
+        if (users.existsByUsernameIgnoreCase(name)) return "That username is taken.";
+        u.rename(name);
+        users.save(u);
+        return null;
+    }
+
+    /** Sets an account's email address. Returns why not, or null when done. */
+    @Transactional
+    public String changeEmail(java.util.UUID id, String email) {
+        AppUser u = users.findById(id).orElse(null);
+        if (u == null) return "No such account.";
+        if (u.demo()) return "Demo accounts have no email address to change.";
+        String mail = normaliseEmail(email);
+        if (!validEmail(mail)) return "Enter a valid email address.";
+        u.changeEmail(mail);
+        users.save(u);
+        return null;
+    }
+
     public static String randomPassword() {
         byte[] b = new byte[18];
         RANDOM.nextBytes(b);
@@ -96,7 +124,6 @@ public class AccountService {
         if (u.email() == null) {
             newEmail = normaliseEmail(email);
             if (!validEmail(newEmail)) return "Enter a valid email address.";
-            if (users.existsByEmailIgnoreCase(newEmail)) return "That email address is already in use.";
         }
         String problem = passwordProblem(next, u.username());
         if (problem != null) return problem;
@@ -182,7 +209,6 @@ public class AccountService {
         String mail = normaliseEmail(email);
         if (!validEmail(mail)) throw new IllegalArgumentException("Enter a valid email address.");
         if (users.existsByUsernameIgnoreCase(name)) throw new IllegalArgumentException("That username is taken.");
-        if (users.existsByEmailIgnoreCase(mail)) throw new IllegalArgumentException("That email address is already in use.");
         String temp = randomPassword();
         AppUser u = new AppUser(name, mail, encoder.encode(temp), admin);
         if (demo) u.makeDemo();

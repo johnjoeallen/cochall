@@ -13,7 +13,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Ends the session of an account that is disabled or has ended, or that began before the account was last disabled. */
+/**
+ * Ends the session of an account that is disabled or has ended, that began before the account was last disabled or renamed, or whose
+ * name has since passed to nobody or to another account.
+ */
 public class DisabledAccountFilter extends OncePerRequestFilter {
 
     private final AppUserRepository users;
@@ -34,9 +37,20 @@ public class DisabledAccountFilter extends OncePerRequestFilter {
         chain.doFilter(req, res);
     }
 
+    private static final String WHO = "cochall.sessionAccount";
+
+    /** Which account a session belongs to: its name is not enough, because a renamed account frees its old one. */
+    private record Who(String name, java.util.UUID id) implements java.io.Serializable { }
+
     private boolean over(HttpServletRequest req, String username) {
         HttpSession s = req.getSession(false);
-        return users.findByUsernameIgnoreCase(username).map(u -> !u.enabled()
-                || u.sessionsEndedAt() != null && s != null && s.getCreationTime() < u.sessionsEndedAt().toEpochMilli()).orElse(false);
+        Who known = s != null && s.getAttribute(WHO) instanceof Who w && w.name().equalsIgnoreCase(username) ? w : null;
+        AppUser u = users.findByUsernameIgnoreCase(username).orElse(null);
+        if (u == null) return known != null;
+        if (!u.enabled() || known != null && !known.id().equals(u.id())) return true;
+        if (s == null) return false;
+        if (u.sessionsEndedAt() != null && s.getCreationTime() < u.sessionsEndedAt().toEpochMilli()) return true;
+        if (known == null) s.setAttribute(WHO, new Who(u.username(), u.id()));
+        return false;
     }
 }

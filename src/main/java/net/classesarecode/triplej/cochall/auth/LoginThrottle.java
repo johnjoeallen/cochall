@@ -34,7 +34,7 @@ public class LoginThrottle {
         String t = typed == null ? "" : typed.strip();
         if (t.length() > 100) t = t.substring(0, 100);
         String name = t;
-        return "u:" + users.findByUsernameIgnoreCase(t).or(() -> users.findByEmailIgnoreCase(name)).map(AppUser::username).orElse(t).toLowerCase();
+        return "u:" + users.findByUsernameIgnoreCase(t).or(() -> users.findOnlyByEmailIgnoreCase(name)).map(AppUser::username).orElse(t).toLowerCase();
     }
 
     private static String address(String ip) { return "ip:" + (ip == null ? "" : ip); }

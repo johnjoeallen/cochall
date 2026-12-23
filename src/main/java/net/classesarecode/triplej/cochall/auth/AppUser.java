@@ -119,6 +119,14 @@ public class AppUser {
 
     void enable() { this.enabled = true; }
 
+    /** Sessions are tied to the name they signed in with, so a rename ends them. */
+    void rename(String username) {
+        this.username = username;
+        this.sessionsEndedAt = Instant.now();
+    }
+
+    void changeEmail(String email) { this.email = email; }
+
     public Instant sessionsEndedAt() { return sessionsEndedAt; }
 
     /** Recovery: back to an enabled administrator whose password must be replaced at next login. */

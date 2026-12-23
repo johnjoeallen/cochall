@@ -427,4 +427,52 @@ class AuditAndLoginTests {
         assertThat(accounts.disable("myself", me.id())).contains("your own account");
         assertThat(users.findById(me.id()).orElseThrow().enabled()).isTrue();
     }
+
+    @Test
+    void aRenameEndsTheSessionAndANewHolderOfTheOldNameIsNotReachedByIt() throws Exception {
+        user("renamer", "renamer@example.test", "correct horse battery", true);
+        var target = user("oldname", "oldname@example.test", "correct horse battery", false);
+        var session = signIn("oldname", "correct horse battery");
+        mvc.perform(get("/api/me").session(session)).andExpect(status().isOk());
+        var admin = signIn("renamer", "correct horse battery");
+
+        mvc.perform(post("/admin/users/" + target.id() + "/rename").session(admin).with(csrf()).param("username", "newname"))
+                .andExpect(redirectedUrl("/admin/users"));
+        user("oldname", "someoneelse@example.test", "correct horse battery", false);
+
+        mvc.perform(get("/api/me").session(session)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").session(signIn("newname", "correct horse battery"))).andExpect(status().isOk());
+        assertThat(accounts.rename(target.id(), "renamer")).isEqualTo("That username is taken.");
+    }
+
+    @Test
+    void aSharedAddressDoesNotSignInButUsernamesDoAndRecoveryMailsEachAccount() throws Exception {
+        user("twin-a", "twins@example.test", "correct horse battery", false);
+        user("twin-b", "twins@example.test", "correct horse battery", false);
+        setPin("twin-a");
+        setPin("twin-b");
+        mvc.perform(post("/login").with(csrf()).param("username", "twins@example.test").param("password", "correct horse battery"))
+                .andExpect(redirectedUrl("/login?error"));
+        signIn("twin-a", "correct horse battery");
+
+        forgot("twins@example.test");
+        for (int i = 0; i < 100 && toTwins().size() < 2; i++) Thread.sleep(50);
+        assertThat(toTwins()).hasSize(2);
+        assertThat(toTwins()).anyMatch(m -> m.body().contains("account twin-a")).anyMatch(m -> m.body().contains("account twin-b"));
+    }
+
+    private java.util.List<Sent> toTwins() { return mailer.sent.stream().filter(m -> m.to().equals("twins@example.test")).toList(); }
+
+    @Test
+    void changingTheEmailAddressTakesThePasswordAndTellsTheOldOne() throws Exception {
+        var u = user("mover", "old@example.test", "correct horse battery", false);
+        var session = signIn("mover", "correct horse battery");
+        mvc.perform(post("/account/email").session(session).with(csrf()).param("email", "new@example.test").param("current", "wrong"))
+                .andExpect(content().string(containsString("The current password is not correct.")));
+        mvc.perform(post("/account/email").session(session).with(csrf()).param("email", "new@example.test").param("current", "correct horse battery"))
+                .andExpect(redirectedUrl("/account?emailSaved"));
+        assertThat(users.findById(u.id()).orElseThrow().email()).isEqualTo("new@example.test");
+        for (int i = 0; i < 100 && mailer.sent.stream().noneMatch(m -> m.to().equals("old@example.test")); i++) Thread.sleep(50);
+        assertThat(mailer.sent).anyMatch(m -> m.to().equals("old@example.test") && m.subject().contains("email address was changed"));
+    }
 }

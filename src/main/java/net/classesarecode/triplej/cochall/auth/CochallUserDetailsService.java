@@ -38,7 +38,7 @@ public class CochallUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String login) throws UsernameNotFoundException {
         String l = login.strip();
         AppUser u = users.findByUsernameIgnoreCase(l)
-                .or(() -> users.findByEmailIgnoreCase(l))
+                .or(() -> users.findOnlyByEmailIgnoreCase(l))
                 .orElseThrow(() -> new UsernameNotFoundException("no such account"));
         return User.withUsername(u.username())
                 .password(passkeys.passwordRefused(u) ? refusedHash() : u.passwordHash())

@@ -127,8 +127,13 @@ public class LoginLinkService {
         String who = typed.isEmpty() ? "anonymous" : typed.length() > 100 ? typed.substring(0, 100) : typed;
         if (!mailer.enabled()) { refused(who, "email is not configured", ip); return; }
         if (!perAddress.tryAcquire("ip:" + ip)) { refused(who, "too many requests from this address", ip); return; }
-        AppUser u = users.findByUsernameIgnoreCase(typed).or(() -> users.findByEmailIgnoreCase(typed)).orElse(null);
-        if (u == null) { refused(who, "no such account", ip); return; }
+        // A username names one account. An address may be shared, and then each account that gives it gets its own link.
+        var matches = users.findByUsernameIgnoreCase(typed).map(java.util.List::of).orElseGet(() -> users.findAllByEmailIgnoreCase(typed));
+        if (matches.isEmpty()) { refused(who, "no such account", ip); return; }
+        for (AppUser u : matches) sendLink(u, baseUrl, ip);
+    }
+
+    private void sendLink(AppUser u, String baseUrl, String ip) {
         if (!u.enabled()) { refused(u.username(), "account disabled", ip); return; }
         if (u.email() == null) { refused(u.username(), "no email address on the account", ip); return; }
         if (!u.hasRecoveryPin()) { refused(u.username(), "no recovery PIN on the account", ip); return; }
@@ -174,6 +179,19 @@ public class LoginLinkService {
         send(u, "Your Cochall recovery code was cancelled", ("A wrong recovery PIN was entered %d times with the recovery code of the Cochall account %s, "
                 + "so the code no longer works. Sign in another way to make a new one.\n\nIf this wasn't you, someone has your recovery code: "
                 + "choose a new recovery PIN too.\n").formatted(RecoveryCodes.PIN_TRIES, u.username()));
+    }
+
+    /** Told to the old address, so that a change nobody asked for does not go unnoticed. */
+    void notifyEmailChanged(AppUser u, String oldAddress) {
+        if (oldAddress == null || !mailer.enabled()) return;
+        mailQueue.submit(() -> {
+            try {
+                mailer.send(oldAddress, "Your Cochall email address was changed", ("The email address of the Cochall account %s was changed, so account "
+                        + "recovery mail no longer comes here. If this wasn't expected, ask an administrator.\n").formatted(u.username()));
+            } catch (RuntimeException e) {
+                log.warn("could not send the address-change email for {}: {}", u.username(), e.toString());
+            }
+        });
     }
 
     public void notifyRecovery(AppUser u) {
