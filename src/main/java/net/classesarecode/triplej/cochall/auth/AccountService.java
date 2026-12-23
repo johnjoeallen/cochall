@@ -27,6 +27,23 @@ public class AccountService {
         this.pins = pins;
     }
 
+    /** Stops an account signing in and ends its sessions. Returns why not, or null when done. */
+    public String disable(String actor, java.util.UUID id) {
+        AppUser u = users.findById(id).orElse(null);
+        if (u == null) return "No such account.";
+        if (u.demo()) return "Demo accounts are ended from the Demo users page.";
+        if (u.username().equalsIgnoreCase(actor)) return "You cannot disable your own account.";
+        if (u.admin() && u.enabled() && users.countByAdminTrueAndEnabledTrue() <= 1) return "The last administrator cannot be disabled.";
+        u.disable();
+        users.save(u);
+        return null;
+    }
+
+    /** Lets a disabled account sign in again. Sessions from before stay finished. */
+    public boolean enable(java.util.UUID id) {
+        return users.findById(id).filter(u -> !u.demo()).map(u -> { u.enable(); users.save(u); return true; }).orElse(false);
+    }
+
     public static String randomPassword() {
         byte[] b = new byte[18];
         RANDOM.nextBytes(b);

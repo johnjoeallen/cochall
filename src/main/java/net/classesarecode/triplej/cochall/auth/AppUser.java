@@ -43,6 +43,10 @@ public class AppUser {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    /** Sessions begun before this are over. */
+    @Column(name = "sessions_ended_at")
+    private Instant sessionsEndedAt;
+
     @Column(name = "password_changed_at")
     private Instant passwordChangedAt;
 
@@ -107,6 +111,15 @@ public class AppUser {
     void chooseRecoveryPin(String hash) { this.recoveryPinHash = hash; this.recoveryPinSetAt = Instant.now(); this.recoveryFailedLinks = 0; }
     void cancelledRecoveryLink() { this.recoveryFailedLinks++; }
     void unlockRecovery() { this.recoveryFailedLinks = 0; }
+
+    void disable() {
+        this.enabled = false;
+        this.sessionsEndedAt = Instant.now();
+    }
+
+    void enable() { this.enabled = true; }
+
+    public Instant sessionsEndedAt() { return sessionsEndedAt; }
 
     /** Recovery: back to an enabled administrator whose password must be replaced at next login. */
     public void restoreAdmin(String hash) {

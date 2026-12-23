@@ -148,6 +148,18 @@ public class ShellSessions {
         if (w != null) w.closeTerminals();
     }
 
+    /** Ends every shell and terminal of one person, on every host. */
+    public void closeUser(UUID userId) {
+        byConversation.entrySet().removeIf(e -> {
+            if (e.getValue().userId().equals(userId)) { e.getValue().close(); return true; }
+            return false;
+        });
+        workspaces.entrySet().removeIf(e -> {
+            if (e.getKey().userId().equals(userId)) { e.getValue().closeTerminals(); return true; }
+            return false;
+        });
+    }
+
     public void closeAccount(UUID hostId, String account) {
         byConversation.entrySet().removeIf(e -> {
             ShellSession s = e.getValue();

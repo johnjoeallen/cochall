@@ -21,6 +21,11 @@
     <p class="admin-nav"><a th:href="@{/}">Back to Cochall</a> · <a th:href="@{/admin/hosts}">Hosts</a> · <a th:href="@{/admin/demo/users}">Demo users</a> · <a th:href="@{/admin/terminal-programs}">Terminal programs</a> · <a th:href="@{/admin/audit}">Audit log</a></p>
     <div class="alert warn" th:if="${admins < 2}">Only one administrator account exists. Create a second administrator so access can be recovered if this one is lost.</div>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
+    <div class="alert ok" th:if="${done != null}" th:text="${done}">done</div>
+    <div class="alert warn" th:if="${problems != null and !problems.isEmpty()}">
+      <div>Keys were not updated on every host:</div>
+      <div th:each="line : ${problems}" th:text="${line}">host</div>
+    </div>
     <div class="alert ok" th:if="${createdPassword != null}">
       Created <strong th:text="${createdName}">user</strong>. One-time password (shown once, must be changed at first login):
       <code th:text="${createdPassword}">password</code>
@@ -48,6 +53,12 @@
           <td th:text="${!a.enabled()} ? 'Disabled' : (${a.expired()} ? 'Expired' : (${a.mustChangePassword()} ? 'Must change password' : 'Active'))">state</td>
           <td th:text="${passkeyCounts.getOrDefault(a.username().toLowerCase(), 0)}">0</td>
           <td class="actions">
+            <form method="post" th:action="@{/admin/users/{id}/disable(id=${a.id()})}" th:if="${a.enabled() and !#strings.equalsIgnoreCase(a.username(), me)}">
+              <button type="submit" class="chip danger" title="Stop this account signing in, end its sessions and shells, and remove its keys from hosts.">Disable</button>
+            </form>
+            <form method="post" th:action="@{/admin/users/{id}/enable(id=${a.id()})}" th:unless="${a.enabled()}">
+              <button type="submit" class="chip">Enable</button>
+            </form>
             <form method="post" th:action="@{/admin/users/{id}/unlock-recovery(id=${a.id()})}" th:if="${a.recoveryLocked()}">
               <button type="submit" class="chip" title="Recovery was locked by wrong PINs. Let this account ask for a link again.">Unlock recovery</button>
             </form>

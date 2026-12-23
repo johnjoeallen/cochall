@@ -20,14 +20,25 @@ public class PasskeyLoginEvents implements AuthenticationSuccessHandler, Authent
 
     private final AuditService audit;
     private final LoginThrottle throttle;
+    private final AppUserRepository users;
 
-    public PasskeyLoginEvents(AuditService audit, LoginThrottle throttle) {
+    public PasskeyLoginEvents(AuditService audit, LoginThrottle throttle, AppUserRepository users) {
+        this.users = users;
         this.audit = audit;
         this.throttle = throttle;
     }
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest req, HttpServletResponse res, Authentication auth) throws IOException {
+        // Spring Security's passkey sign-in does not ask whether the account is disabled, so it is asked here.
+        if (!users.findByUsernameIgnoreCase(auth.getName()).map(AppUser::enabled).orElse(false)) {
+            var session = req.getSession(false);
+            if (session != null) session.invalidate();
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            audit.recordQuietly(auth.getName(), "login.failure", "", "by passkey: account disabled", ClientIp.of(req));
+            json(res, HttpServletResponse.SC_UNAUTHORIZED, "{\"authenticated\":false}");
+            return;
+        }
         throttle.reset(auth.getName());
         PasskeyProof.mark(req, auth.getName());
         PinPrompt.arm(req);
