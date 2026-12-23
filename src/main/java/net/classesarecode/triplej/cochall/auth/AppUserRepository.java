@@ -10,6 +10,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     Optional<AppUser> findByUsernameIgnoreCase(String username);
     Optional<AppUser> findByEmailIgnoreCase(String email);
     boolean existsByUsernameIgnoreCase(String username);
+    Optional<AppUser> findFirstByAdminTrueOrderByCreatedAtAsc();
     boolean existsByEmailIgnoreCase(String email);
     long countByAdminTrueAndEnabledTrue();
     List<AppUser> findAllByOrderByUsernameAsc();

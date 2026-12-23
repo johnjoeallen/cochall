@@ -49,6 +49,8 @@ class AuthTests {
         r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         r.add("spring.datasource.username", POSTGRES::getUsername);
         r.add("spring.datasource.password", POSTGRES::getPassword);
+        r.add("cochall.bootstrap.admin-username", () -> "admin");
+        r.add("cochall.bootstrap.admin-initial-password", () -> "admin");
     }
 
     @Autowired PasskeyService passkeyService;
@@ -219,6 +221,26 @@ class AuthTests {
         assertThat(after.passwordHash()).as("password untouched").isEqualTo(before.passwordHash());
         assertThat(after.email()).isEqualTo(before.email());
         assertThat(users.count()).isEqualTo(count);
+    }
+
+    @Test
+    @Order(10)
+    void withNothingConfiguredTheFirstAdministratorIsRandomAndAResetKeepsTheSameAccount() {
+        var first = new BootstrapService(users, encoder, passkeyService, recoveryCodes, "", "", "", true, false);
+        users.deleteAll();
+        first.run(null);
+        var admin = users.findAll().get(0);
+        assertThat(admin.username()).matches("admin-[a-z2-9]{6}");
+        assertThat(first.oneTimePassword()).hasSize(20).isNotEqualTo("admin");
+        assertThat(encoder.matches(first.oneTimePassword(), admin.passwordHash())).isTrue();
+
+        var reset = new BootstrapService(users, encoder, passkeyService, recoveryCodes, "", "", "", true, true);
+        reset.run(null);
+        assertThat(users.count()).isEqualTo(1);
+        var after = users.findAll().get(0);
+        assertThat(after.id()).isEqualTo(admin.id());
+        assertThat(reset.oneTimePassword()).isNotEqualTo(first.oneTimePassword());
+        assertThat(encoder.matches(reset.oneTimePassword(), after.passwordHash())).isTrue();
     }
 
     @Test
