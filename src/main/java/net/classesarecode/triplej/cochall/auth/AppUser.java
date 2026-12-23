@@ -46,6 +46,16 @@ public class AppUser {
     @Column(name = "password_changed_at")
     private Instant passwordChangedAt;
 
+    /** Asked for, with the emailed link, to recover the account. Null until the person chooses one. */
+    @Column(name = "recovery_pin_hash")
+    private String recoveryPinHash;
+
+    @Column(name = "recovery_pin_set_at")
+    private Instant recoveryPinSetAt;
+
+    @Column(name = "recovery_failed_links", nullable = false)
+    private int recoveryFailedLinks;
+
     protected AppUser() {
     }
 
@@ -83,6 +93,20 @@ public class AppUser {
         this.mustChangePassword = false;
         this.passwordChangedAt = Instant.now();
     }
+
+    public static final int MAX_CANCELLED_LINKS = 3;
+
+    public String recoveryPinHash() { return recoveryPinHash; }
+    public boolean hasRecoveryPin() { return recoveryPinHash != null; }
+    public boolean recoveryLocked() { return recoveryFailedLinks >= MAX_CANCELLED_LINKS; }
+    public Instant recoveryPinSetAt() { return recoveryPinSetAt; }
+    /** True when the PIN was chosen more than 12 months ago. It still works; the person is asked for a new one. */
+    public boolean recoveryPinOld() {
+        return recoveryPinSetAt != null && recoveryPinSetAt.isBefore(java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).minusMonths(12).toInstant());
+    }
+    void chooseRecoveryPin(String hash) { this.recoveryPinHash = hash; this.recoveryPinSetAt = Instant.now(); this.recoveryFailedLinks = 0; }
+    void cancelledRecoveryLink() { this.recoveryFailedLinks++; }
+    void unlockRecovery() { this.recoveryFailedLinks = 0; }
 
     /** Recovery: back to an enabled administrator whose password must be replaced at next login. */
     public void restoreAdmin(String hash) {

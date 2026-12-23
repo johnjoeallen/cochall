@@ -100,7 +100,8 @@ class PasskeyTests {
         try {
             String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
             jdbc.update("insert into login_token (id, user_id, purpose, token_hash, expires_at) values (?,?,?,?, now() + interval '10 minute')",
-                    UUID.randomUUID(), u.id(), "LOGIN", hash);
+                    UUID.randomUUID(), u.id(), "RECOVER", hash);
+            jdbc.update("update app_user set recovery_pin_hash = ? where id = ?", encoder.encode("482915"), u.id());
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
@@ -153,16 +154,16 @@ class PasskeyTests {
         addPasskey("pk-lost", "Phone");
         // Opening the link only checks it; pressing the button signs in, and sends the person to add a new passkey.
         String token = mintLink(u);
-        mvc.perform(get("/login/link").param("token", token)).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("pk-lost")));
-        var r = mvc.perform(post("/login/link").with(csrf()).param("token", token)).andReturn();
+        mvc.perform(get("/recover").param("token", token)).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("pk-lost")));
+        var r = mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", token)).andReturn();
         assertThat(r.getResponse().getRedirectedUrl()).isEqualTo("/account?recovered");
         // The link works once.
-        var again = mvc.perform(post("/login/link").with(csrf()).param("token", token)).andReturn();
+        var again = mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", token)).andReturn();
         assertThat(again.getResponse().getRedirectedUrl()).isNull();
-        // An account without passkeys is sent to the app, as before.
+        // An account without passkeys goes to the same place, to choose a new password.
         var plain = account("pk-plain", "pk-plain@example.test", false);
-        var p = mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(plain))).andReturn();
-        assertThat(p.getResponse().getRedirectedUrl()).isEqualTo("/");
+        var p = mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", mintLink(plain))).andReturn();
+        assertThat(p.getResponse().getRedirectedUrl()).isEqualTo("/account?recovered");
         // The recovery is in the audit log.
         assertThat(jdbc.queryForObject("select count(*) from audit_event where actor = 'pk-lost' and action = 'login.success' and detail like '%recovery%'", Integer.class)).isEqualTo(1);
     }
@@ -173,14 +174,14 @@ class PasskeyTests {
         addPasskey("pk-page", "Work laptop");
         // Signed in by link, since the password no longer works.
         var u = users.findByUsernameIgnoreCase("pk-page").orElseThrow();
-        var session = (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn().getRequest().getSession();
+        var session = (MockHttpSession) mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", mintLink(u))).andReturn().getRequest().getSession();
         mvc.perform(get("/account").session(session)).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Work laptop")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Password sign-in is off")));
         String id = passkeys.list("pk-page").get(0).id();
         // Someone else cannot remove it.
         account("pk-thief", "pk-thief@example.test", false);
-        var thief = (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(users.findByUsernameIgnoreCase("pk-thief").orElseThrow()))).andReturn().getRequest().getSession();
+        var thief = (MockHttpSession) mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", mintLink(users.findByUsernameIgnoreCase("pk-thief").orElseThrow()))).andReturn().getRequest().getSession();
         mvc.perform(post("/account/passkeys/remove").with(csrf()).session(thief).param("id", id)).andExpect(status().is3xxRedirection());
         assertThat(passkeys.count("pk-page")).isEqualTo(1);
         // The owner can, and the password works again.
@@ -257,7 +258,7 @@ class PasskeyTests {
     @Test
     void anEmailedLinkSignInOffersAPasskeyToo() throws Exception {
         var u = account("pk-offer-link", "pk-offer-link@example.test", false);
-        var session = (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn().getRequest().getSession();
+        var session = (MockHttpSession) mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", mintLink(u))).andReturn().getRequest().getSession();
         assertThat(prompted(session)).isTrue();
     }
 
@@ -281,8 +282,8 @@ class PasskeyTests {
     @Test
     void anEmailedLinkNeverAsksForTheCurrentPasswordAndAOneTimeAccountCanAddAPasskey() throws Exception {
         var u = users.save(new AppUser("pk-first", "pk-first@example.test", encoder.encode(PASSWORD), false));
-        var r = mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn();
-        assertThat(r.getResponse().getRedirectedUrl()).isEqualTo("/account");
+        var r = mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", mintLink(u))).andReturn();
+        assertThat(r.getResponse().getRedirectedUrl()).isEqualTo("/account?recovered");
         var session = (MockHttpSession) r.getRequest().getSession();
         mvc.perform(get("/account").session(session)).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("data-passkey-add")))
@@ -299,7 +300,7 @@ class PasskeyTests {
     @Test
     void anEmailedLinkSessionMayChooseAPasswordWithoutTheOldOne() throws Exception {
         var u = users.save(new AppUser("pk-choose", "pk-choose@example.test", encoder.encode("forgotten-one-time-pw"), false));
-        var session = (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn().getRequest().getSession();
+        var session = (MockHttpSession) mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", mintLink(u))).andReturn().getRequest().getSession();
         mvc.perform(post("/account").session(session).with(csrf()).param("next", PASSWORD).param("confirm", PASSWORD))
                 .andExpect(status().is3xxRedirection());
         assertThat(passwordWorks("pk-choose")).isTrue();
@@ -314,8 +315,71 @@ class PasskeyTests {
         mvc.perform(post("/webauthn/register/options").with(csrf()).session(session)).andExpect(status().is3xxRedirection());
     }
 
+    @Test
+    void anAccountWithoutAPasswordNeedsAFreshPasskeyToChangeItsPin() throws Exception {
+        account("pk-pin", "pk-pin@example.test", false);
+        addPasskey("pk-pin", "Laptop");
+        var session = signInByLink("pk-pin");
+        // Being signed in, even knowing the old password, is not enough.
+        mvc.perform(post("/account/pin").session(session).with(csrf()).param("current", PASSWORD).param("pin", "730164").param("confirmPin", "730164"))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Confirm with your passkey first")));
+        PasskeyProof.mark(requestOn(session), "someone-else");
+        mvc.perform(post("/account/pin").session(session).with(csrf()).param("pin", "730164").param("confirmPin", "730164")).andExpect(status().isOk());
+        PasskeyProof.mark(requestOn(session), "pk-pin");
+        mvc.perform(post("/account/pin").session(session).with(csrf()).param("pin", "730164").param("confirmPin", "730164"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(encoder.matches("730164", users.findByUsernameIgnoreCase("pk-pin").orElseThrow().recoveryPinHash())).isTrue();
+    }
+
+    @Test
+    void resettingALostAdminAccountAlsoRemovesItsPasskeys() throws Exception {
+        account("pk-reset", "pk-reset@example.test", true);
+        addPasskey("pk-reset", "First");
+        addPasskey("pk-reset", "Second");
+        assertThat(passwordWorks("pk-reset")).isFalse();
+        new BootstrapService(users, encoder, passkeys, "pk-reset", "", PASSWORD, true, true).run(null);
+        assertThat(passkeys.count("pk-reset")).isZero();
+        assertThat(passwordWorks("pk-reset")).isTrue();
+    }
+
+    @Test
+    void aSignInAsksForARecoveryPinWhenThereIsNoneOrItIsOverAYearOld() throws Exception {
+        account("pk-ask", "pk-ask@example.test", false);
+        var session = signIn("pk-ask");
+        assertThat(pinPrompt(session)).isEqualTo("missing");
+        mvc.perform(post("/account/pin").session(session).with(csrf()).param("current", PASSWORD).param("pin", "730164").param("confirmPin", "730164"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(pinPrompt(signIn("pk-ask"))).isNull();
+
+        jdbc.update("update app_user set recovery_pin_set_at = now() - interval '13 months' where username = 'pk-ask'");
+        var later = signIn("pk-ask");
+        assertThat(pinPrompt(later)).isEqualTo("old");
+        mvc.perform(get("/account").session(later)).andExpect(content().string(org.hamcrest.Matchers.containsString("more than 12 months old")));
+        mvc.perform(post("/api/me/pin-prompt/dismiss").session(later).with(csrf())).andExpect(status().isNoContent());
+        assertThat(pinPrompt(later)).as("answered").isNull();
+
+        // A recovery sign-in asks too.
+        jdbc.update("update app_user set recovery_pin_set_at = now() - interval '13 months' where username = 'pk-ask'");
+        var u = users.findByUsernameIgnoreCase("pk-ask").orElseThrow();
+        String token = mintLink(u); // sets the PIN's hash, not its date
+        var recovered = (MockHttpSession) mvc.perform(post("/recover").with(csrf()).param("token", token).param("pin", "482915")).andReturn().getRequest().getSession();
+        assertThat(pinPrompt(recovered)).isEqualTo("old");
+    }
+
+    private String pinPrompt(MockHttpSession session) throws Exception {
+        String body = mvc.perform(get("/api/me").session(session)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var m = java.util.regex.Pattern.compile("\"pinPrompt\":\"(\\w+)\"").matcher(body);
+        return m.find() ? m.group(1) : null;
+    }
+
+    private static org.springframework.mock.web.MockHttpServletRequest requestOn(MockHttpSession session) {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.setSession(session);
+        return request;
+    }
+
     private MockHttpSession signInByLink(String username) throws Exception {
         var u = users.findByUsernameIgnoreCase(username).orElseThrow();
-        return (MockHttpSession) mvc.perform(post("/login/link").with(csrf()).param("token", mintLink(u))).andReturn().getRequest().getSession();
+        return (MockHttpSession) mvc.perform(post("/recover").with(csrf()).param("pin", "482915").param("token", mintLink(u))).andReturn().getRequest().getSession();
     }
 }

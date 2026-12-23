@@ -86,7 +86,7 @@ class AuditAndLoginTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired RecordingMailer mailer;
 
-    private static final Pattern LINK = Pattern.compile("(https?://\\S+?)(/(?:login/link|password/reset)\\?token=[A-Za-z0-9_-]+)");
+    private static final Pattern LINK = Pattern.compile("(https?://\\S+?)(/recover\\?token=[A-Za-z0-9_-]+)");
 
     private AppUser user(String name, String email, String password, boolean admin) {
         var created = accounts.createUser(name, email, admin);
@@ -100,6 +100,19 @@ class AuditAndLoginTests {
         Matcher m = LINK.matcher(mailer.sent.get(expectedMails - 1).body());
         assertThat(m.find()).as(mailer.sent.get(expectedMails - 1).body()).isTrue();
         return m.group(1) + m.group(2);
+    }
+
+    private static final String PIN = "482915";
+
+    private static String tokenOf(String link) { return link.substring(link.indexOf("token=") + 6); }
+
+    private void setPin(String name) { assertThat(accounts.chooseRecoveryPin(name, PIN, PIN)).isNull(); }
+
+    /** Lets the hourly limit pass. */
+    private void anHourLater() { jdbc.update("update login_token set created_at = created_at - interval '61 minute'"); }
+
+    private void forgot(String identifier) throws Exception {
+        mvc.perform(post("/forgot").with(csrf()).param("identifier", identifier)).andExpect(redirectedUrl("/forgot?sent"));
     }
 
     private static String pathOf(String link) { return link.substring(link.indexOf('/', 8)); }
@@ -164,71 +177,106 @@ class AuditAndLoginTests {
 
     @Test
     @Order(4)
-    void anEmailedLinkSignsYouInOnceEvenWhileLockedOut() throws Exception {
-        mvc.perform(get("/forgot")).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Email me a sign-in link")));
+    void aRecoveryLinkWithThePinSignsYouInOnceEvenWhileLockedOut() throws Exception {
+        setPin("erin");
+        mvc.perform(get("/forgot")).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Email me a recovery link")));
         // A forged origin is ignored; an allowed one is used for the link's host.
-        mvc.perform(post("/forgot").with(csrf()).header("Origin", "https://evil.example").param("identifier", "erin").param("kind", "login"))
+        mvc.perform(post("/forgot").with(csrf()).header("Origin", "https://evil.example").param("identifier", "erin"))
                 .andExpect(redirectedUrl("/forgot?sent"));
         String link = lastLink(1);
-        assertThat(link).startsWith("https://public.example.test/login/link?token=");
+        assertThat(link).startsWith("https://public.example.test/recover?token=");
 
-        mvc.perform(get(pathOf(link))).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Sign in as")));
         // Merely opening it (as a mail scanner would) does not use it up.
-        mvc.perform(get(pathOf(link))).andExpect(content().string(org.hamcrest.Matchers.containsString("Sign in as")));
+        mvc.perform(get(pathOf(link))).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Enter the recovery PIN")));
+        mvc.perform(get(pathOf(link))).andExpect(content().string(org.hamcrest.Matchers.containsString("Enter the recovery PIN")));
 
-        String token = link.substring(link.indexOf("token=") + 6);
-        var signedIn = mvc.perform(post("/login/link").with(csrf()).param("token", token)).andExpect(redirectedUrl("/")).andReturn();
+        String token = tokenOf(link);
+        mvc.perform(post("/recover").with(csrf()).param("token", token).param("pin", "000001")).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("2 tries left")));
+        var signedIn = mvc.perform(post("/recover").with(csrf()).param("token", token).param("pin", PIN))
+                .andExpect(redirectedUrl("/account?recovered")).andReturn();
         var session = (MockHttpSession) signedIn.getRequest().getSession();
         mvc.perform(get("/api/me").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.username").value("erin"));
+        // No current password is asked for of someone who has just recovered.
+        mvc.perform(post("/account").session(session).with(csrf()).param("next", "a brand new passphrase").param("confirm", "a brand new passphrase"))
+                .andExpect(redirectedUrl("/"));
 
-        // Used: a second try fails, and the lock-out was cleared by proving control of the mailbox.
-        mvc.perform(post("/login/link").with(csrf()).param("token", token)).andExpect(status().isOk())
+        // Used: a second try fails, and the lock-out was cleared.
+        mvc.perform(post("/recover").with(csrf()).param("token", token).param("pin", PIN)).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("not valid")));
-        signIn("erin", "erin has a long passphrase");
+        signIn("erin", "a brand new passphrase");
 
-        mvc.perform(post("/forgot").with(csrf()).header("Origin", "https://app.zone.test").param("identifier", "erin").param("kind", "login")).andReturn();
-        assertThat(lastLink(2)).startsWith("https://app.zone.test/login/link?token=");
+        anHourLater();
+        mvc.perform(post("/forgot").with(csrf()).header("Origin", "https://app.zone.test").param("identifier", "erin")).andReturn();
+        assertThat(lastLink(3)).startsWith("https://app.zone.test/recover?token="); // mail 2 told the owner of the recovery
     }
 
     @Test
     @Order(5)
-    void aResetLinkChoosesANewPasswordOnceAndRejectsWeakOnes() throws Exception {
+    void wrongPinsCancelTheLinkAndThreeCancelledLinksLockRecovery() throws Exception {
         user("frank", "frank@example.com", "frank has a long passphrase", false);
+        setPin("frank");
+        var id = users.findByUsernameIgnoreCase("frank").orElseThrow().id();
+        for (int round = 1; round <= 3; round++) {
+            anHourLater();
+            int before = mailer.sent.size();
+            forgot("FRANK@example.com");
+            String token = tokenOf(lastLink(before + 1));
+            for (int i = 0; i < 3; i++) mvc.perform(post("/recover").with(csrf()).param("token", token).param("pin", "111112")).andExpect(status().isOk());
+            // The right PIN is no use on a cancelled link.
+            mvc.perform(post("/recover").with(csrf()).param("token", token).param("pin", PIN))
+                    .andExpect(content().string(org.hamcrest.Matchers.containsString("not valid")));
+            for (int i = 0; i < 100 && mailer.sent.size() < before + 2; i++) Thread.sleep(50);
+            assertThat(mailer.sent).as("the owner is told").hasSize(before + 2);
+        }
+        assertThat(users.findById(id).orElseThrow().recoveryLocked()).isTrue();
+        anHourLater();
         int before = mailer.sent.size();
-        mvc.perform(post("/forgot").with(csrf()).param("identifier", "FRANK@example.com").param("kind", "reset")).andExpect(redirectedUrl("/forgot?sent"));
-        String link = lastLink(before + 1);
-        assertThat(link).contains("/password/reset?token=");
-        String token = link.substring(link.indexOf("token=") + 6);
+        forgot("frank");
+        Thread.sleep(300);
+        assertThat(mailer.sent).as("nothing while locked").hasSize(before);
 
-        mvc.perform(post("/password/reset").with(csrf()).param("token", token).param("next", "short").param("confirm", "short"))
-                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("at least 12")));
-        mvc.perform(post("/password/reset").with(csrf()).param("token", token).param("next", "a brand new passphrase").param("confirm", "a different one"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("do not match")));
-        mvc.perform(post("/password/reset").with(csrf()).param("token", token).param("next", "a brand new passphrase").param("confirm", "a brand new passphrase"))
-                .andExpect(redirectedUrl("/login?reset"));
-
-        mvc.perform(post("/login").with(csrf()).param("username", "frank").param("password", "frank has a long passphrase")).andExpect(redirectedUrl("/login?error"));
-        signIn("frank", "a brand new passphrase");
-        mvc.perform(post("/password/reset").with(csrf()).param("token", token).param("next", "yet another passphrase!").param("confirm", "yet another passphrase!"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("not valid")));
-        assertThat(audit.recent(40, null).stream().anyMatch(e -> e.actor().equals("frank") && e.action().equals("password.reset"))).isTrue();
+        assertThat(accounts.unlockRecovery(id)).isTrue();
+        forgot("frank");
+        lastLink(before + 1);
     }
 
     @Test
     @Order(6)
-    void theFormNeverRevealsWhetherAnAccountExistsAndRequestsAreLimitedPerAccount() throws Exception {
+    void oneLinkAnHourOnlyWithAPinAndTheFormNeverSaysWhichAccountsExist() throws Exception {
         int before = mailer.sent.size();
-        mvc.perform(post("/forgot").with(csrf()).param("identifier", "no-such-person").param("kind", "reset")).andExpect(redirectedUrl("/forgot?sent"));
-        mvc.perform(post("/forgot").with(csrf()).param("identifier", "").param("kind", "reset")).andExpect(redirectedUrl("/forgot?sent"));
-        Thread.sleep(300);
-        assertThat(mailer.sent).as("nothing sent for an unknown account").hasSize(before);
-
+        forgot("no-such-person");
+        forgot("");
         user("gina", "gina@example.com", "gina has a long passphrase", false);
-        for (int i = 0; i < 5; i++) mvc.perform(post("/forgot").with(csrf()).param("identifier", "gina").param("kind", "reset")).andExpect(redirectedUrl("/forgot?sent"));
-        for (int i = 0; i < 100 && mailer.sent.size() < before + 3; i++) Thread.sleep(50);
+        forgot("gina"); // no PIN yet
         Thread.sleep(300);
-        assertThat(mailer.sent.size() - before).as("three links an hour per account").isEqualTo(3);
-        assertThat(audit.recent(60, null).stream().anyMatch(e -> e.actor().equals("gina") && e.action().equals("link.reset.refused"))).isTrue();
+        assertThat(mailer.sent).as("nothing sent for an unknown account or one with no PIN").hasSize(before);
+
+        setPin("gina");
+        for (int i = 0; i < 3; i++) forgot("gina");
+        lastLink(before + 1);
+        Thread.sleep(300);
+        assertThat(mailer.sent.size() - before).as("one link an hour per account").isEqualTo(1);
+        assertThat(audit.recent(60, null).stream().anyMatch(e -> e.actor().equals("gina") && e.action().equals("recovery.refused"))).isTrue();
+    }
+
+    @Test
+    @Order(8)
+    void settingThePinTakesThePasswordAndASensiblePin() throws Exception {
+        user("jo", "jo@example.com", "jo has a long passphrase", false);
+        var session = signIn("jo", "jo has a long passphrase");
+        mvc.perform(get("/account").session(session)).andExpect(content().string(org.hamcrest.Matchers.containsString("You have no recovery PIN")));
+        mvc.perform(post("/account/pin").session(session).with(csrf()).param("current", "wrong").param("pin", PIN).param("confirmPin", PIN))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("current password is not correct")));
+        for (String bad : new String[] {"12345", "1234567", "abcdef", "111111", "123456"}) {
+            mvc.perform(post("/account/pin").session(session).with(csrf()).param("current", "jo has a long passphrase").param("pin", bad).param("confirmPin", bad))
+                    .andExpect(status().isOk());
+        }
+        assertThat(users.findByUsernameIgnoreCase("jo").orElseThrow().hasRecoveryPin()).isFalse();
+        mvc.perform(post("/account/pin").session(session).with(csrf()).param("current", "jo has a long passphrase").param("pin", PIN).param("confirmPin", PIN))
+                .andExpect(redirectedUrl("/account?pinSaved"));
+        var saved = users.findByUsernameIgnoreCase("jo").orElseThrow();
+        assertThat(saved.recoveryPinHash()).isNotNull().doesNotContain(PIN);
     }
 
     @Test
@@ -247,18 +295,20 @@ class AuditAndLoginTests {
     @org.junit.jupiter.api.Order(50)
     void aBrowserThatSendsOriginNullStillGetsALinkToTheRightSite() throws Exception {
         user("ref-gina", "ref-gina@example.com", "gina has a long passphrase", false);
+        setPin("ref-gina");
         int before = mailer.sent.size();
         // With a no-referrer policy browsers send "Origin: null" on a form post: the page it came from says where we are.
         mvc.perform(post("/forgot").with(csrf()).header("Origin", "null").header("Referer", "https://app.zone.test/forgot")
-                .param("identifier", "ref-gina").param("kind", "login")).andReturn();
-        assertThat(lastLink(before + 1)).startsWith("https://app.zone.test/login/link?token=");
+                .param("identifier", "ref-gina")).andReturn();
+        assertThat(lastLink(before + 1)).startsWith("https://app.zone.test/recover?token=");
 
         // A Referer from a site that is not on the allow-list is not trusted: the configured public address is used.
         user("ref-hank", "ref-hank@example.com", "hank has a long passphrase", false);
+        setPin("ref-hank");
         before = mailer.sent.size();
         mvc.perform(post("/forgot").with(csrf()).header("Origin", "null").header("Referer", "https://evil.example/forgot")
-                .param("identifier", "ref-hank").param("kind", "login")).andReturn();
-        assertThat(lastLink(before + 1)).startsWith("https://public.example.test/login/link?token=");
+                .param("identifier", "ref-hank")).andReturn();
+        assertThat(lastLink(before + 1)).startsWith("https://public.example.test/recover?token=");
     }
 
     @Test

@@ -48,6 +48,9 @@
           <td th:text="${!a.enabled()} ? 'Disabled' : (${a.expired()} ? 'Expired' : (${a.mustChangePassword()} ? 'Must change password' : 'Active'))">state</td>
           <td th:text="${passkeyCounts.getOrDefault(a.username().toLowerCase(), 0)}">0</td>
           <td class="actions">
+            <form method="post" th:action="@{/admin/users/{id}/unlock-recovery(id=${a.id()})}" th:if="${a.recoveryLocked()}">
+              <button type="submit" class="chip" title="Recovery was locked by wrong PINs. Let this account ask for a link again.">Unlock recovery</button>
+            </form>
             <form method="post" th:action="@{/admin/users/{id}/clear-passkeys(id=${a.id()})}" th:if="${passkeyCounts.getOrDefault(a.username().toLowerCase(), 0) > 0}">
               <button type="submit" class="chip danger" title="Remove every passkey of this account, so it signs in with its password again.">Clear passkeys</button>
             </form>

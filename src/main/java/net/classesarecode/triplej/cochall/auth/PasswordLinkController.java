@@ -4,7 +4,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -15,26 +14,24 @@ import org.springframework.web.bind.annotation.RequestParam;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Forgot password: ask for an emailed link, then use it to sign in or to choose a new password. */
+/** Account recovery: ask for an emailed link, then sign in with it and the recovery PIN. */
 @Controller
 public class PasswordLinkController {
 
     private final LoginLinkService links;
     private final AppUserRepository users;
     private final ShelloguUserDetailsService details;
-    private final PasswordEncoder encoder;
     private final LoginThrottle throttle;
     private final AuditService audit;
     private final PasskeyService passkeys;
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     public PasswordLinkController(LoginLinkService links, AppUserRepository users, ShelloguUserDetailsService details,
-                                  PasswordEncoder encoder, LoginThrottle throttle, AuditService audit, PasskeyService passkeys) {
+                                  LoginThrottle throttle, AuditService audit, PasskeyService passkeys) {
         this.passkeys = passkeys;
         this.links = links;
         this.users = users;
         this.details = details;
-        this.encoder = encoder;
         this.throttle = throttle;
         this.audit = audit;
     }
@@ -47,41 +44,30 @@ public class PasswordLinkController {
     }
 
     /** The same answer every time, whatever the account. */
+    /** The same answer every time, whatever the account. */
     @PostMapping("/forgot")
-    String request(@RequestParam(defaultValue = "") String identifier, @RequestParam(defaultValue = "reset") String kind, HttpServletRequest req) {
-        var purpose = "login".equals(kind) ? LoginLinkService.Purpose.LOGIN : LoginLinkService.Purpose.RESET;
-        links.request(identifier, purpose, links.baseUrl(req), ClientIp.of(req));
+    String request(@RequestParam(defaultValue = "") String identifier, HttpServletRequest req) {
+        links.request(identifier, links.baseUrl(req), ClientIp.of(req));
         return "redirect:/forgot?sent";
     }
 
-    // ---- sign in with an emailed link ----
-
-    @GetMapping("/login/link")
-    String signInPage(@RequestParam(defaultValue = "") String token, Model m) {
-        var u = links.peek(token, LoginLinkService.Purpose.LOGIN);
-        m.addAttribute("token", token);
-        m.addAttribute("username", u.map(AppUser::username).orElse(null));
-        return "link-sign-in";
+    @GetMapping("/recover")
+    String recoverPage(@RequestParam(defaultValue = "") String token, Model m) {
+        return form(token, links.peek(token).orElse(null), null, m);
     }
 
-    @PostMapping("/login/link")
-    String signIn(@RequestParam(defaultValue = "") String token, HttpServletRequest req, HttpServletResponse res, Model m) {
+    @PostMapping("/recover")
+    String recover(@RequestParam(defaultValue = "") String token, @RequestParam(defaultValue = "") String pin,
+                   HttpServletRequest req, HttpServletResponse res, Model m) {
         String ip = ClientIp.of(req);
-        var found = links.consume(token, LoginLinkService.Purpose.LOGIN);
-        if (found.isEmpty()) {
-            audit.recordQuietly("anonymous", "link.sign-in.invalid", "", "unknown, used or expired link", ip);
-            m.addAttribute("token", token);
-            m.addAttribute("username", null);
-            return "link-sign-in";
+        var attempt = links.attempt(token, pin.strip(), ip);
+        if (attempt.user().isEmpty()) {
+            if (!attempt.linkValid()) return form(token, null, null, m);
+            return form(token, links.peek(token).orElse(null),
+                    "That PIN is not right. " + attempt.triesLeft() + (attempt.triesLeft() == 1 ? " try left." : " tries left."), m);
         }
-        AppUser u = found.get();
+        AppUser u = attempt.user().get();
         UserDetails ud = details.loadUserByUsername(u.username());
-        if (!ud.isEnabled()) {
-            audit.recordQuietly(u.username(), "link.sign-in.refused", "", "account disabled", ip);
-            m.addAttribute("token", token);
-            m.addAttribute("username", null);
-            return "link-sign-in";
-        }
         if (req.getSession(false) != null) req.changeSessionId(); // a fresh session id on sign-in
         SecurityContext ctx = SecurityContextHolder.createEmptyContext();
         ctx.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(ud, null, ud.getAuthorities()));
@@ -89,50 +75,17 @@ public class PasswordLinkController {
         contexts.saveContext(ctx, req, res);
         throttle.reset(u.username());
         LinkSignIn.mark(req, u.username()); // no current password is asked of this session
-        boolean recovery = passkeys.passwordRefused(u);
-        audit.recordQuietly(u.username(), "login.success", "", recovery ? "by emailed recovery link (passkey account)" : "by emailed link", ip);
-        if (recovery) {
-            links.notifyRecovery(u);
-            return "redirect:/account?recovered"; // to add a new passkey and remove the lost one
-        }
-        if (u.mustChangePassword()) return "redirect:/account"; // to add a passkey, or choose a password
-        PasskeyPrompt.arm(req); // an emailed-link sign-in: the app offers a passkey if there is none
-        return "redirect:/";
+        PinPrompt.arm(req);
+        audit.recordQuietly(u.username(), "login.success", "", "by account recovery", ip);
+        links.notifyRecovery(u);
+        if (passkeys.count(u.username()) == 0) PasskeyPrompt.arm(req); // the app offers a passkey if there is none
+        return "redirect:/account?recovered"; // to choose a new password or add a passkey
     }
 
-    // ---- choose a new password from an emailed link ----
-
-    @GetMapping("/password/reset")
-    String resetPage(@RequestParam(defaultValue = "") String token, Model m) {
-        return resetForm(token, links.peek(token, LoginLinkService.Purpose.RESET).orElse(null), null, m);
-    }
-
-    @PostMapping("/password/reset")
-    String reset(@RequestParam(defaultValue = "") String token, @RequestParam(defaultValue = "") String next,
-                 @RequestParam(defaultValue = "") String confirm, HttpServletRequest req, Model m) {
-        String ip = ClientIp.of(req);
-        AppUser u = links.peek(token, LoginLinkService.Purpose.RESET).orElse(null);
-        if (u == null) {
-            audit.recordQuietly("anonymous", "link.reset.invalid", "", "unknown, used or expired link", ip);
-            return resetForm(token, null, null, m);
-        }
-        String problem = AccountService.passwordProblem(next, u.username());
-        if (problem == null && !next.equals(confirm)) problem = "The two passwords do not match.";
-        if (problem != null) return resetForm(token, u, problem, m); // the link is kept so they can try again
-        if (links.consume(token, LoginLinkService.Purpose.RESET).isEmpty()) return resetForm(token, null, null, m);
-        u.setChosenPassword(encoder.encode(next), null);
-        users.save(u);
-        links.voidAll(u.id());
-        throttle.reset(u.username());
-        audit.recordQuietly(u.username(), "password.reset", "", "by emailed link", ip);
-        return "redirect:/login?reset";
-    }
-
-    private String resetForm(String token, AppUser u, String error, Model m) {
+    private String form(String token, AppUser u, String error, Model m) {
         m.addAttribute("token", token);
         m.addAttribute("username", u == null ? null : u.username());
         m.addAttribute("error", error);
-        m.addAttribute("minPassword", AccountService.MIN_PASSWORD);
-        return "reset-password";
+        return "recover";
     }
 }

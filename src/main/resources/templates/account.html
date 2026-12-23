@@ -29,13 +29,13 @@
     </div>
     <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
     <th:block th:if="${passkeyPage}">
-      <div class="alert ok" th:if="${param.recovered != null}">You signed in with a recovery link. Add a new passkey below, and remove the one you lost.</div>
+      <div class="alert ok" th:if="${param.recovered != null}">You recovered your account. Choose a new password or add a passkey below, and remove any passkey you lost.</div>
       <div class="alert ok" th:if="${param.added != null}">Passkey added.</div>
       <div class="alert ok" th:if="${param.removed != null}">Passkey removed.</div>
       <h2>Passkeys</h2>
       <p class="muted">A passkey signs you in with your device's fingerprint, face or PIN instead of a password. While you have
         <span th:text="${isAdmin} ? ${adminMinimum} + ' or more (you are an administrator)' : 'one or more'">one</span> the password no longer works, and a lost
-        passkey is replaced through the emailed link on the sign-in page<span th:unless="${hasEmail}"> (which needs an email address on your account, so your password keeps working until you add one)</span>.</p>
+        passkey is replaced through account recovery<span th:unless="${hasEmail}"> (which needs an email address on your account, so your password keeps working until you add one)</span>.</p>
       <table th:if="${!passkeys.isEmpty()}">
         <thead><tr><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead>
         <tbody>
@@ -74,6 +74,31 @@
       <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="72" required>
       <button type="submit">Save</button>
     </form>
+    <th:block th:if="${pinSection}">
+      <h2 id="pin">Recovery PIN</h2>
+      <div class="alert ok" th:if="${param.pinSaved != null}">Recovery PIN saved.</div>
+      <div class="alert warn" th:unless="${hasPin}">You have no recovery PIN, so you cannot recover this account yourself. Set one now.</div>
+      <div class="alert warn" th:if="${pinOld}">Your recovery PIN is more than 12 months old. Choose a new one.</div>
+      <p class="muted" th:if="${pinSetAt != null}">Last set on <span th:text="${pinSetAt}">2026-01-01</span>. Forgotten it? Reset it here: the old PIN is not needed.</p>
+      <div class="alert warn" th:if="${recoveryLocked}">Recovery is locked after too many wrong PINs. Setting a new PIN unlocks it.</div>
+      <p class="muted">Account recovery asks for this as well as the link we email you<span th:unless="${hasEmail}">, and needs an email address on your account</span>.</p>
+      <th:block th:if="${passwordOff and !passkeyProved}">
+        <div id="passkeyBlock">
+          <button type="button" data-passkey-login="/account?confirmed#pin">Confirm with your passkey to reset the PIN</button>
+        </div>
+      </th:block>
+      <form method="post" th:action="@{/account/pin}" th:unless="${passwordOff and !passkeyProved}">
+        <th:block th:unless="${passkeyProved}">
+          <label for="pinCurrent">Current password</label>
+          <input id="pinCurrent" name="current" type="password" autocomplete="current-password" required>
+        </th:block>
+        <label for="newPin" th:text="${hasPin} ? 'New PIN (6 digits)' : 'PIN (6 digits)'">PIN (6 digits)</label>
+        <input id="newPin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+        <label for="confirmPin">Confirm PIN</label>
+        <input id="confirmPin" name="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required>
+        <button type="submit" th:text="${hasPin} ? 'Reset PIN' : 'Set PIN'">Set PIN</button>
+      </form>
+    </th:block>
     <p th:if="${byLink and !forced}"><a th:href="@{/}" target="_top">Continue to Cochall</a></p>
     <form method="post" th:action="@{/logout}"><button type="submit" style="background:var(--panel-2)">Sign out</button></form>
   </main>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Cochall · choose a new password</title>
+  <title>Cochall · account recovery</title>
   <link rel="icon" th:href="@{/favicon.ico}" sizes="48x48">
   <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
   <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
@@ -16,22 +16,20 @@
 </head>
 <body>
   <main>
-    <h1>Choose a new password</h1>
+    <h1>Account recovery</h1>
     <div th:if="${username != null}">
-      <p class="muted">For <strong th:text="${username}">user</strong></p>
+      <p>Enter the recovery PIN for <strong th:text="${username}">user</strong>.</p>
       <div class="alert error" th:if="${error != null}" th:text="${error}">error</div>
-      <form method="post" th:action="@{/password/reset}">
+      <form method="post" th:action="@{/recover}">
         <input type="hidden" name="token" th:value="${token}">
-        <label for="next">New password (at least <span th:text="${minPassword}">12</span> characters)</label>
-        <input id="next" name="next" type="password" autocomplete="new-password" minlength="12" maxlength="72" autofocus required>
-        <label for="confirm">Confirm new password</label>
-        <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="72" required>
-        <button type="submit">Save password</button>
+        <label for="pin">Recovery PIN (6 digits)</label>
+        <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" autofocus required>
+        <button type="submit">Recover account</button>
       </form>
     </div>
     <div th:if="${username == null}">
-      <div class="alert error">This link is not valid. It may have been used already or it has expired.</div>
-      <p><a th:href="@{/forgot}">Email me a new link</a></p>
+      <div class="alert error">This link is not valid. It may have been used, cancelled or expired. A new one can be sent once an hour.</div>
+      <p><a th:href="@{/forgot}">Account recovery</a></p>
     </div>
   </main>
 </body>

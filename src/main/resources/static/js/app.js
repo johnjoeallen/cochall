@@ -1913,19 +1913,44 @@ function renderNav() {
  * sign-in; the server forgets the offer then, and the next sign-in makes it again.
  */
 function showPasskeyPrompt(me) {
+  askOnce(me, {
+    dismiss: '/api/me/passkey-prompt/dismiss', action: 'Set up a passkey', title: 'Sign in without a password',
+    body: 'A passkey lets you sign in with your fingerprint, face, PIN or a security key. There is nothing to type, and it only works on this site, so a fake page cannot steal it.',
+    note: 'Once you have one your password is switched off (administrators add a second one first). If you lose it, account recovery signs you in again.',
+    // One question at a time. The account page, where "Set up" leads, asks for the PIN itself.
+    later: () => { if (me.pinPrompt) showPinPrompt(me); },
+  });
+}
+
+// ---------- the request for a recovery PIN ----------
+/** Shown after any sign-in to someone with no recovery PIN, or one more than 12 months old. */
+function showPinPrompt(me) {
+  const old = me.pinPrompt === 'old';
+  askOnce(me, {
+    dismiss: '/api/me/pin-prompt/dismiss', action: old ? 'Reset PIN' : 'Set a PIN', title: old ? 'Time for a new recovery PIN' : 'Set a recovery PIN',
+    body: old ? 'Your recovery PIN is more than 12 months old. Choose a new one.'
+      : 'Without a recovery PIN you cannot get back into your account if you forget your password or lose your passkey.',
+    note: 'It is 6 digits, and is asked for with the recovery link that is emailed to you.',
+  });
+}
+
+/** A question answered once: either button (or Escape) answers it, and the server forgets it until the next sign-in. */
+function askOnce(me, { dismiss, action, title, body, note, later }) {
   const previous = document.activeElement;
-  const answer = (setUp) => {
-    fetch('/api/me/passkey-prompt/dismiss', { method: 'POST', headers: { [me.csrf.header]: me.csrf.token } }).catch(() => {});
+  const answer = (yes) => {
+    fetch(dismiss, { method: 'POST', headers: { [me.csrf.header]: me.csrf.token } }).catch(() => {});
     document.removeEventListener('keydown', onKey, true);
     back.remove();
-    if (setUp) openAdmin(ACCOUNT_PAGE.path); else previous?.focus?.();
+    if (yes) return openAdmin(ACCOUNT_PAGE.path);
+    previous?.focus?.();
+    later?.();
   };
   const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); answer(false); } };
-  const primary = h('button', { type: 'button', class: 'primary', text: 'Set up a passkey', onclick: () => answer(true) });
+  const primary = h('button', { type: 'button', class: 'primary', text: action, onclick: () => answer(true) });
   const back = h('div', { class: 'modal-back' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pk-title' },
-    h('h2', { id: 'pk-title', text: 'Sign in without a password' }),
-    h('p', { text: 'A passkey lets you sign in with your fingerprint, face, PIN or a security key. There is nothing to type, and it only works on this site, so a fake page cannot steal it.' }),
-    h('p', { class: 'muted', text: 'Once you have one your password is switched off (administrators add a second one first). If you lose it, a link emailed to you signs you in again.' }),
+    h('h2', { id: 'pk-title', text: title }),
+    h('p', { text: body }),
+    h('p', { class: 'muted', text: note }),
     h('div', { class: 'modal-actions' }, h('button', { type: 'button', text: 'Not now', onclick: () => answer(false) }), primary)));
   document.addEventListener('keydown', onKey, true);
   document.body.append(back);
@@ -2508,6 +2533,7 @@ meReady.then((me) => {
     } }));
     document.getElementById('notice').hidden = !me.warnings.includes('single-admin');
     if (me.passkeyPrompt) showPasskeyPrompt(me);
+    else if (me.pinPrompt) showPinPrompt(me);
     document.getElementById('noticeUsers').addEventListener('click', (e) => { e.preventDefault(); openAdmin('/admin/users'); });
   })
   .catch(() => {});

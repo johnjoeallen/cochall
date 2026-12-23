@@ -29,6 +29,8 @@ public class PasskeyLoginEvents implements AuthenticationSuccessHandler, Authent
     @Override
     public void onAuthenticationSuccess(HttpServletRequest req, HttpServletResponse res, Authentication auth) throws IOException {
         throttle.reset(auth.getName());
+        PasskeyProof.mark(req, auth.getName());
+        PinPrompt.arm(req);
         audit.recordQuietly(auth.getName(), "login.success", "", "by passkey", ClientIp.of(req));
         json(res, HttpServletResponse.SC_OK, "{\"authenticated\":true,\"redirectUrl\":\"" + req.getContextPath() + "/\"}");
     }
