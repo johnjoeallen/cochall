@@ -20,6 +20,8 @@ jobs:
           host="${{ github.server_url }}"
           git clone "${host%%://*}://token:${{ github.token }}@${host#*://}/${{ github.repository }}.git" work
           cd work
+          # A pull request's commit may be on no branch (one pushed to refs/for/main), so a clone alone does not have it.
+          git fetch -q origin "${{ github.ref }}"
           git checkout "${{ github.sha }}"
           docker build -f Dockerfile.ci --target test .
           docker build -f Dockerfile.ci --target secret-scan .
