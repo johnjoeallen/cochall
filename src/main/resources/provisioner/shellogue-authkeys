@@ -16,26 +16,31 @@ home=$(echo "$entry" | cut -d: -f6)
 [ "$uid" -ge 1000 ] || { echo "refusing system account" >&2; exit 3; }
 [ -d "$home" ] || { echo "no home directory" >&2; exit 3; }
 
-umask 077
-dir="$home/.ssh"
-file="$dir/authorized_keys"
-mkdir -p "$dir"
-tmp=$(mktemp "$dir/.shellogue.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
-
-if [ -f "$file" ]; then grep -v ' shellogue:[A-Za-z0-9._-]*$' "$file" > "$tmp" || true; fi
-
+# Everything received is checked first; then the file is written as the account itself, never as root. The account
+# owns its home directory and can make ~/.ssh a link to anywhere: as root that would hand it the target.
+keys=""
+newline='
+'
 while IFS= read -r line; do
     [ -n "$line" ] || continue
     case "$line" in
-        ssh-ed25519\ [A-Za-z0-9+/=]*\ shellogue:[A-Za-z0-9._-]*) printf '%s\n' "$line" >> "$tmp" ;;
+        ssh-ed25519\ [A-Za-z0-9+/=]*\ shellogue:[A-Za-z0-9._-]*) keys="$keys$line$newline" ;;
         *) echo "rejected a line that is not a Cochall ed25519 key" >&2; exit 4 ;;
     esac
 done
 
-group=$(id -gn "$acct")
-chown "$acct:$group" "$dir" "$tmp"
+printf '%s' "$keys" | su -s /bin/sh "$acct" -c '
+set -eu
+umask 077
+dir="$HOME/.ssh"
+file="$dir/authorized_keys"
+mkdir -p "$dir"
+tmp=$(mktemp "$dir/.shellogue.XXXXXX")
+trap "rm -f \"$tmp\"" EXIT
+if [ -f "$file" ]; then grep -v " shellogue:[A-Za-z0-9._-]*\$" "$file" > "$tmp" || true; fi
+cat >> "$tmp"
 chmod 700 "$dir"
 chmod 600 "$tmp"
 mv -f "$tmp" "$file"
 trap - EXIT
+'
