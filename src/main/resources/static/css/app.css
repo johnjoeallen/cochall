@@ -38,8 +38,24 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .view { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px; }
 .blocks { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 /* Disconnected from the machine: the panels and the terminal are dimmed. The header, tabs and input stay as they are. */
-.view.masked > .blocks { filter: var(--mask); }
-.terminal-frame.masked { filter: brightness(.45) saturate(.35); } /* a terminal is dark in every theme */
+/* A veil over what has lost its machine: sheer cloth with soft, uneven folds. It takes no clicks, so what is under it still
+   scrolls, selects and copies. */
+.view.masked > .blocks { position: relative; filter: saturate(.35); }
+.view.masked > .blocks::after, .terminal-layer:has(> .terminal-frame.masked:not([hidden]))::after {
+  content: ''; position: absolute; inset: -8px; z-index: 2; pointer-events: none; border-radius: 12px;
+  background:
+    repeating-linear-gradient(97deg, transparent 0, var(--veil-sheen) 34px, transparent 71px, var(--veil-fold) 118px, transparent 163px),
+    repeating-linear-gradient(84deg, transparent 0, var(--veil-fold) 67px, transparent 139px, var(--veil-sheen) 203px, transparent 257px),
+    var(--veil);
+  animation: veil-fall .45s ease-out;
+}
+/* A terminal is dark in every theme, and a frame cannot carry the cloth itself: its layer does. */
+.terminal-frame.masked { filter: saturate(.35); }
+.terminal-layer:has(> .terminal-frame.masked:not([hidden]))::after { inset: 10px 22px 14px; border-radius: 8px;
+  --veil: rgba(3, 5, 10, .48); --veil-fold: rgba(0, 0, 0, .3); --veil-sheen: rgba(190, 205, 235, .09); }
+.terminal-layer:fullscreen:has(> .terminal-frame.masked:not([hidden]))::after { inset: 0; border-radius: 0; }
+@keyframes veil-fall { from { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .view.masked > .blocks::after, .terminal-layer::after { animation: none !important; } }
 .msg { display: flex; }
 .msg-user { justify-content: flex-end; }
 .bubble { background: var(--panel-2); border-radius: 12px; padding: 8px 14px; max-width: 80%; overflow-wrap: anywhere; }
@@ -164,7 +180,7 @@ table.data th.sortable:hover, table.data th.sortable:focus-visible { color: var(
 .terminal-layer { flex: 1 1 auto; min-height: 0; display: flex; padding: 10px 22px 14px; position: relative; }
 .terminal-layer:fullscreen { padding: 0; background: var(--term-bg); }
 .terminal-layer:fullscreen .terminal-frame { border: 0; border-radius: 0; }
-.terminal-fs { position: absolute; top: 18px; right: 34px; z-index: 2; padding: 3px 9px; font-size: 12px; color: var(--muted); background: color-mix(in srgb, var(--bg) 85%, transparent); border: 1px solid var(--line); border-radius: 6px; opacity: .55; }
+.terminal-fs { position: absolute; top: 18px; right: 34px; z-index: 3; padding: 3px 9px; font-size: 12px; color: var(--muted); background: color-mix(in srgb, var(--bg) 85%, transparent); border: 1px solid var(--line); border-radius: 6px; opacity: .55; }
 .terminal-fs:hover, .terminal-fs:focus-visible { opacity: 1; color: var(--text); }
 .terminal-layer:fullscreen .terminal-fs { top: 8px; right: 18px; }
 .terminal-layer[hidden] { display: none; }
