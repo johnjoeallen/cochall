@@ -127,6 +127,17 @@ public class ShellSessions {
         return c != null && workspaceOf(c).map(w -> w.renameTerminal(terminalId, name)).orElse(false);
     }
 
+    /**
+     * Ends every shell and terminal the user has on the host account of one of their own conversations, at their request.
+     * Returns false, doing nothing, if the conversation is not theirs.
+     */
+    public boolean disconnect(String username, UUID conversationId) {
+        Conversation c = owned(username, conversationId);
+        if (c == null) return false;
+        closeFor(c.userId(), c.hostId(), c.account());
+        return true;
+    }
+
     /** Ends a chat's shell. Its host account's terminals are not touched. */
     public void closeConversation(UUID conversationId) {
         ShellSession s = byConversation.remove(conversationId);

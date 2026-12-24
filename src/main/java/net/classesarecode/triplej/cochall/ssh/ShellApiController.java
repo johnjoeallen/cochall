@@ -127,6 +127,15 @@ public class ShellApiController {
         return sessions.closeTerminal(p.getName(), conv, terminal) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
+    /** Disconnects from the chat's host account: its shells and terminals end. Connecting again starts new ones. */
+    @PostMapping("/api/conversations/{conversation}/disconnect")
+    ResponseEntity<Void> disconnect(Principal p, @org.springframework.web.bind.annotation.PathVariable String conversation) {
+        UUID conv = uuid(conversation);
+        if (conv == null || !sessions.disconnect(p.getName(), conv)) return ResponseEntity.notFound().build();
+        audit.record(p.getName(), "shell.disconnect", "", "conversation " + conv);
+        return ResponseEntity.noContent().build();
+    }
+
     public record Name(String name) { }
 
     /** Names a terminal's tab. The terminal is found through one of the user's own chats on the same host account. */

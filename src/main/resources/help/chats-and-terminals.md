@@ -10,3 +10,7 @@ Under each host account in the sidebar you work in tabs. A **chat** is a convers
 - There are limits on how many of each you can have, because every one is a connection to the host. Closing one makes room.
 
 A terminal is a separate shell on its own connection: it does not share a chat's variables or aliases, and it starts in the directory the chat was in when you opened it.
+
+While the host is on, the **Live** badge at the top disconnects you from this host account: its shells and terminals end, and the panels are dimmed. The badge then says **Connect**. A new command or terminal connects again too. Earlier output stays, but the new shell starts afresh.
+
+The panels are also dimmed when a chat or terminal has lost its connection, or the host stops answering.

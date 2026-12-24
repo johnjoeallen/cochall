@@ -37,6 +37,9 @@ body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 
 .view { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px; }
 .blocks { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+/* Disconnected from the machine: the panels and the terminal are dimmed. The header, tabs and input stay as they are. */
+.view.masked > .blocks { filter: var(--mask); }
+.terminal-frame.masked { filter: brightness(.45) saturate(.35); } /* a terminal is dark in every theme */
 .msg { display: flex; }
 .msg-user { justify-content: flex-end; }
 .bubble { background: var(--panel-2); border-radius: 12px; padding: 8px 14px; max-width: 80%; overflow-wrap: anywhere; }
