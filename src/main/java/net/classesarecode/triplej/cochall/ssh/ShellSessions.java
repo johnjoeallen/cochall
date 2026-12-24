@@ -138,6 +138,9 @@ public class ShellSessions {
         return true;
     }
 
+    /** Stops telling a page that has gone about any shell. */
+    public void unwatch(String key) { byConversation.values().forEach(s -> s.unwatch(key)); }
+
     /** Ends a chat's shell. Its host account's terminals are not touched. */
     public void closeConversation(UUID conversationId) {
         ShellSession s = byConversation.remove(conversationId);

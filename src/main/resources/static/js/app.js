@@ -1644,7 +1644,7 @@ function showWake() {
   const known = Date.now() - (w.answered || 0) < 2 * WAKE_CHECK_MS;
   const up = known && w.up;
   const waking = known && !up && w.wakeable && Date.now() - (w.sent || 0) < 60000;
-  const left = !!active()?.left; // disconnected by the person, who can connect again
+  const left = isOff(active()); // disconnected, by the person or otherwise, and able to connect again
   const [text, why] = !known ? ['Checking…', `Asking whether ${name} is on`]
     : up ? (left ? ['Connect', `${name} is on. Connect to it again`] : ['Live', `${name} is on. Click to disconnect`])
       : waking ? ['Waking…', `The wake packet was sent; ${name} can take a minute to come up`]
@@ -1693,11 +1693,13 @@ async function disconnect(c) {
   render();
 }
 
+const isOff = (c) => !!c && (!!c.left || c.status === 'disconnected');
+
 function onLiveButton() {
   const c = state.view === 'conversation' ? active() : null;
   if (!c) return;
   if (wake.get(c.host)?.up === false) return sendWake();
-  if (!c.left) return disconnect(c);
+  if (!isOff(c)) return disconnect(c);
   workspaceFor(c).tab = 'chat';
   attach(c);
   render();
@@ -2166,6 +2168,12 @@ function onServerMessage(m) {
       if (m.fresh && conv.blocks.some((b) => b.type === 'out')) note(conv, 'New shell started', 'The previous shell is gone, so its working directory and environment were reset. Earlier output below is history only.');
       updateHeader();
       renderNav();
+      break;
+    case 'closed': // the shell went away by itself: it exited, or the connection to the host was lost
+      if (!conv || conv.left) return;
+      conv.status = 'disconnected';
+      updateHeader();
+      note(conv, 'Disconnected', `The shell on ${conv.host} has gone. The next command starts a new one, without the old directory or environment.`);
       break;
     case 'out': {
       const block = conv?.blocks.find((b) => String(b.id) === m.id);

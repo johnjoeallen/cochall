@@ -113,6 +113,8 @@ public class ShellSocketHandler extends TextWebSocketHandler {
             try {
                 ShellSession s = sessions.forUser(user, UUID.fromString(conv));
                 current = s;
+                // A shell can go while nothing is running in it, and then nothing else would tell the page.
+                s.watch(raw.getId(), () -> send(out, java.util.Map.of("t", "closed", "conv", conv)));
                 switch (type) {
                     case "attach" -> {
                         boolean fresh = s.ensureOpen();
@@ -332,6 +334,7 @@ public class ShellSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         sockets.remove(session);
+        sessions.unwatch(session.getId());
         // Shells stay attached to their conversation so a reload can pick them up; the idle reaper ends them.
         // A live panel does not outlive the page that asked for it.
         for (Live l : java.util.List.copyOf(live.values())) if (l.socket.equals(session.getId())) stopLive(l.key, "connection closed", null);

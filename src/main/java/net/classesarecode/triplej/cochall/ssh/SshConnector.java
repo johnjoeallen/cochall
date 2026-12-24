@@ -160,6 +160,9 @@ public class SshConnector {
         c.setServerKeyVerifier(verifier);
         // A server has several host keys: ask for the type we pinned first, or we could be shown another one and refuse it.
         c.setSignatureFactories(signaturesFor(pinned));
+        // A host that has gone silent (powered off, cable out) closes nothing: ask it now and then, and give up after three.
+        org.apache.sshd.core.CoreModuleProperties.HEARTBEAT_INTERVAL.set(c, java.time.Duration.ofSeconds(15));
+        org.apache.sshd.core.CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(c, 3);
         c.start();
         ClientSession session = null;
         try {
