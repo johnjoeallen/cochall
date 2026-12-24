@@ -220,7 +220,8 @@ class PasskeyTests {
         mvc.perform(get("/js/passkeys.js")).andExpect(status().isOk());
         // Anyone may ask for a sign-in challenge; it names this site as the relying party.
         mvc.perform(post("/webauthn/authenticate/options").with(csrf())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.challenge").isNotEmpty()).andExpect(jsonPath("$.rpId").value("localhost"));
+                .andExpect(jsonPath("$.challenge").isNotEmpty()).andExpect(jsonPath("$.rpId").value("localhost"))
+                .andExpect(jsonPath("$.userVerification").value("required"));
         // Registering needs a signed-in user.
         var anonymous = mvc.perform(post("/webauthn/register/options").with(csrf())).andReturn().getResponse();
         assertThat(anonymous.getStatus()).as("refused, not answered").isIn(302, 400, 401, 403);
@@ -228,7 +229,9 @@ class PasskeyTests {
         // A signed-in user gets creation options for their own name.
         account("pk-register", "pk-register@example.test", false);
         mvc.perform(post("/webauthn/register/options").with(csrf()).session(signIn("pk-register"))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.user.name").value("pk-register")).andExpect(jsonPath("$.rp.id").value("localhost"));
+                .andExpect(jsonPath("$.user.name").value("pk-register")).andExpect(jsonPath("$.rp.id").value("localhost"))
+                .andExpect(jsonPath("$.authenticatorSelection.userVerification").value("required"))
+                .andExpect(jsonPath("$.authenticatorSelection.residentKey").value("required"));
     }
 
     @Test
