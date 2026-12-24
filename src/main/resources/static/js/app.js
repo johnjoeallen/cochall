@@ -2,22 +2,21 @@ import { h, s, clear } from './dom.js';
 import { formatDuration, formatTime, sanitizeOutput } from './format.js';
 import { visualise, toCsv } from './parse.js';
 import { hopTarget } from './hop.js';
-import { HOSTS, execute, newShell, samplePoints } from './mock.js';
 import { COMMANDS, findCommand, matchCommands } from './commands.js';
 import { mountHelp, openHelp, closeHelp, parseMan, parseInfo, problem } from './help-panel.js';
 import { renderDocument } from './document.js';
 import { renderRaw, renderNative, nativeIsChart, renderTable, renderBarChart, renderLines } from './render.js';
 
-const USER = 'jallen';
 let nextId = 1;
 
 const BOOT_HASH = location.hash; // read before anything redraws: '#admin/users' means a reload on that administration page
 const state = {
-  view: 'conversation', // conversation | dashboard | keys | demo | admin
+  view: 'conversation', // conversation | dashboard | demo | admin
   adminPage: null, // the administration page on show (a path under /admin) when view is 'admin'
   adminOpen: false, // the Administration branch of the sidebar is expanded
   demoOpen: false, // and the Demo one
-  hosts: HOSTS.map((x) => ({ ...x })),
+  hosts: [],
+  emptyNote: '', // why there is no shell to show, when something went wrong
   conversations: [],
   activeId: null,
   pins: [],
@@ -39,11 +38,10 @@ const state = {
   demoError: '',
   imagesAuto: false, // /images on: fetch the remote images of every document (until the page is reloaded)
   visualPrefs: {}, // recipe id -> 'table' | 'chart', this user's last choice, loaded after sign-in
-  live: false, // true when the user has real hosts; otherwise the simulated demo is shown
 };
 
 function conversation(title, hostName) {
-  const c = { id: nextId++, title, host: hostName, shell: newShell(hostName), blocks: [], visual: !!state.visualDefault, terminal: false, watches: [], live: false, serverId: null, status: 'new' };
+  const c = { id: nextId++, title, host: hostName, shell: { cwd: '' }, blocks: [], visual: !!state.visualDefault, terminal: false, serverId: null, status: 'new' };
   state.conversations.push(c);
   return c;
 }
@@ -86,40 +84,7 @@ const noteWatch = new IntersectionObserver((entries) => {
 // ---------- shell execution ----------
 /** {@code plain}: the command was typed with a leading backslash, so its output is shown as the text it is, never as a document, table or tree. */
 function runShell(conv, text, plain = false, fromAi = false) {
-  if (conv.live) return runLive(conv, text, false, plain, fromAi);
-  addBlock(conv, { type: 'cmd', text, ...(fromAi ? { fromAi: true } : {}) });
-  const host = hostOf(conv.host);
-  if (!host || host.state !== 'connected') {
-    note(conv, `Not connected to ${conv.host}`, 'The command was not sent. Conversation history is kept; reconnect with /connect ' + conv.host + '.', 'error');
-    return;
-  }
-  const started = new Date();
-  const t0 = performance.now();
-  const block = addBlock(conv, { type: 'out', cmd: text, host: conv.host, raw: '', exit: null, started, running: true, dataset: null, view: 'raw', plain });
-  const { lines, exit } = execute(conv.shell, text);
-  let i = 0;
-  const timer = setInterval(() => {
-    if (i < lines.length) {
-      block.raw += (block.raw ? '\n' : '') + lines[i++];
-      refreshBlock(block);
-      return;
-    }
-    clearInterval(timer);
-    block.running = false;
-    block.exit = exit;
-    block.durationMs = performance.now() - t0;
-    refreshBlock(block);
-    updateHeader();
-    scrollToEnd();
-    // The simulated shell has no server behind it, so ask for the dataset; a real shell's arrives with the end message.
-    if (plain) return;
-    visualise(csrfHeaders(), text, block.raw).then((ds) => {
-      if (!ds) return;
-      block.dataset = ds;
-      block.view = conv.visual ? initialView(ds) : 'raw'; // fixed at run time; toggling never rewrites old blocks
-      refreshBlock(block);
-    });
-  }, 35);
+  return runLive(conv, text, false, plain, fromAi);
 }
 
 // ---------- AI assistant ----------
@@ -207,7 +172,7 @@ async function runAi(conv, question, { panel = false } = {}) {
   state.aiPanel = true;
   renderAiPanel();
   try {
-    const r = await fetch('/api/ai', { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ question, panel, shell: state.aiShell, host: conv.host, chat: earlier, history: state.aiShell ? aiHistory(conv) : [], conversation: conv.live ? conv.serverId : undefined }) });
+    const r = await fetch('/api/ai', { method: 'POST', headers: csrfHeaders(), body: JSON.stringify({ question, panel, shell: state.aiShell, host: conv.host, chat: earlier, history: state.aiShell ? aiHistory(conv) : [], conversation: conv.serverId ?? undefined }) });
     if (!r.ok) { // refused before anything was asked: a plain JSON error
       const body = await r.json().catch(() => ({}));
       entry.status = 'error';
@@ -497,7 +462,7 @@ function clearAiPanel(conv) {
   aiComposer(conv).reset();
   const body = document.querySelector('#ai .ai-body');
   if (body) body.scrollTop = 0;
-  if (conv.live && conv.serverId) fetch(`/api/conversations/${conv.serverId}/transcript/ai`, { method: 'DELETE', headers: csrfHeaders() }).catch(() => { /* kept history is tidied up by its own retention */ });
+  if (conv.serverId) fetch(`/api/conversations/${conv.serverId}/transcript/ai`, { method: 'DELETE', headers: csrfHeaders() }).catch(() => { /* kept history is tidied up by its own retention */ });
   renderAiPanel();
   aiComposer(conv).input.focus();
 }
@@ -508,7 +473,6 @@ function manual(conv, request, usage) {
   if (!request) return note(conv, 'Manual', usage, 'error');
   const bad = problem(request);
   if (bad) return note(conv, 'Manual', bad, 'error');
-  if (!conv.live) return note(conv, 'Live hosts only', `/${request.kind} reads the manual from the host, so it works on a live conversation. This one is simulated.`);
   helpConv = conv.serverId;
   openHelp(request);
 }
@@ -519,27 +483,21 @@ const handlers = {
     openHelp({ kind: 'help', topic });
   },
   hosts: (c) => note(c, 'Authorised hosts', () => h('div', { class: 'help' }, state.hosts.map((x) => h('div', { class: 'help-row' },
-    h('code', { text: x.name }), h('span', { text: `${x.hostname} · ${x.live ? 'as ' + x.accounts.join(', ') : x.state}` }))))),
+    h('code', { text: x.name }), h('span', { text: `${x.hostname} · as ${x.accounts.join(', ')}` }))))),
   connect: (c, args) => {
     const host = hostOf(args[0] || '');
-    if (host && host.live) { openHost(host.name, args[1]); return; }
-    if (!host) return note(c, 'Unknown host', args[0] ? `"${args[0]}" is not in the host inventory. Use /hosts to list authorised hosts.` : 'Usage: /connect <host>', 'error');
-    host.state = 'connected';
-    let target = state.conversations.find((x) => x.host === host.name);
-    if (!target) target = conversation('Chat 1', host.name);
-    openConversation(target.id);
-    note(target, `Connected to ${host.name}`, 'Simulated connection. In the real product the host key is verified against the pinned fingerprint first.');
+    if (host) return openHost(host.name, args[1]);
+    note(c, 'Unknown host', args[0] ? `"${args[0]}" is not in the host inventory. Use /hosts to list authorised hosts.` : 'Usage: /connect <host>', 'error');
   },
-  disconnect: (c) => { if (c.live) return note(c, 'Not available yet', 'Live shells end when idle or when an administrator removes your access.'); hostOf(c.host).state = 'disconnected'; note(c, `Disconnected from ${c.host}`, 'Shell state on the host may be lost. History here is kept.'); renderNav(); updateHeader(); },
   sessions: (c) => note(c, 'Conversations', () => h('div', { class: 'help' }, state.conversations.map((x) => h('div', { class: 'help-row' },
-    h('code', { text: x.title }), h('span', { text: `${x.host} · ${hostOf(x.host).state} · ${x.blocks.filter((b) => b.type === 'out').length} outputs` }))))),
+    h('code', { text: x.title }), h('span', { text: `${x.host} · ${x.blocks.filter((b) => b.type === 'out').length} outputs` }))))),
   visual: (c, args = []) => { // the button on the page calls this with no arguments
     if ((args[0] || '').toLowerCase() === 'reset') return resetViewChoices(c);
     c.visual = !c.visual; c.visualTouched = true; state.visualDefault = c.visual; savePreferences({ visual: c.visual }); renderComposer(); note(c, `Visualisation ${c.visual ? 'ON' : 'OFF'}`, c.visual ? 'Subsequent output is shown graphically when a parser recognises it. Raw output is always kept.' : 'Subsequent output is shown as raw text. Earlier blocks are unchanged.'); 
   },
   man: (c, args) => manual(c, parseMan(args), 'Usage: /man [section] <topic>, for example /man ls or /man 5 passwd'),
   info: (c, args) => manual(c, parseInfo(args), 'Usage: /info <topic> or /info <manual> <node>, for example /info coreutils "ls invocation"'),
-  terminal: (c) => (c.live ? openTerminal(c) : (c.terminal = !c.terminal, render())),
+  terminal: (c) => openTerminal(c),
   chat: (c, args) => newChat(c, args.join(' ').trim()),
   title: (c, args) => setTitle(c, args),
   chart: (c, args) => retro(c, 'chart', args),
@@ -547,16 +505,9 @@ const handlers = {
   tree: (c) => retro(c, 'tree'),
   render: (c, args) => renderAs(c, (args[0] || '').toLowerCase()),
   images: (c, args) => images(c, args),
-  watch: (c, args) => (c.live ? note(c, 'Not available yet', '/watch is not implemented for live hosts yet.') : startWatch(c, args)),
   stop: (c) => {
-    if (c.live) {
-      const running = [...c.blocks].reverse().find((b) => b.type === 'out' && b.running);
-      if (!running) return note(c, 'Nothing to stop', 'No command is running in this conversation.');
-      return interrupt(c);
-    }
-    const w = [...c.watches].reverse().find((x) => x.running);
-    if (!w) return note(c, 'Nothing to stop', 'There is no running watch in this conversation.');
-    stopWatch(w);
+    if (!c.blocks.some((b) => b.type === 'out' && b.running)) return note(c, 'Nothing to stop', 'No command is running in this conversation.');
+    return interrupt(c);
   },
   pin: (c) => { const b = target(c); if (!b) return; pin(b); },
   export: (c, args) => {
@@ -582,15 +533,12 @@ const handlers = {
       : 'No matches.');
   },
   forget: async (c) => {
-    if (c.live) {
-      const r = await fetch(`/api/conversations/${encodeURIComponent(c.serverId)}/transcript`, { method: 'DELETE', headers: csrfHeaders() }).catch(() => null);
-      if (!r || !r.ok) return note(c, 'Not forgotten', 'The saved history could not be deleted. Try again.', 'error');
-    }
-    c.blocks = []; c.aiThread = []; composers.get(c)?.reset(); c.watches.forEach(stopWatch); state.selected = null; render(); renderAiPanel();
+    const r = await fetch(`/api/conversations/${encodeURIComponent(c.serverId)}/transcript`, { method: 'DELETE', headers: csrfHeaders() }).catch(() => null);
+    if (!r || !r.ok) return note(c, 'Not forgotten', 'The saved history could not be deleted. Try again.', 'error');
+    c.blocks = []; c.aiThread = []; composers.get(c)?.reset(); state.selected = null; render(); renderAiPanel();
     note(c, 'History deleted', 'This chat was cleared and its saved history deleted. The audit log is not affected.');
   },
-  clear: (c) => { c.blocks = []; c.watches.forEach(stopWatch); state.selected = null; render(); },
-  keys: () => { state.view = 'keys'; render(); },
+  clear: (c) => { c.blocks = []; state.selected = null; render(); },
   ai: (c, args = []) => {
     if (!state.ai?.available) return note(c, 'The AI assistant is not set up', (state.ai?.reason || 'This server has no AI provider key.') + ' There is nothing to turn on until it is set up.', 'error');
     const word = (args[0] || '').toLowerCase();
@@ -889,30 +837,6 @@ function exportCsv(b) {
   URL.revokeObjectURL(a.href);
 }
 
-// ---------- watch ----------
-function startWatch(conv, args) {
-  const m = /^(\d+)(s|m)?$/.exec(args[0] || '');
-  const cmd = args.slice(1).join(' ');
-  if (!m || !cmd) return note(conv, 'Usage', '/watch <interval> <command>, for example /watch 5s uptime', 'error');
-  const ms = Number(m[1]) * (m[2] === 'm' ? 60000 : 1000);
-  if (ms < 1000) return note(conv, 'Interval too short', 'The minimum interval is 1s.', 'error');
-  const w = { type: 'watch', cmd, interval: args[0], values: samplePoints(20, 30, 20), running: true, collected: 0 };
-  addBlock(conv, w);
-  conv.watches.push(w);
-  w.timer = setInterval(() => {
-    w.values.push(samplePoints(1, w.values[w.values.length - 1], 30)[0]);
-    w.values = w.values.slice(-30);
-    w.collected++;
-    refreshBlock(w);
-  }, Math.min(ms, 2000)); // demo: never slower than 2s
-}
-
-function stopWatch(w) {
-  clearInterval(w.timer);
-  w.running = false;
-  if (w.el) refreshBlock(w);
-}
-
 // ---------- block rendering ----------
 const mounted = new Map(); // block id -> element
 const pinMounted = new Map(); // block id -> its element on the Dashboard, so a refresh redraws a pinned panel as well
@@ -928,7 +852,6 @@ function blockBody(b) {
       return h('div', { class: 'msg' }, h('div', { class: 'card ' + (b.tone === 'error' ? 'card-error' : '') }, head, body));
     }
     case 'out': return outputCard(b);
-    case 'watch': return watchCard(b);
     default: return h('div');
   }
 }
@@ -1185,15 +1108,6 @@ function lineCount(b) {
   return n ? `${n} ${n === 1 ? 'line' : 'lines'}` : 'no output';
 }
 
-function watchCard(w) {
-  const last = w.values[w.values.length - 1];
-  return h('div', { class: 'msg' }, h('div', { class: 'card' },
-    h('div', { class: 'meta' }, `Watch · ${w.cmd} · every ${w.interval} · `, h('span', { class: w.running ? 'ok' : '', text: w.running ? 'running' : 'stopped' })),
-    h('h3', { text: 'Load (simulated)' }),
-    renderLines([{ values: w.values, colour: 'var(--teal)' }], { labels: ['older', `now ${last}%`] }),
-    w.running ? h('div', { class: 'toolbar' }, h('button', { class: 'chip', text: 'Stop', onclick: () => stopWatch(w) })) : null));
-}
-
 function mountBlock(b) {
   const list = document.getElementById('blocks');
   if (!list) return;
@@ -1251,7 +1165,7 @@ const tabDirection = (e) => (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey
 function cycleTab(direction) {
   if (state.view !== 'conversation') return false;
   const c = active();
-  if (!c || !c.live) return false;
+  if (!c) return false;
   const ws = workspaceFor(c);
   const tabs = [...chatsOf(ws).map((x) => ({ chat: x })), ...(hostOf(c.host)?.terminals === false ? [] : ws.terminals.map((t) => ({ t })))];
   if (tabs.length < 2) return false;
@@ -1282,7 +1196,7 @@ function renderConversation() {
   const c = active();
   const view = document.getElementById('view');
   mounted.clear();
-  if (!c.live && c.terminal) return renderTerminal(c, view); // the simulated demo's terminal
+  if (!c) return renderNoHosts(view);
   clear(view).append(h('div', { id: 'blocks', class: 'blocks' }));
   if (!c.blocks.length) note(c, c.title, 'Type a command to run it in the shell. Type / for application commands and ? for the optional AI assistant.');
   else c.blocks.forEach(mountBlock);
@@ -1305,7 +1219,7 @@ function workspaceFor(c) {
   if (!ws) { ws = { host: c.host, account: c.account, terminals: [], dismissed: [], tab: 'chat', last: null, seeded: false }; workspaces.set(key, ws); }
   return ws;
 }
-const chatsOf = (ws) => state.conversations.filter((x) => x.live && x.host === ws.host && x.account === ws.account);
+const chatsOf = (ws) => state.conversations.filter((x) => x.host === ws.host && x.account === ws.account);
 /** A chat of the user's on this host account that still exists: terminals are opened, found and closed through one. */
 const chatFor = (ws, preferred) => (preferred && state.conversations.includes(preferred) ? preferred : chatsOf(ws)[0]);
 
@@ -1315,7 +1229,7 @@ function newTerminal({ id = null, n = null, name = '', state = 'connecting', com
 }
 
 const terminalOf = (c) => {
-  if (!c || !c.live) return null;
+  if (!c) return null;
   const ws = workspaceFor(c);
   return ws.terminals.find((x) => x.key === ws.tab) || null;
 };
@@ -1331,7 +1245,6 @@ const terminalUrl = (ws, t) => {
  * for one program, such as vim) it closes itself when the program ends well; one that fails stays open to be read.
  */
 function openTerminal(c, command = '', autoExit = false) {
-  if (!c.live) { c.terminal = true; render(); return; }
   const ws = workspaceFor(c);
   const t = newTerminal({ command, autoExit, from: c });
   ws.terminals.push(t);
@@ -1392,7 +1305,7 @@ function autoClose(ws, t) {
     ws.tab = 'chat';
     const from = chatFor(ws, t.from);
     const here = active();
-    if (from && here && here.live && workspaceFor(here) === ws) state.activeId = from.id;
+    if (from && here && workspaceFor(here) === ws) state.activeId = from.id;
   }
   render();
   if (shown) document.getElementById('input')?.focus();
@@ -1410,7 +1323,6 @@ function ensureFrame(c, t) {
 
 /** Opens another chat on this host account. A blank name gets the next "Chat N". */
 async function newChat(c, title = '') {
-  if (!c.live) return note(c, 'Not available', 'The simulated demo has one conversation per host.', 'error');
   try {
     openLive(await createLive(c.host, c.account, title));
   } catch (e) {
@@ -1433,7 +1345,6 @@ async function setTitle(c, args) {
   if (!name || (terminal && !/^\d+$/.test(args[1] || ''))) return note(c, 'Name what?', TITLE_USAGE, 'error');
   if (!terminal) {
     if (name.length > 80) return note(c, 'That name is too long', 'A name is at most 80 characters.', 'error');
-    if (!c.live) { c.title = name; return render(); }
     await renameChat(c, name);
     return render();
   }
@@ -1457,7 +1368,6 @@ async function closeChat(c) {
   }
   const i = chats.indexOf(c);
   const next = chats[i + 1] || chats[i - 1];
-  (c.watches || []).forEach((w) => stopWatch(w));
   state.conversations = state.conversations.filter((x) => x !== c);
   if (state.activeId === c.id) openLive(next);
   else render();
@@ -1577,7 +1487,7 @@ document.addEventListener('fullscreenchange', () => {
 let leavingOnPurpose = false; // a reload or sign out that Cochall does itself needs no question
 window.addEventListener('beforeunload', (e) => {
   const c = state.view === 'conversation' ? active() : null;
-  const t = c && c.live ? terminalOf(c) : null;
+  const t = c ? terminalOf(c) : null;
   if (leavingOnPurpose || !t || t.state === 'closed' || terminalIsFull()) return;
   e.preventDefault();
   e.returnValue = ''; // the browser words the question itself
@@ -1586,7 +1496,7 @@ window.addEventListener('beforeunload', (e) => {
 /** Shows the chat or the picked terminal, and the tab bar. Frames are only ever shown and hidden, never moved. */
 function applyTabs() {
   const c = state.view === 'conversation' ? active() : null;
-  const live = !!c && c.live;
+  const live = !!c;
   const t = live ? terminalOf(c) : null;
   document.getElementById('tabs').hidden = !live;
   document.getElementById('view').hidden = !!t || state.view === 'admin';
@@ -1600,7 +1510,7 @@ function applyTabs() {
 /** Redraws the tab bar if it is the one belonging to this workspace. */
 function refreshTabs(ws) {
   const c = state.view === 'conversation' ? active() : null;
-  if (c && c.live && workspaceFor(c) === ws) { renderTabs(c); updateHeader(); } // the status follows the terminal on show
+  if (c && workspaceFor(c) === ws) { renderTabs(c); updateHeader(); } // the status follows the terminal on show
 }
 
 window.addEventListener('message', (e) => {
@@ -1639,15 +1549,6 @@ window.addEventListener('message', (e) => {
   }
 });
 
-function renderTerminal(c, view) {
-  const screen = h('pre', { class: 'terminal-screen' });
-  const prompt = () => `${USER}@${c.host}:${c.shell.cwd}$ `;
-  const text = c.blocks.filter((b) => b.type === 'out').map((b) => `${prompt()}${b.cmd}\n${b.raw}`).join('\n');
-  screen.textContent = (text ? text + '\n' : '') + prompt();
-  clear(view).append(h('div', { class: 'terminal' },
-    h('div', { class: 'terminal-note', text: 'Terminal view of the same shell session. State is preserved; /terminal returns to the conversation. (Simulated: the real view is an xterm.js terminal.)' }), screen));
-}
-
 /** A pinned panel is the panel itself, not a copy of its output: the same buttons (view, live, copy, export, fold, unpin) and the same refreshes. */
 function pinnedBody(p) {
   return h('div', {}, h('div', { class: 'pinned-label', text: `Pinned · ${p.host}` }), outputCard(p.block));
@@ -1661,13 +1562,11 @@ function renderDashboard() {
     state.pins.length ? null : h('p', { class: 'muted', text: 'Pin output with the pin icon on a panel or /pin to build a dashboard.' })));
 }
 
-function renderKeys() {
-  const field = (label, value) => h('label', { class: 'field' }, h('span', { text: label }), h('input', { value, readonly: true }));
-  clear(document.getElementById('view')).append(h('div', { class: 'blocks' }, h('div', { class: 'card' },
-    h('h3', { text: 'SSH host configuration' }),
-    field('Name', 'fury'), field('Hostname', 'fury.dublinux.lan'), field('Port', '22'), field('SSH username', USER),
-    field('Identity', 'Cochall-managed · Ed25519 (server-side, never exported)'), field('Host key', 'Pinned by an administrator · SHA256:… (simulated)'),
-    h('p', { class: 'muted', text: 'Hosts are registered by administrators and users request access to an account on a host; users do not type arbitrary hostnames or upload keys.' }))));
+/** Where the shells would be, for someone with no host to open one on. */
+function renderNoHosts(view) {
+  clear(view).append(h('div', { class: 'blocks' }, h('div', { class: 'card' },
+    h('h3', { text: state.emptyNote ? 'No shell to show' : 'You have no hosts yet' }),
+    h('p', { text: state.emptyNote || (state.me?.admin ? 'Add a host, or give yourself access to one, under Administration → Hosts.' : 'Ask an administrator for access to a host, then reload this page.') }))));
 }
 
 /** Shown to a demo user who has no conversation open yet: one button per demo machine. */
@@ -1687,7 +1586,6 @@ function render() {
   renderNav();
   updateHeader();
   if (state.view === 'dashboard') renderDashboard();
-  else if (state.view === 'keys') renderKeys();
   else if (state.view === 'demo') renderDemoMachines();
   else if (state.view === 'admin') renderAdmin();
   else renderConversation();
@@ -1708,14 +1606,13 @@ const wake = new Map(); // host name -> { wakeable, up, checked, sent }
 
 function wakeHost() {
   const c = state.view === 'conversation' ? active() : null;
-  return c && c.live ? c.host : null;
+  return c ? c.host : null;
 }
 
 function showWake() {
   const button = document.getElementById('wakeBtn');
   const name = wakeHost();
   button.hidden = !name;
-  document.getElementById('badge').hidden = !!name; // on a live host the button stands in for the badge
   if (!name) return;
   const w = wake.get(name) || {};
   // Not "Live" until the host has answered, and not on the strength of an answer from a while ago.
@@ -1774,35 +1671,25 @@ function updateHeader() {
   const sub = document.getElementById('subtitle');
   const status = document.getElementById('status');
   if (state.view === 'admin') return; // the topbar is hidden: the page itself has the heading
-  if (state.view === 'dashboard') { title.textContent = 'Pinned dashboard'; sub.textContent = `${USER}`; status.replaceChildren(); return; }
-  if (state.view === 'demo') { title.textContent = 'Demo machines'; sub.textContent = 'Temporary machines for trying Cochall'; status.replaceChildren(); document.getElementById('badge').textContent = ''; return; }
-  if (state.view === 'keys') { title.textContent = 'SSH identities'; sub.textContent = `${USER}`; status.replaceChildren(); return; }
-  title.textContent = (c.live && terminalOf(c) ? terminalName(terminalOf(c)) : c.title); // what is on show: the terminal's name, or the chat's
-  const badge = document.getElementById('badge');
-  badge.textContent = c.live ? 'Live' : 'Demo · simulated data';
-  badge.classList.toggle('live', c.live);
-  badge.title = c.live ? '' : 'No SSH connection is made; all data is simulated';
-  if (c.live) {
-    sub.textContent = `${c.account || hostOf(c.host)?.account || ''}@${c.host}:${c.shell.cwd}`;
-    const term = terminalOf(c);
-    if (term) { // a terminal is on show: its own connection is what the status is about
-      const ended = term.state === 'closed', lost = term.state === 'lost';
-      status.replaceChildren(h('span', { class: 'dot ' + (ended || lost ? 'down' : 'up') }), ended ? 'Terminal ended' : lost ? 'Disconnected' : 'Terminal connected');
-      return;
-    }
-    const label = { connected: 'SSH connected', connecting: 'Connecting…', new: 'Not connected yet', disconnected: 'Disconnected' }[c.status] || c.status;
-    status.replaceChildren(h('span', { class: 'dot ' + (c.status === 'connected' ? 'up' : 'down') }), label);
+  if (state.view === 'dashboard') { title.textContent = 'Pinned dashboard'; sub.textContent = state.me?.username || ''; status.replaceChildren(); return; }
+  if (state.view === 'demo') { title.textContent = 'Demo machines'; sub.textContent = 'Temporary machines for trying Cochall'; status.replaceChildren(); return; }
+  if (!c) { title.textContent = 'Cochall'; sub.textContent = state.me?.username || ''; status.replaceChildren(); return; }
+  title.textContent = terminalOf(c) ? terminalName(terminalOf(c)) : c.title; // what is on show: the terminal's name, or the chat's
+  sub.textContent = `${c.account || hostOf(c.host)?.account || ''}@${c.host}:${c.shell.cwd}`;
+  const term = terminalOf(c);
+  if (term) { // a terminal is on show: its own connection is what the status is about
+    const ended = term.state === 'closed', lost = term.state === 'lost';
+    status.replaceChildren(h('span', { class: 'dot ' + (ended || lost ? 'down' : 'up') }), ended ? 'Terminal ended' : lost ? 'Disconnected' : 'Terminal connected');
     return;
   }
-  sub.textContent = `${USER}@${c.host}:${c.shell.cwd}`;
-  const up = hostOf(c.host).state === 'connected';
-  status.replaceChildren(h('span', { class: 'dot ' + (up ? 'up' : 'down') }), up ? 'SSH connected' : 'Disconnected');
+  const label = { connected: 'SSH connected', connecting: 'Connecting…', new: 'Not connected yet', disconnected: 'Disconnected' }[c.status] || c.status;
+  status.replaceChildren(h('span', { class: 'dot ' + (c.status === 'connected' ? 'up' : 'down') }), label);
 }
 
 function openConversation(id) {
   state.activeId = id;
   const opened = state.conversations.find((x) => x.id === id);
-  if (opened && opened.live) { const ws = workspaceFor(opened); ws.tab = 'chat'; ws.last = id; } // a chat, not a terminal
+  if (opened) { const ws = workspaceFor(opened); ws.tab = 'chat'; ws.last = id; } // a chat, not a terminal
   state.view = 'conversation';
   state.selected = null;
   render();
@@ -1877,13 +1764,12 @@ function renderNav() {
   const nav = clear(document.getElementById('nav'));
   nav.append(
     h('div', { class: 'nav-title', text: 'Hosts' }),
-    // A live host appears once per account the user may connect as; demo hosts have no accounts.
-    ...state.hosts.flatMap((x) => (x.live ? x.accounts : [null]).map((acct) => h('button', {
-      class: 'nav-item host' + (state.view === 'conversation' && active().host === x.name && (acct === null || active().account === acct) ? ' current' : ''),
-      title: acct ? `Connect to ${x.name} as ${acct}` : undefined,
-      onclick: () => (x.live ? openHost(x.name, acct) : openConversation((state.conversations.find((k) => k.host === x.name) || conversation('Chat 1', x.name)).id)),
-    }, h('span', { class: 'dot ' + (x.live || x.state === 'connected' ? 'up' : 'down') }), acct ? `${acct}@${x.name}` : x.name))),
-    ...(state.live ? [] : [h('div', { class: 'hint', text: 'Demo hosts. Ask an administrator for access to a real host.' })]),
+    // A host appears once per account the user may connect as.
+    ...state.hosts.flatMap((x) => x.accounts.map((acct) => h('button', {
+      class: 'nav-item host' + (state.view === 'conversation' && active()?.host === x.name && active().account === acct ? ' current' : ''),
+      title: `Connect to ${x.name} as ${acct}`,
+      onclick: () => openHost(x.name, acct),
+    }, h('span', { class: 'dot up' }), `${acct}@${x.name}`))),
     ...(state.demoImages.length ? [
       h('div', { class: 'nav-title', text: 'Demo machines' }),
       ...state.demoImages.map((i) => h('button', {
@@ -1892,13 +1778,6 @@ function renderNav() {
       }, h('span', { class: 'dot ' + (i.host ? 'up' : 'down') }), state.demoBusy === i.key ? busyLabel(i) : i.label)),
       // A failed click has to say why here too: with a conversation open the Demo machines page is not on screen.
       ...(state.demoError ? [h('div', { class: 'hint error', role: 'alert', text: state.demoError })] : []),
-    ] : []),
-    // Live chats are tabs on their host account, so only the simulated demo's conversations are listed here.
-    ...(state.conversations.some((c) => !c.live) ? [
-      h('div', { class: 'nav-title', text: 'Conversations' }),
-      ...state.conversations.filter((c) => !c.live).map((c) => h('button', {
-        class: 'nav-item conv' + (state.view === 'conversation' && state.activeId === c.id ? ' current' : ''), onclick: () => openConversation(c.id),
-      }, c.title)),
     ] : []),
     h('div', { class: 'nav-title', text: 'Workspace' }),
     h('button', { class: 'nav-item conv' + (state.view === 'dashboard' ? ' current' : ''), onclick: () => { state.view = 'dashboard'; render(); }, text: 'Dashboard' }),
@@ -1972,7 +1851,7 @@ function renderComposer() {
   const root = clear(document.getElementById('composer'));
   if (state.view !== 'conversation') return;
   const c = active();
-  if (c.live && terminalOf(c)) return; // keys go to the terminal
+  if (!c || terminalOf(c)) return; // keys go to the terminal
   const palette = h('div', { id: 'palette', class: 'palette', role: 'listbox', hidden: true });
   const input = h('textarea', { id: 'input', rows: 1, placeholder: 'Enter command · / controls · ? AI', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Command input' });
   const send = h('button', { class: 'send', title: 'Send', 'aria-label': 'Send', onclick: () => submit() }, s('svg', { viewBox: '0 0 24 24', width: 18, height: 18 }, s('path', { d: 'M12 19V6m0 0l-6 6m6-6l6 6', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
@@ -2031,7 +1910,7 @@ function renderComposer() {
   const completeWord = async () => {
     const c = active();
     const value = input.value, pos = input.selectionStart;
-    if (completing || !c.live || !c.serverId || !value.trim() || /^[/?]/.test(value)) return;
+    if (completing || !c.serverId || !value.trim() || /^[/?]/.test(value)) return;
     const before = value.slice(0, pos), lead = before.startsWith('\\') ? 1 : 0;
     if (!before.slice(lead).trim()) return;
     completing = true;
@@ -2130,7 +2009,7 @@ function connectSocket() {
     ws.onclose = () => {
       socket = null;
       socketReady = null;
-      for (const c of state.conversations.filter((x) => x.live)) {
+      for (const c of state.conversations) {
         c.status = 'disconnected';
         for (const b of c.blocks) if (b.type === 'out' && b.running) failBlock(b, 'The connection to Cochall was lost.');
       }
@@ -2350,7 +2229,7 @@ async function startSandbox(key) {
     await loadDemoImages();
     const hosts = await fetch('/api/hosts', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : []));
     for (const x of hosts) {
-      if (!state.hosts.some((k) => k.live && k.name === x.name)) state.hosts.push({ name: x.name, hostname: x.hostname, accounts: x.accounts || [], account: (x.accounts || [])[0] || '', state: 'connected', live: true });
+      if (!state.hosts.some((k) => k.name === x.name)) state.hosts.push({ name: x.name, hostname: x.hostname, accounts: x.accounts || [], account: (x.accounts || [])[0] || '', state: 'connected' });
     }
     state.demoBusy = null;
     state.view = 'conversation';
@@ -2378,7 +2257,7 @@ async function createLive(name, account, title = '') {
 /** Opens the conversation for a live host, creating the first one if needed. */
 function openHost(name, account) {
   const acct = account || hostOf(name)?.accounts?.[0];
-  const here = state.conversations.filter((c) => c.live && c.host === name && c.account === acct);
+  const here = state.conversations.filter((c) => c.host === name && c.account === acct);
   const existing = here.find((c) => c.id === workspaces.get(`${name}|${acct}`)?.last) || here[0];
   if (existing) return openLive(existing);
   createLive(name, acct).then(openLive).catch(() => {
@@ -2392,7 +2271,6 @@ function openHost(name, account) {
 
 function addLive(j) {
   const c = conversation(j.title, j.host);
-  c.live = true;
   c.account = j.account;
   c.serverId = j.id;
   c.shell.cwd = '';
@@ -2449,14 +2327,12 @@ async function loadLive() {
     fetch('/api/conversations', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])),
   ]);
   // A demo user starts with no machines: the demo machine buttons are the whole point, so stay live.
-  if (!hosts.length && !state.me?.demo) return false;
-  state.live = true;
-  state.hosts = hosts.map((x) => ({ name: x.name, hostname: x.hostname, accounts: x.accounts || [], account: (x.accounts || [])[0] || '', state: 'connected', live: true, terminals: x.terminals !== false }));
+  if (!hosts.length && !state.me?.demo) return;
+  state.hosts = hosts.map((x) => ({ name: x.name, hostname: x.hostname, accounts: x.accounts || [], account: (x.accounts || [])[0] || '', state: 'connected', terminals: x.terminals !== false }));
   state.conversations = [];
   workspaces.clear();
   for (const c of convs) addLive(c);
   await Promise.all(convs.map((j) => restoreTranscript(state.conversations.find((x) => x.serverId === j.id), j.attached)));
-  return true;
 }
 
 // ---------- build version and refresh check ----------
@@ -2479,8 +2355,8 @@ function checkVersion() {
 }
 
 document.getElementById('updGo').addEventListener('click', () => {
-  const busy = state.conversations.some((c) => c.blocks.some((b) => (b.type === 'out' && b.running) || (b.type === 'watch' && b.running)));
-  if (busy && !confirm('Commands or watches are still running in this demo. Refreshing discards them. Refresh anyway?')) return;
+  const busy = state.conversations.some((c) => c.blocks.some((b) => b.type === 'out' && b.running));
+  if (busy && !confirm('Commands are still running. Refresh anyway?')) return;
   leavingOnPurpose = true;
   location.reload();
 });
@@ -2540,17 +2416,6 @@ meReady.then((me) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 
 // ---------- boot ----------
-function startDemo() {
-  state.live = false;
-  state.hosts = HOSTS.map((x) => ({ ...x }));
-  state.conversations = [];
-  const first = conversation('General administration', 'iris');
-  conversation('Backup checks', 'fury');
-  conversation('Diagnostics', 'iris');
-  state.activeId = first.id;
-  render();
-}
-
 /** A reload comes back to the page it was on: an administration page, or the account page, which is everyone's. */
 function restoreBootPage() {
   if (state.me?.admin && BOOT_HASH.startsWith('#admin/')) openAdmin('/' + BOOT_HASH.slice(1));
@@ -2559,20 +2424,30 @@ function restoreBootPage() {
 
 (async () => {
   await meReady;
-  let live = false;
-  try { live = await loadLive(); } catch { /* fall back to the demo */ }
-  if (!live) { startDemo(); return restoreBootPage(); }
+  try {
+    await loadLive();
+  } catch {
+    state.emptyNote = 'Your hosts could not be loaded. Reload the page to try again.';
+  }
   if (state.me?.demo) await loadDemoImages();
   let first = state.conversations[0];
-  if (!first && !state.hosts.length) {
+  if (!first && !state.hosts.length && state.me?.demo) {
     // A demo user with no sandbox yet: show the demo machines instead of an empty shell.
     state.hosts = [];
     state.view = 'demo';
     render();
     return restoreBootPage();
   }
+  if (!first && state.hosts.length) {
+    try {
+      first = await createLive(state.hosts[0].name, state.hosts[0].account);
+    } catch (e) {
+      state.emptyNote = `Could not open a conversation on ${state.hosts[0].name}. ${e.message}`;
+    }
+  }
   if (!first) {
-    try { first = await createLive(state.hosts[0].name, state.hosts[0].account); } catch { startDemo(); return restoreBootPage(); }
+    render();
+    return restoreBootPage();
   }
   state.activeId = first.id;
   render();

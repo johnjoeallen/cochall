@@ -1,5 +1,5 @@
-// Datasets are made on the server by recipes (docs/visualisation-recipes.md): live shells get theirs with the end of each
-// command, and this asks for one for the simulated demo shell. A null always means "show the raw text".
+// Datasets are made on the server by recipes (docs/visualisation-recipes.md): a shell gets its dataset with the end of each
+// command, and this asks for one again for /render. A null always means "show the raw text".
 
 /**
  * Asks the server to turn output into a dataset. Resolves to null when no recipe fits, or on any failure. With {@code as}

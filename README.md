@@ -162,7 +162,7 @@ Planned recipes: `last`, `mpstat`, `kubectl get`, and `git status`.
 
 ### Slash commands
 
-`/help` `/hosts` `/connect` `/disconnect` `/sessions` `/chat` `/title` `/forget` `/visual` `/man` `/info` `/terminal` `/chart` `/table` `/tree` `/render` `/images` `/watch` `/stop` `/pin` `/export` `/history` `/clear` `/keys` `/ai` `/wrap` `/timestamps`, with `/upload` and `/download` planned. These are application features, not shell commands.
+`/help` `/hosts` `/connect` `/sessions` `/chat` `/title` `/forget` `/visual` `/man` `/info` `/terminal` `/chart` `/table` `/tree` `/render` `/images` `/stop` `/pin` `/export` `/history` `/clear` `/ai` `/wrap` `/timestamps`, with `/upload` and `/download` planned. These are application features, not shell commands.
 
 ### Help: /help
 
@@ -215,7 +215,7 @@ A command that has already failed is not re-run for you. **The audit log records
 
 ### Monitoring and dashboards
 
-**Not built for real hosts yet:** `/watch` works only on the simulated demo hosts, and says so on a real one. The design is that `/watch 5s uptime` creates a cancellable scheduled collection job with an explicit host, command, interval and resource limits. Pin charts, tables and status views to a dashboard; none of this needs AI. Each visual panel has copy, export, pin and "make live" buttons. A pinned panel keeps the output it was pinned with.
+**Not built yet:** `/watch`. The design is that `/watch 5s uptime` creates a cancellable scheduled collection job with an explicit host, command, interval and resource limits. Pin charts, tables and status views to a dashboard; none of this needs AI. Each visual panel has copy, export, pin and "make live" buttons. A pinned panel keeps the output it was pinned with.
 
 **Live panels.** The live button (the circular arrow) on a panel from a real shell runs its command again (every 5 seconds, or every 2, 10 or 30 seconds or a minute: pick the time in the box beside the button) and redraws the panel in place, so `top -b -n 1`, `df -h`, `ss -tn` or `vmstat 1 2` can be left open and watched. The panel keeps how you were looking at it: the view (visual or raw), the table's sort order, which tree branches are open and its fold. A line under the panel says when it was last updated. The server does the repeating, under these rules:
 - **Not every command can be live.** Trees (`pstree`, `lsblk`, `findmnt`, JSON files) are drawn again from scratch each time, so they could not stay open or closed; documents (`cat` of a markdown file, `git diff`) are not a state that changes; and `du`, `ping -c`, `git log`, `docker images`, `crontab -l` and CSV or TSV files are slow or change too rarely to repeat. On those the live button is greyed out and its tooltip gives the reason, and the server refuses the request too. A recipe says so with a `"live"` sentence (see [visualisation recipes](docs/visualisation-recipes.md)); trees and documents are refused without one. Output with no visual form (`date`, `tail`) can be live as before. On a live panel the expand arrows on bar rows are not shown, since the rows are redrawn every few seconds.
@@ -292,7 +292,6 @@ The threat model is in [docs/threat-model.md](docs/threat-model.md) and the deci
 - **Manual pages.** `/man` and `/info` show the host's manual pages and Info nodes beside the conversation, with cross-references as links.
 - **Command history.** Up and Down in the command box walk the commands you sent in this tab.
 - **Demo machines (off by default).** A demo person has a named Linux account on each of the shared demo machines, one machine per distribution (Debian 13, Ubuntu 26.04 LTS and Rocky Linux 10 are what `demo-vm/vm.sh` builds), and chooses a distribution by choosing a machine. The machines run with no network access, and Cochall reaches each only through one restricted SSH command (`cochall-accounts`), so the web app holds no root credential on them. There is no public sign-up. An administrator makes a **demo link** on the Users page for one named person: the first press creates their account on every machine, the same link goes back to it while it runs and starts a new one if it has ended, until the link's own end date (1 to 30 days) or until it is revoked, and their files are removed when the demo ends. See [Running a demo](docs/running-a-demo.md) and [ADR 0009](docs/adr/0009-shared-demo-machines.md).
-- **UI prototype.** The conversational interface described above, running on simulated hosts and a simulated shell: the `/` palette, persistent shell state, streaming output, visualisation for `df`, `free`, `lsblk -J` and `ps`, retrospective Raw/Table/Chart/Tree views, CSV export, `/watch`, pinned dashboards, a host configuration form and a simulated AI approval card. A "Demo · simulated data" badge is always shown.
 - **Version display.** The running build is shown in the sidebar, and open pages notice when a newer version has been deployed.
 - **SSH test harness.** A key-only OpenSSH target with password login disabled, under `harness/`.
 
@@ -300,7 +299,7 @@ A new account is emailed a link to choose its password. It works once, lasts 72 
 
 Changing your password, recovering your account or removing a passkey signs you out everywhere else and closes your open shells and terminals.
 
-Not built yet: the separate signer and approval flow, off-host shipping of the audit log, `/watch` on live hosts, persistent dashboards, SFTP and multi-host operations. The AI assistant gives advice only: tools it can call, and approval of them, are not built. Stop on a live command restarts the shell, so its working directory and environment are reset.
+Not built yet: the separate signer and approval flow, off-host shipping of the audit log, `/watch`, persistent dashboards, SFTP and multi-host operations. The AI assistant gives advice only: tools it can call, and approval of them, are not built. Stop on a live command restarts the shell, so its working directory and environment are reset.
 
 **Known issue.** Changing `COCHALL_SECRET` invalidates every recovery PIN (reset them on the account page) and makes every stored per-user SSH key unreadable, and the failure looks like "The host refused the key for ... The public key may not be installed". It should say the secret changed, or the application should refuse to start with a clear message. Until it is fixed, keep the secret stable; after a change, each user's new public key has to be installed on their hosts again.
 
