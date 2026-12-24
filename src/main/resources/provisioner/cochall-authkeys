@@ -19,15 +19,28 @@ home=$(echo "$entry" | cut -d: -f6)
 
 # Everything received is checked first; then the file is written as the account itself, never as root. The account
 # owns its home directory and can make ~/.ssh a link to anywhere: as root that would hand it the target.
+allowed=/etc/cochall/allowed-keys
 keys=""
+refused=""
+set -f
 newline='
 '
 while IFS= read -r line; do
     [ -n "$line" ] || continue
     case "$line" in
-        ssh-ed25519\ [A-Za-z0-9+/=]*\ cochall:[A-Za-z0-9._-]*|ssh-ed25519\ [A-Za-z0-9+/=]*\ shellogue:[A-Za-z0-9._-]*) keys="$keys$line$newline" ;;
+        ssh-ed25519\ [A-Za-z0-9+/=]*\ cochall:[A-Za-z0-9._-]*|ssh-ed25519\ [A-Za-z0-9+/=]*\ shellogue:[A-Za-z0-9._-]*) ;;
         *) echo "rejected a line that is not a Cochall ed25519 key" >&2; exit 4 ;;
     esac
+    # With a list on this host (see cochall-allow), only the keys on it for this account are written.
+    if [ -e "$allowed" ]; then
+        # shellcheck disable=SC2086
+        set -- $line
+        if [ $# -ne 3 ] || ! awk -v a="$acct" -v k="$2" '$1 == a && $3 == k { f = 1 } END { exit !f }' "$allowed"; then
+            refused="$refused ${line##* }"
+            continue
+        fi
+    fi
+    keys="$keys$line$newline"
 done
 
 printf '%s' "$keys" | su -s /bin/sh "$acct" -c '
@@ -45,3 +58,9 @@ chmod 600 "$tmp"
 mv -f "$tmp" "$file"
 trap - EXIT
 '
+
+# Reported after writing, so that one key that is not allowed never stops another being removed.
+if [ -n "$refused" ]; then
+    echo "not allowed for $acct on this host:$refused (see cochall-allow, as root on the host)" >&2
+    exit 4
+fi

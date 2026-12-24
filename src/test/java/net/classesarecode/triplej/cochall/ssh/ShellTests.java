@@ -296,6 +296,7 @@ class ShellTests {
         assertThat(sh("stat -c '%a' /etc/sudoers.d/cochall-fleet-ops")).contains("440");
         assertThat(sh("ls /usr/local/sbin")).as("the older helper is removed").doesNotContain("shellogue-authkeys");
         assertALinkedSshDirectoryGivesNothingAway("fleet-ops", "/usr/local/sbin/cochall-authkeys");
+        assertOnlyAllowedKeysAreInstalledOnceRootHasAList();
 
         // A second run keeps the account, leaves a hand-written key alone and does not duplicate the administrator's.
         sh("echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHandWrittenKeyNotReal0000000000000000 mine' >> /home/fleet-ops/.ssh/authorized_keys");
@@ -356,6 +357,31 @@ class ShellTests {
             assertThat(sh("ls -A /tmp/rootonly").strip()).isEmpty();
         } finally {
             sh("rm /home/tester/.ssh && mv /tmp/ssh.kept /home/tester/.ssh");
+        }
+    }
+
+    private void assertOnlyAllowedKeysAreInstalledOnceRootHasAList() throws Exception {
+        String ours = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAllowedKeyNotReal cochall:alice";
+        String theirs = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPlantedKeyNotReal cochall:alice";
+        String install = "printf '%s\\n' '" + ours + "' '" + theirs + "' | sudo -n -u fleet-ops sudo -n /usr/local/sbin/cochall-authkeys tester";
+        sh("cp -p /home/tester/.ssh/authorized_keys /tmp/keys.kept");
+        try {
+            sh("cochall-allow add tester '" + ours + "'");
+            var r = target.execInContainer("sh", "-c", install);
+            assertThat(r.getExitCode()).isEqualTo(4);
+            assertThat(r.getStderr()).contains("not allowed for tester");
+            assertThat(sh("cat /home/tester/.ssh/authorized_keys")).contains(ours).doesNotContain(theirs);
+            assertThat(sh("cochall-allow list")).contains("tester cochall:alice");
+
+            // The management account cannot change the list.
+            assertThat(target.execInContainer("sh", "-c", "sudo -n -u fleet-ops cochall-allow add tester '" + theirs + "'").getExitCode()).isNotZero();
+
+            sh("cochall-allow remove tester cochall:alice");
+            assertThat(sh("cat /home/tester/.ssh/authorized_keys")).doesNotContain(ours);
+            assertThat(target.execInContainer("sh", "-c", install).getExitCode()).isEqualTo(4);
+            assertThat(sh("cat /home/tester/.ssh/authorized_keys")).doesNotContain(ours).doesNotContain(theirs);
+        } finally {
+            sh("rm -rf /etc/cochall && cp -p /tmp/keys.kept /home/tester/.ssh/authorized_keys");
         }
     }
 

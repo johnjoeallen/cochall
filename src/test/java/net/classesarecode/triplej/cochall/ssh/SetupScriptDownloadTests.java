@@ -53,8 +53,10 @@ class SetupScriptDownloadTests {
     void theHostPageGivesACurlCommandWhoseLinkWorksWithoutSigningIn() throws Exception {
         var admin = new AppUser("setup-admin", "setup-admin@example.test", "x", true);
         admin.setChosenPassword("x", null);
-        users.save(admin);
+        admin = users.save(admin);
         Host h = hosts.add("setup-host", "setup-host.example", 22, "fleet-ops", "ssh-ed25519 AAAA", "SHA256:x");
+        hosts.addAccount(h.id(), "tester");
+        hosts.grant(h.id(), admin.id(), "tester");
 
         String page = mvc.perform(get("/admin/hosts/" + h.id()).with(user("setup-admin").roles("USER", "ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -63,6 +65,7 @@ class SetupScriptDownloadTests {
 
         assertThat(page).contains("data-link=\"less cochall-enable-management-setup-host.sh\"")
                 .contains("data-link=\"sudo sh cochall-enable-management-setup-host.sh\"").contains("/js/copy-link.js");
+        assertThat(page).as("the line to allow each grant's key").containsPattern("sudo cochall-allow add tester &#39;ssh-ed25519 [A-Za-z0-9+/=]+ cochall:setup-admin&#39;");
 
         String script = mvc.perform(get(m.group(1))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(script).contains("cochall-admin:setup-admin").contains("ACCOUNT='fleet-ops'");
