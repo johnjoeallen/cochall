@@ -7,11 +7,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.security.web.webauthn.api.AuthenticatorSelectionCriteria;
 import org.springframework.security.web.webauthn.api.CredentialRecord;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialCreationOptions;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialRequestOptions;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialRpEntity;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity;
+import org.springframework.security.web.webauthn.api.ResidentKeyRequirement;
+import org.springframework.security.web.webauthn.api.UserVerificationRequirement;
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialCreationOptionsRequest;
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialRequestOptionsRequest;
 import org.springframework.security.web.webauthn.management.PublicKeyCredentialUserEntityRepository;
@@ -77,7 +80,12 @@ class RequestOriginRelyingParty implements WebAuthnRelyingPartyOperations {
         return perOrigin.computeIfAbsent(origin, o -> {
             var rp = PublicKeyCredentialRpEntity.builder().name(rpName).id(rpIdFor(o)).build();
             Set<String> accepted = configuredOrigins.isEmpty() ? Set.of(o) : configuredOrigins;
-            return new Webauthn4JRelyingPartyOperations(userEntities, credentials, rp, accepted);
+            var operations = new Webauthn4JRelyingPartyOperations(userEntities, credentials, rp, accepted);
+            // The library only prefers verification; "required" makes it refuse a response where the device did not check the person.
+            operations.setCustomizeRequestOptions(options -> options.userVerification(UserVerificationRequirement.REQUIRED));
+            operations.setCustomizeCreationOptions(options -> options.authenticatorSelection(AuthenticatorSelectionCriteria.builder()
+                    .residentKey(ResidentKeyRequirement.REQUIRED).userVerification(UserVerificationRequirement.REQUIRED).build()));
+            return operations;
         });
     }
 
