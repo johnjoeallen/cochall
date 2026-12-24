@@ -425,4 +425,23 @@ class ShellTests {
         assertThat(r.getExitCode()).as(r.getStderr()).isZero();
         return r.getStdout();
     }
+    @Test
+    @Order(40)
+    void aShellThatGoesByItselfIsReportedAndOneClosedOnPurposeIsNot() throws Exception {
+        var chat = sessions.forUser("alice", conv.id());
+        var told = new java.util.concurrent.atomic.AtomicInteger();
+        chat.watch("page", told::incrementAndGet);
+
+        chat.ensureOpen();
+        chat.close();
+        Thread.sleep(1000);
+        assertThat(told).hasValue(0);
+
+        chat.ensureOpen();
+        sh("pkill -f 'sshd.*tester'");
+        for (int i = 0; i < 100 && told.get() == 0; i++) Thread.sleep(100);
+        assertThat(told).hasValue(1);
+        assertThat(chat.attached()).isFalse();
+    }
+
 }

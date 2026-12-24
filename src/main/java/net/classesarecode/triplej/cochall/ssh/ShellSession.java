@@ -52,6 +52,9 @@ public class ShellSession {
     private volatile Instant lastUsed = Instant.now();
     private String cwd = "";
 
+    /** The pages to tell when the shell goes away without being asked to, one for each connection. */
+    private final java.util.Map<String, Runnable> watchers = new java.util.concurrent.ConcurrentHashMap<>();
+
     // The running command, guarded by `this`.
     private Run run;
 
@@ -214,19 +217,30 @@ public class ShellSession {
         if (r != null) finish(r, -1, "The session was closed.");
     }
 
-    private synchronized void shellClosed(ChannelShell ch) {
-        if (ch != channel) return;
-        Run r = run;
-        closeQuietly();
-        if (r != null) finish(r, -1, "The shell exited or the connection was lost. Its state is gone; the next command starts a new shell.");
+    /** Has {@code whenDropped} run if the shell exits or its connection is lost. Closing it here on purpose does not count. */
+    public void watch(String key, Runnable whenDropped) { watchers.put(key, whenDropped); }
+
+    public void unwatch(String key) { watchers.remove(key); }
+
+    private void shellClosed(ChannelShell ch) {
+        synchronized (this) {
+            if (ch != channel) return;
+            Run r = run;
+            closeQuietly();
+            if (r != null) finish(r, -1, "The shell exited or the connection was lost. Its state is gone; the next command starts a new shell.");
+        }
+        watchers.values().forEach(Runnable::run);
     }
 
     private void closeQuietly() {
-        try { if (channel != null) channel.close(true); } catch (RuntimeException ignored) { }
-        try { if (session != null) session.close(true); } catch (RuntimeException ignored) { }
+        // Forgotten before it is closed: closing calls shellClosed at once, which must not take our own close for a lost connection.
+        ChannelShell ch = channel;
+        ClientSession s = session;
         channel = null;
         session = null;
         stdin = null;
+        try { if (ch != null) ch.close(true); } catch (RuntimeException ignored) { }
+        try { if (s != null) s.close(true); } catch (RuntimeException ignored) { }
     }
 
     // ---- output parsing ----

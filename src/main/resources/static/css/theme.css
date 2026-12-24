@@ -17,6 +17,7 @@
 
 /* Midnight indigo: the default, and what the page looks like if scripts are off */
 :root, [data-theme="midnight"] {
+  --mask: brightness(.45) saturate(.35);
   --bg: #0f1424; --panel: #171d33; --border: #262e4a; --text: #e6e9f5; --muted: #98a1c4;
   --accent: #7c8cff; --on-accent: #0f1424; --ok: #3ecf8e; --danger: #f0616d; --link: #9aa6ff;
   --side: color-mix(in srgb, var(--bg) 82%, #000); --text-strong: #fff; --yellow: #e5b55d; --blue: #6a9be8; --shadow-a: .45;
@@ -69,6 +70,7 @@
   --side: #e9e9ee; --text-strong: #000; --yellow: #8a5a00; --blue: #0066cc; --shadow-a: .16;
   --term-bg: #1e1e1e; --term-fg: #f5f5f7; --term-cursor: #a1a1a6; --term-select: rgba(10, 132, 255, .38);
   color-scheme: light;
+  --mask: brightness(.72) saturate(.35);
 }
 /* Slate enterprise: light */
 [data-theme="slate"] {
@@ -77,6 +79,7 @@
   --side: var(--bg); --text-strong: var(--text); --yellow: #a96a10; --blue: #2f6fed; --shadow-a: .14;
   --term-bg: #0f1722; --term-fg: #dbe4ef; --term-cursor: #6a9be8; --term-select: rgba(106, 155, 232, .35);
   color-scheme: light;
+  --mask: brightness(.72) saturate(.35);
 }
 /* Paper mono: light */
 [data-theme="paper"] {
@@ -85,6 +88,7 @@
   --side: var(--bg); --text-strong: var(--text); --yellow: #96650c; --blue: #2f5fb8; --shadow-a: .12;
   --term-bg: #1c1b19; --term-fg: #f0ede4; --term-cursor: #f0ede4; --term-select: rgba(240, 237, 228, .3);
   color-scheme: light;
+  --mask: brightness(.72) saturate(.35);
 }
 /* Teal glass: light */
 [data-theme="teal"] {
@@ -93,6 +97,7 @@
   --side: var(--bg); --text-strong: var(--text); --yellow: #a96a10; --blue: #2f6fed; --shadow-a: .14;
   --term-bg: #0a1f21; --term-fg: #dcefef; --term-cursor: #3fc9cf; --term-select: rgba(63, 201, 207, .3);
   color-scheme: light;
+  --mask: brightness(.72) saturate(.35);
 }
 /* Catppuccin Latte: light. --muted is subtext1; --ok, --yellow and --link are darker than Latte's own green, yellow and blue, which are under 3.5:1 as text */
 [data-theme="latte"] {
@@ -101,6 +106,7 @@
   --side: var(--bg); --text-strong: var(--text); --yellow: #97590a; --blue: #1e66f5; --shadow-a: .14;
   --term-bg: #1e1e2e; --term-fg: #cdd6f4; --term-cursor: #f5e0dc; --term-select: rgba(203, 166, 247, .3);
   color-scheme: light;
+  --mask: brightness(.72) saturate(.35);
 }
 
 /* Worked out from the core set, so every theme gets them */

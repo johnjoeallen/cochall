@@ -1246,6 +1246,7 @@ const terminalUrl = (ws, t) => {
  */
 function openTerminal(c, command = '', autoExit = false) {
   const ws = workspaceFor(c);
+  chatsOf(ws).forEach((x) => { x.left = false; }); // asking for a terminal is connecting again
   const t = newTerminal({ command, autoExit, from: c });
   ws.terminals.push(t);
   ws.tab = t.key;
@@ -1504,6 +1505,7 @@ function applyTabs() {
   if (t) { ensureFrame(c, t); fullscreenButton(); }
   for (const { t: x } of allTerminals()) if (x.frame && !x.dismissed) x.frame.hidden = x !== t;
   if (live) renderTabs(c);
+  applyMask();
   if (t !== shownTerminal) { shownTerminal = t; if (t) setTimeout(() => t.frame?.contentWindow?.focus(), 0); }
 }
 
@@ -1540,6 +1542,7 @@ window.addEventListener('message', (e) => {
       return;
     }
     t.state = 'open';
+    recheckIfDown(ws.host);
     refreshTabs(ws);
   } else if (m.t === 'terminal-closed') {
     if (t.dismissed) { t.frame.remove(); ws.dismissed = ws.dismissed.filter((x) => x !== t); return; }
@@ -1609,7 +1612,29 @@ function wakeHost() {
   return c ? c.host : null;
 }
 
+// A dark mask over what can no longer reach the machine: the chat's panels, or the terminal on show. It is only how they
+// look (they still scroll, select and copy). It goes by the last answer to the host check, so a check that is still being
+// waited for changes nothing, and nothing is masked while a connection is new, being made or not yet known.
+function applyMask() {
+  const c = state.view === 'conversation' ? active() : null;
+  const down = !!c && wake.get(c.host)?.up === false;
+  const t = c ? terminalOf(c) : null;
+  const chat = !!c && !t && (c.status === 'disconnected' || (c.status === 'connected' && down));
+  document.getElementById('view').classList.toggle('masked', chat);
+  for (const { t: x } of allTerminals()) {
+    if (!x.frame) continue;
+    x.frame.classList.toggle('masked', x === t && (['lost', 'moved', 'closed'].includes(x.state) || (x.state === 'open' && down)));
+  }
+}
+
+/** A connection just succeeded to a host last seen as down: ask again now rather than at the next turn. */
+function recheckIfDown(name) {
+  const w = wake.get(name);
+  if (w?.up === false) w.checked = 0;
+}
+
 function showWake() {
+  applyMask();
   const button = document.getElementById('wakeBtn');
   const name = wakeHost();
   button.hidden = !name;
@@ -1619,12 +1644,13 @@ function showWake() {
   const known = Date.now() - (w.answered || 0) < 2 * WAKE_CHECK_MS;
   const up = known && w.up;
   const waking = known && !up && w.wakeable && Date.now() - (w.sent || 0) < 60000;
+  const left = isOff(active()); // disconnected, by the person or otherwise, and able to connect again
   const [text, why] = !known ? ['Checking…', `Asking whether ${name} is on`]
-    : up ? ['Live', `${name} is on`]
+    : up ? (left ? ['Connect', `${name} is on. Connect to it again`] : ['Live', `${name} is on. Click to disconnect`])
       : waking ? ['Waking…', `The wake packet was sent; ${name} can take a minute to come up`]
         : w.wakeable ? ['Wake', `${name} is not answering. Send it a Wake-on-LAN packet`]
           : ['Offline', `${name} is not answering, and has no Wake-on-LAN set up`];
-  button.disabled = !known || up || waking || !w.wakeable;
+  button.disabled = !known || waking || (!up && !w.wakeable);
   button.classList.toggle('off', !up);
   button.replaceChildren(bulb(up), text);
   button.title = why;
@@ -1650,6 +1676,35 @@ async function checkWake() {
   showWake();
 }
 
+/** Ends this account's shells and terminals on the host. They do not come back by themselves: connecting again is the person's choice. */
+async function disconnect(c) {
+  const ws = workspaceFor(c);
+  const chats = chatsOf(ws);
+  const busy = chats.some((x) => x.blocks.some((b) => b.type === 'out' && b.running)) || ws.terminals.some((t) => t.state !== 'closed');
+  if (busy && !confirm(`Disconnect from ${c.host}? Running commands and terminals for ${c.account}@${c.host} are ended.`)) return;
+  chats.forEach((x) => { x.left = true; });
+  const r = await fetch(`/api/conversations/${encodeURIComponent(c.serverId)}/disconnect`, { method: 'POST', headers: csrfHeaders() }).catch(() => null);
+  if (!r?.ok) {
+    chats.forEach((x) => { x.left = false; });
+    return note(c, 'Still connected', 'The disconnect did not go through. Try again.', 'error');
+  }
+  chats.forEach((x) => { x.status = 'disconnected'; });
+  ws.terminals.forEach((t) => { t.state = 'closed'; });
+  render();
+}
+
+const isOff = (c) => !!c && (!!c.left || c.status === 'disconnected');
+
+function onLiveButton() {
+  const c = state.view === 'conversation' ? active() : null;
+  if (!c) return;
+  if (wake.get(c.host)?.up === false) return sendWake();
+  if (!isOff(c)) return disconnect(c);
+  workspaceFor(c).tab = 'chat';
+  attach(c);
+  render();
+}
+
 async function sendWake() {
   const name = wakeHost();
   const conv = active();
@@ -1660,7 +1715,7 @@ async function sendWake() {
   showWake();
 }
 
-document.getElementById('wakeBtn').addEventListener('click', sendWake);
+document.getElementById('wakeBtn').addEventListener('click', onLiveButton);
 setInterval(checkWake, WAKE_CHECK_MS);
 document.addEventListener('visibilitychange', checkWake);
 
@@ -2026,6 +2081,7 @@ function sendMessage(msg) {
 const liveConv = (serverId) => state.conversations.find((c) => c.serverId === serverId);
 
 function attach(conv) {
+  chatsOf(workspaceFor(conv)).forEach((x) => { x.left = false; });
   conv.status = 'connecting';
   updateHeader();
   sendMessage({ t: 'attach', conv: conv.serverId }).catch(() => { conv.status = 'disconnected'; updateHeader(); note(conv, 'Not connected', 'Could not reach the Cochall server.', 'error'); });
@@ -2102,15 +2158,22 @@ function failBlock(block, message) {
 function onServerMessage(m) {
   const conv = liveConv(m.conv);
   // The server runs commands without a fresh attach after the socket reconnects, so output from the shell is proof it is up.
-  if (conv && conv.status !== 'connected' && (m.t === 'out' || m.t === 'end')) { conv.status = 'connected'; updateHeader(); }
+  if (conv && !conv.left && conv.status !== 'connected' && (m.t === 'out' || m.t === 'end')) { conv.status = 'connected'; updateHeader(); }
   switch (m.t) {
     case 'attached':
       if (!conv) return;
       conv.status = 'connected';
+      recheckIfDown(conv.host);
       conv.shell.cwd = m.cwd || ''; // the server's view is the truth: a new shell has lost the old directory
       if (m.fresh && conv.blocks.some((b) => b.type === 'out')) note(conv, 'New shell started', 'The previous shell is gone, so its working directory and environment were reset. Earlier output below is history only.');
       updateHeader();
       renderNav();
+      break;
+    case 'closed': // the shell went away by itself: it exited, or the connection to the host was lost
+      if (!conv || conv.left) return;
+      conv.status = 'disconnected';
+      updateHeader();
+      note(conv, 'Disconnected', `The shell on ${conv.host} has gone. The next command starts a new one, without the old directory or environment.`);
       break;
     case 'out': {
       const block = conv?.blocks.find((b) => String(b.id) === m.id);
@@ -2286,7 +2349,7 @@ function addLive(j) {
 
 function openLive(c) {
   openConversation(c.id);
-  if (c.status === 'new' || c.status === 'disconnected') attach(c);
+  if (c.status === 'new' || (c.status === 'disconnected' && !c.left)) attach(c);
 }
 
 /**
