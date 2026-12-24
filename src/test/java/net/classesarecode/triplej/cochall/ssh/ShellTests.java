@@ -277,6 +277,7 @@ class ShellTests {
         r = target.execInContainer("sh", "-c", "echo '' | sudo -n -u shellogue-admin sudo -n /usr/local/sbin/shellogue-authkeys root");
         assertThat(r.getExitCode()).isNotZero();
         assertThat(sh("cat /home/tester/.ssh/authorized_keys")).doesNotContain("command=");
+        assertALinkedSshDirectoryGivesNothingAway("shellogue-admin", "/usr/local/sbin/shellogue-authkeys");
     }
 
     @Test
@@ -293,6 +294,8 @@ class ShellTests {
         assertThat(sh("cat /etc/sudoers.d/cochall-fleet-ops")).contains("fleet-ops ALL=(root) NOPASSWD: /usr/local/sbin/cochall-authkeys *");
         assertThat(sh("stat -c '%U %a' /usr/local/sbin/cochall-authkeys")).contains("root 755");
         assertThat(sh("stat -c '%a' /etc/sudoers.d/cochall-fleet-ops")).contains("440");
+        assertThat(sh("ls /usr/local/sbin")).as("the older helper is removed").doesNotContain("shellogue-authkeys");
+        assertALinkedSshDirectoryGivesNothingAway("fleet-ops", "/usr/local/sbin/cochall-authkeys");
 
         // A second run keeps the account, leaves a hand-written key alone and does not duplicate the administrator's.
         sh("echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHandWrittenKeyNotReal0000000000000000 mine' >> /home/fleet-ops/.ssh/authorized_keys");
@@ -340,6 +343,20 @@ class ShellTests {
         var sys = target.execInContainer("sh", "/tmp/sys.sh");
         assertThat(sys.getExitCode()).isNotZero();
         assertThat(sys.getStderr()).contains("system account");
+    }
+
+    /** An account that turns its .ssh into a link must not be given whatever it points at by the helper running as root. */
+    private void assertALinkedSshDirectoryGivesNothingAway(String management, String helper) throws Exception {
+        sh("mkdir -p /tmp/rootonly && chown root:root /tmp/rootonly && chmod 755 /tmp/rootonly"
+                + " && mv /home/tester/.ssh /tmp/ssh.kept && ln -s /tmp/rootonly /home/tester/.ssh && chown -h tester /home/tester/.ssh");
+        try {
+            var r = target.execInContainer("sh", "-c", ": | sudo -n -u " + management + " sudo -n " + helper + " tester");
+            assertThat(r.getExitCode()).isNotZero();
+            assertThat(sh("stat -c '%U %a' /tmp/rootonly").strip()).isEqualTo("root 755");
+            assertThat(sh("ls -A /tmp/rootonly").strip()).isEmpty();
+        } finally {
+            sh("rm /home/tester/.ssh && mv /tmp/ssh.kept /home/tester/.ssh");
+        }
     }
 
     @Test
