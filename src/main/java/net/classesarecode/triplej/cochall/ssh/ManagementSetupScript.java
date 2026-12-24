@@ -35,6 +35,7 @@ public final class ManagementSetupScript {
         // The helper goes in last, so nothing in it is ever treated as a placeholder.
         return template
                 .replace("@@HOST@@", hostName)
+                .replace("@@ALLOW_SCRIPT@@", text("provisioner/cochall-allow").stripTrailing())
                 .replace("@@ACCOUNT@@", account)
                 .replace("@@ADMIN_TAG@@", adminUsername)
                 .replace("@@ADMIN_KEY@@", adminPublicKey.strip() + " cochall-admin:" + adminUsername)

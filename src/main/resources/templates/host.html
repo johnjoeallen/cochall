@@ -94,6 +94,16 @@
       <p class="muted">It creates <code th:text="${host.managementAccount()}">account</code> only if it does not already exist, installs <code th:text="${helper}">helper</code>, lets that account run only that helper through sudo, and authorises <strong>your</strong> admin key. It is safe to run again, and each administrator downloads their own copy. Prefer to do it by hand? The pieces are <a th:href="@{/admin/provisioner/cochall-authkeys}">the helper</a>, the sudoers line and your key:</p>
       <pre><code th:text="${host.managementAccount() + ' ALL=(root) NOPASSWD: ' + helper + ' *'}">sudoers</code></pre>
       <pre><code th:text="${adminKey}">ssh-ed25519 AAAA…</code></pre>
+      <details th:if="${!grants.isEmpty()}">
+        <summary>Limit what Cochall may install on this host</summary>
+        <p class="muted">Run these on the host, after the setup script. From the first one on, the host installs only the keys you have allowed, so each new grant needs its own line. Allow a key only for a grant you know you made.</p>
+        <div class="command" th:each="g : ${grants}">
+          <pre><code th:text="|sudo cochall-allow add ${g.account()} '${g.authorizedKey()}'|">command</code></pre>
+          <button type="button" class="icon-btn" th:attr="data-link=|sudo cochall-allow add ${g.account()} '${g.authorizedKey()}'|" title="Copy command" aria-label="Copy command">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+          </button>
+        </div>
+      </details>
     </div>
     <div th:if="${host.managementAccount() == null}">
       <p>This host has no management account, so install each line below yourself.</p>

@@ -15,6 +15,8 @@
 #   6. installs /usr/local/bin/cochall-wake and authorises Cochall's wake key for "@@ACCOUNT@@", limited to
 #      running that one program, which sends a Wake-on-LAN packet (no root).
 # An older shellogue-authkeys helper, if the host has one, is removed: it could be tricked into giving an account root.
+#
+# It also installs /usr/local/sbin/cochall-allow, with which root can limit the accounts and keys Cochall may install.
 # It contains no secrets: the only keys in it are public keys. Read it before you run it.
 set -eu
 
@@ -24,6 +26,7 @@ ADMIN_TAG='@@ADMIN_TAG@@'
 WAKE_KEY='@@WAKE_KEY@@'
 WAKE_HELPER=/usr/local/bin/cochall-wake
 HELPER=/usr/local/sbin/cochall-authkeys
+ALLOW=/usr/local/sbin/cochall-allow
 POWER_HELPER=/usr/local/sbin/cochall-poweroff
 POWER_OFF=@@POWER_OFF@@
 SUDOERS="/etc/sudoers.d/cochall-$ACCOUNT"
@@ -73,6 +76,16 @@ if [ -e /usr/local/sbin/shellogue-authkeys ]; then
     rm -f /usr/local/sbin/shellogue-authkeys
     say "removed the older shellogue-authkeys helper"
 fi
+
+# The script that limits what the helper will install. Only root can run it to any effect; no sudo rule names it.
+tmp=$(mktemp)
+cat > "$tmp" <<'COCHALL_ALLOW_EOF'
+@@ALLOW_SCRIPT@@
+COCHALL_ALLOW_EOF
+chown 0:0 "$tmp"
+chmod 755 "$tmp"
+mv -f "$tmp" "$ALLOW"
+say "installed $ALLOW"
 
 # The power-off helper, only while power off is enabled.
 if [ "$POWER_OFF" = yes ]; then

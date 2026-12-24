@@ -17,6 +17,7 @@ class ManagementSetupScriptTests {
         assertThat(s).startsWith("#!/bin/sh").contains("ACCOUNT='fleet-ops'")
                 .contains("ADMIN_KEY='" + KEY + " cochall-admin:alice'")
                 .contains("# cochall-authkeys <account>")
+                .contains("# cochall-allow:")
                 .contains("WAKE_KEY='" + WAKE + "'").contains("# cochall-wake")
                 .doesNotContain("@@");
     }

@@ -1,0 +1,81 @@
+#!/bin/sh
+# cochall-allow: says which accounts on this host Cochall may give keys to, and which keys. Run it as root, on the host.
+#
+#   cochall-allow list [account]
+#   cochall-allow add <account> 'ssh-ed25519 AAAA... cochall:<user>'
+#   cochall-allow remove <account> [cochall:<user> | the key's AAAA... part]     (without the second: every key)
+#
+# The list is /etc/cochall/allowed-keys, which only root can change. Once it exists, the cochall-authkeys helper installs
+# only the keys on it, so Cochall cannot add an account or a key by itself. Until the first "add" nothing is restricted.
+# "remove" also takes the key out of the account's authorized_keys. To stop restricting, delete the file.
+set -eu
+
+FILE=/etc/cochall/allowed-keys
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '3,6s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+
+[ "$(id -u)" -eq 0 ] || die "run this as root"
+
+check_account() {
+    case "$1" in ''|root|*[!a-z0-9_-]*) die "bad account: $1" ;; esac
+    uid=$(getent passwd "$1" | cut -d: -f3)
+    [ -n "$uid" ] || die "no such account: $1"
+    [ "$uid" -ge 1000 ] || die "$1 is a system account"
+}
+
+save() { # replaces the list with standard input
+    mkdir -p "$(dirname "$FILE")"
+    chmod 755 "$(dirname "$FILE")"
+    tmp=$(mktemp "$FILE.XXXXXX")
+    cat > "$tmp"
+    chmod 644 "$tmp"
+    mv -f "$tmp" "$FILE"
+}
+
+case "${1:-}" in
+    list)
+        [ -f "$FILE" ] || { echo "Nothing is restricted: there is no $FILE yet."; exit 0; }
+        awk -v a="${2:-}" 'a == "" || $1 == a { print $1, $4, $3 }' "$FILE"
+        ;;
+    add)
+        [ $# -eq 3 ] || usage
+        acct=$2
+        check_account "$acct"
+        set -f
+        # shellcheck disable=SC2086
+        set -- $3
+        [ $# -eq 3 ] && [ "$1" = ssh-ed25519 ] || die "give the whole line: ssh-ed25519 AAAA... cochall:<user>"
+        case "$2" in *[!A-Za-z0-9+/=]*) die "that is not an ed25519 public key" ;; esac
+        case "$3" in cochall:*[!A-Za-z0-9._-]*) die "bad user name" ;; cochall:?*) ;; *) die "the line must end in cochall:<user>" ;; esac
+        { if [ -f "$FILE" ]; then awk -v a="$acct" -v k="$2" '!($1 == a && $3 == k)' "$FILE"; fi
+          printf '%s ssh-ed25519 %s %s\n' "$acct" "$2" "$3"; } | save
+        echo "Allowed $3 for $acct. In Cochall, open this host and press \"Install keys now\"."
+        ;;
+    remove)
+        [ $# -ge 2 ] && [ $# -le 3 ] || usage
+        acct=$2
+        which=${3:-}
+        check_account "$acct"
+        [ -f "$FILE" ] || die "there is no $FILE"
+        match='$1 == a && (w == "" || $3 == w || $4 == w)'
+        gone=$(awk -v a="$acct" -v w="$which" "$match { print \$3 }" "$FILE")
+        [ -n "$gone" ] || die "nothing on the list matches"
+        awk -v a="$acct" -v w="$which" "!($match)" "$FILE" | save
+        # Edited as the account itself: root must not follow whatever it has put in its home directory.
+        printf '%s\n' "$gone" | su -s /bin/sh "$acct" -c '
+set -eu
+umask 077
+file="$HOME/.ssh/authorized_keys"
+[ -f "$file" ] || exit 0
+tmp=$(mktemp "$HOME/.ssh/.cochall.XXXXXX")
+trap "rm -f \"$tmp\"" EXIT
+awk "FILENAME == \"-\" { gone[\$1] = 1; next } !(NF == 3 && \$2 in gone && \$3 ~ /^(cochall|shellogue):/)" - "$file" > "$tmp"
+chmod 600 "$tmp"
+mv -f "$tmp" "$file"
+trap - EXIT
+'
+        echo "Removed from the list and from $acct's authorized_keys. Shells already open stay open."
+        ;;
+    *) usage ;;
+esac
