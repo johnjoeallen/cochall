@@ -5,10 +5,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import org.apache.sshd.client.channel.ChannelExec;
 import org.apache.sshd.client.channel.ClientChannelEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -26,8 +31,12 @@ public class HostPower {
     private static final String READ_MAC = "i=$(ip -o route show default | sed -n 's/.* dev \\([^ ]*\\).*/\\1/p' | head -n 1); "
             + "[ -n \"$i\" ] && cat \"/sys/class/net/$i/address\"";
 
+    private static final Logger log = LoggerFactory.getLogger(HostPower.class);
+
     private final SshConnector connector;
     private final HostService hosts;
+    /** Why each host now taken to be off failed its check, so that the log says it once and not at every check. */
+    private final Map<UUID, String> failures = new ConcurrentHashMap<>();
 
     HostPower(SshConnector connector, HostService hosts) {
         this.connector = connector;
@@ -41,33 +50,70 @@ public class HostPower {
 
     /**
      * Whether the host answers a ping, or else accepts a connection on its SSH port (for a host or network that drops
-     * pings, and an image without the ping program). One that does neither is taken to be off or asleep.
+     * pings, and an image without the ping program). One that does neither is taken to be off or asleep, and the log says
+     * why: once when that starts or the reason changes, and once when the host answers again.
      */
     public boolean reachable(Host host) {
-        return pings(host.hostname()) || accepts(host);
-    }
+        long start = System.nanoTime();
+        String ping = ping(host.hostname());
+        long pinged = System.nanoTime();
+        String ssh = ping == null ? null : connect(host);
+        long pingMillis = TimeUnit.NANOSECONDS.toMillis(pinged - start);
+        long sshMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - pinged);
 
-    /** {@code hostname} was validated when the host was added, and starts with a letter or digit, so it is no option. */
-    private static boolean pings(String hostname) {
-        try {
-            var ping = new ProcessBuilder("ping", "-c", "1", "-W", "2", hostname)
-                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            if (ping.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) return ping.exitValue() == 0;
-            ping.destroyForcibly();
-        } catch (IOException e) {
-            // no ping here: the SSH port says
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        if (ping == null || ssh == null) {
+            if (ping != null) log.debug("Host {} ({}): ping failed after {} ms ({}), but port {} accepted a connection",
+                    host.name(), host.hostname(), pingMillis, ping, host.port());
+            if (failures.remove(host.id()) != null) log.info("Host {} ({}) is answering again", host.name(), host.hostname());
+            return true;
+        }
+        String why = resolved(host.hostname()) + "; ping: " + ping + "; port " + host.port() + ": " + ssh;
+        log.debug("Host {} ({}) did not answer: {}; ping took {} ms, port {} ms", host.name(), host.hostname(), why, pingMillis, sshMillis);
+        if (!why.equals(failures.put(host.id(), why))) {
+            log.warn("Host {} ({}) is shown as offline: {}; ping took {} ms, port {} ms", host.name(), host.hostname(), why, pingMillis, sshMillis);
         }
         return false;
     }
 
-    private boolean accepts(Host host) {
+    /**
+     * Null if the host answered, and otherwise why not. {@code hostname} was validated when the host was added, and starts
+     * with a letter or digit, so it is no option.
+     */
+    private static String ping(String hostname) {
+        try {
+            var ping = new ProcessBuilder("ping", "-c", "1", "-W", "2", hostname)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            if (!ping.waitFor(3, TimeUnit.SECONDS)) {
+                ping.destroyForcibly();
+                return "no result within 3 s";
+            }
+            if (ping.exitValue() == 0) return null;
+            String error = new String(ping.getErrorStream().readNBytes(300), StandardCharsets.UTF_8).strip();
+            return "exit " + ping.exitValue() + (error.isEmpty() ? " (no reply)" : ", " + error);
+        } catch (IOException e) {
+            return "could not run ping, " + e.getMessage();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "interrupted";
+        }
+    }
+
+    /** Null if the SSH port accepted a connection, and otherwise why not. */
+    private static String connect(Host host) {
         try (var socket = new java.net.Socket()) {
             socket.connect(new java.net.InetSocketAddress(host.hostname(), host.port()), 2000);
-            return true;
+            return null;
         } catch (IOException e) {
-            return false;
+            return e.getClass().getSimpleName() + ", " + e.getMessage();
+        }
+    }
+
+    /** What the name stands for here, which need not be what it stands for on another machine. */
+    private static String resolved(String hostname) {
+        try {
+            return "resolves to " + java.net.InetAddress.getByName(hostname).getHostAddress();
+        } catch (java.net.UnknownHostException e) {
+            return "the name does not resolve";
         }
     }
 

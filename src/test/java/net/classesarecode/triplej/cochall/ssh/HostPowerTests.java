@@ -4,8 +4,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class HostPowerTests {
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void whyAHostIsOfflineIsLoggedOnceAndSoIsItsReturn(CapturedOutput log) throws Exception {
+        var power = new HostPower(null, null);
+        // A name reserved never to resolve.
+        var host = new Host("web1", "web1.invalid", 22, null, "key", "fingerprint");
+        assertThat(power.reachable(host)).isFalse();
+        assertThat(power.reachable(host)).isFalse();
+        assertThat(log.getOut().lines().filter(l -> l.contains("WARN") && l.contains("is shown as offline")))
+                .singleElement().asString().contains("web1.invalid", "the name does not resolve", "ping: ", "port 22: ");
+
+        try (var ssh = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+            host.relocate("127.0.0.1", ssh.getLocalPort(), "key", "fingerprint");
+            assertThat(power.reachable(host)).isTrue();
+        }
+        assertThat(log.getOut()).contains("Host web1 (127.0.0.1) is answering again");
+    }
 
     @Test
     void aMacAddressIsKeptInOneFormAndNothingElseReachesTheShell() {

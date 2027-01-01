@@ -410,6 +410,8 @@ docs/                               plan, threat model, ADRs and guides
 
 An administrator can wake and power off a host from its page under **Administration**. Power off is off until it is allowed on that page, after which the host's setup script has to be run again. Wake-on-LAN needs the host's MAC address (Cochall can read it while the host is up), another managed host on the same network with `wakeonlan` or `python3` to send the packet (run its setup script, which installs Cochall's wake key: that key can only run `cochall-wake`), and Wake-on-LAN switched on in the sleeping host's firmware and network card.
 
+A host is shown as on if it answers a ping or accepts a connection on its SSH port. If one shows **Offline** or **Wake** when it is on, look in Cochall's log for `is shown as offline`: the warning says what the name resolves to and why the ping and the port each failed. It is logged when the host goes off or the reason changes, not at every check. For every check, set `LOGGING_LEVEL_NET_CLASSESARECODE_TRIPLEJ_COCHALL_SSH_HOSTPOWER=DEBUG`.
+
 ## Stack
 
 Spring Boot 4.2 on Java 25, PostgreSQL with Flyway, Spring Security. Apache MINA SSHD is the SSH library, commonmark-java parses markdown files on the server, and [xterm.js](https://github.com/xtermjs/xterm.js) 6.0.0 and its fit add-on 0.11.0 provide the terminal view; both are MIT licensed, © the xterm.js authors and earlier contributors (vendored under `static/vendor/xterm/` with their [licence](src/main/resources/static/vendor/xterm/LICENSE), not installed through npm). The fonts are Archivo and JetBrains Mono, bundled under `static/fonts/` with their licences.
